@@ -38,6 +38,19 @@ abstract final class DailyCaScoring {
   }
 
   static double maxPoints(int questionCount) => questionCount * pointsCorrect;
+
+  static double pointsForCounts({required int correct, required int wrong}) {
+    final points = (correct * pointsCorrect) - (wrong * pointsWrong);
+    return double.parse(points.toStringAsFixed(2));
+  }
+
+  /// First and latest only. Middle attempts are dropped. Null for a single try.
+  static ({double first, double latest})? firstAndLatest(
+    List<double> chronological,
+  ) {
+    if (chronological.length < 2) return null;
+    return (first: chronological.first, latest: chronological.last);
+  }
 }
 
 class DailyCaScoreBreakdown {

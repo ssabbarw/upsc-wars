@@ -1856,10 +1856,6 @@ class _AppShell extends HookConsumerWidget {
       ).wrappedWithShellBackListener(onShellBack);
     }
 
-    // iOS: no bottom inset (home indicator is a thin line). Android: keep the
-    // full inset so tabs stay clear of 3-button system navigation.
-    final padBottomForSystemNav = defaultTargetPlatform != TargetPlatform.iOS;
-
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: Material(
@@ -1870,7 +1866,6 @@ class _AppShell extends HookConsumerWidget {
             Container(height: 0.5, color: borderColor),
             SafeArea(
               top: false,
-              bottom: padBottomForSystemNav,
               child: Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),
                 child: Row(

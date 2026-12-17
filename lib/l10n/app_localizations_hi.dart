@@ -1399,6 +1399,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get resultsReviewYourMistakes => 'अपनी गलतियाँ review करें';
 
   @override
+  String resultsWeakestTopicNext(String topic) {
+    return 'सबसे कमज़ोर topic: $topic. आगे यही practice करें';
+  }
+
+  @override
   String resultsRealExamCost(String marks) {
     return 'Real exam में नुकसान: −$marks marks';
   }
@@ -2449,6 +2454,39 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String dcaTestBasedOnNews(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'अब तक $count attempts',
+      one: 'अब तक 1 attempt',
+    );
+    return '$date की खबरों पर आधारित test, $_temp0.';
+  }
+
+  @override
+  String get dcaLiveFeatureRanks =>
+      'Test live है. Paper ranks में जगह बनाने के लिए attempt करें.';
+
+  @override
+  String dcaBasedOnNews(String date) {
+    return '$date की खबरों पर आधारित';
+  }
+
+  @override
+  String dcaTestFromDate(String date) {
+    return 'Test $date से.';
+  }
+
+  @override
+  String dcaRanksFromDate(String date) {
+    return 'Ranks $date से.';
+  }
+
+  @override
+  String get dcaNoTestSunday => 'Sunday को कोई test नहीं.';
+
+  @override
   String dcaNoChampionYet(String date) {
     return '$date · Champion अभी lock नहीं हुआ';
   }
@@ -2498,6 +2536,36 @@ class AppLocalizationsHi extends AppLocalizations {
   String get dcaTakeTodays => 'आज का test दें';
 
   @override
+  String get dcaAttempt => 'Attempt';
+
+  @override
+  String get dcaRevise => 'Revise';
+
+  @override
+  String dcaAttemptDay(String date) {
+    return '$date का test attempt करें';
+  }
+
+  @override
+  String dcaReviseDay(String date) {
+    return '$date का test revise करें';
+  }
+
+  @override
+  String get dcaReviseOrReattempt => 'Revise/reattempt';
+
+  @override
+  String get dcaReviewAllAnswers => 'सभी जवाब review करें';
+
+  @override
+  String get dcaAttemptAgain => 'Test फिर से दें';
+
+  @override
+  String dcaDayOpensSoon(String date) {
+    return '$date का test जल्द खुलेगा';
+  }
+
+  @override
   String get dcaTodaysPaperBtn => 'आज का paper';
 
   @override
@@ -2526,6 +2594,18 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get dcaSubmitted => 'Submit हो गया।';
+
+  @override
+  String get dcaReattempted => 'आपने यह test फिर से दिया।';
+
+  @override
+  String get dcaFirstScore => 'पहला score';
+
+  @override
+  String get dcaLatestScore => 'यह attempt';
+
+  @override
+  String get dcaRankFromFirstScore => 'Rank पहले score पर बनती है।';
 
   @override
   String get dcaTodaysLeaderboard => 'आज का Leaderboard';
@@ -2615,6 +2695,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get dcaSignInLeaderboard => 'Leaderboard देखने के लिए sign in करें।';
 
   @override
+  String get dcaSignInRanksHint =>
+      'इस paper की All-India ranks आपके account से खुलती हैं।';
+
+  @override
   String get dcaEyebrowToday => 'आज';
 
   @override
@@ -2625,6 +2709,51 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get dcaSeeAllRanks => 'सभी ranks देखें';
+
+  @override
+  String dcaPaperMeta(int count, int marks) {
+    return 'Current Affairs Test · $count Qs · $marks marks';
+  }
+
+  @override
+  String get dcaPaperMetaPlain => 'Current Affairs Test';
+
+  @override
+  String dcaAttemptDetail(int count, int marks) {
+    return '$count Qs · $marks marks';
+  }
+
+  @override
+  String get dcaStreakHeading => 'Daily streak';
+
+  @override
+  String dcaStreakCount(int count) {
+    return '$count-day streak';
+  }
+
+  @override
+  String dcaStreakExtend(int count) {
+    return 'आज का test पूरा करें और streak $count दिन की हो जाएगी।';
+  }
+
+  @override
+  String get dcaStreakKept => 'आज जुड़ गया। कल फिर आइए।';
+
+  @override
+  String get dcaStreakStartTitle => 'अपनी streak शुरू करें';
+
+  @override
+  String get dcaStreakStartBody => 'आज एक test पूरा करें और streak शुरू करें।';
+
+  @override
+  String dcaLastTest(int correct, int total, String when) {
+    return 'Last test: $correct/$total ($when)';
+  }
+
+  @override
+  String dcaLastTestRank(int correct, int total, String when, int rank) {
+    return 'Last test: $correct/$total ($when) · Rank #$rank';
+  }
 
   @override
   String get dcaFinishToAppear => 'Board पर आने के लिए paper पूरा करें।';

@@ -21,6 +21,7 @@ typedef ScheduledDrillReminder = ({
   DateTime fireAtLocal,
   String title,
   String body,
+  String payload,
 });
 
 /// Single [FlutterLocalNotificationsPlugin] for prelims + foreground FCM targets.
@@ -39,8 +40,9 @@ class AppLocalNotificationsService {
   /// Opens home when the no-test reminder notification is tapped.
   static void Function()? onNoTestReminderTap;
 
-  /// Starts the static drill when the daily practice reminder is tapped.
-  static void Function()? onDailyPracticeReminderTap;
+  /// Opens the drill, or the revision queue when the reminder is about misses.
+  static void Function({required bool openMissedQuestions})?
+  onDailyPracticeReminderTap;
 
   /// Opens today's paper quiz when the morning CA reminder is tapped.
   static void Function()? onDailyCaPaperReminderTap;
@@ -107,6 +109,10 @@ class AppLocalNotificationsService {
   /// Legacy single-slot id, cancelled in favour of the rolling window below.
   static const dailyPracticeReminderNotificationId = 8002;
   static const dailyPracticeReminderPayload = 'daily_practice_reminder';
+
+  /// Same reminder, opened onto the revision queue instead of the drill.
+  static const dailyPracticeReminderMissedPayload =
+      'daily_practice_reminder:missed';
 
   /// One id per day of the pending drill-reminder window.
   ///
@@ -249,8 +255,11 @@ class AppLocalNotificationsService {
       onNoTestReminderTap?.call();
       return;
     }
-    if (payload == dailyPracticeReminderPayload) {
-      onDailyPracticeReminderTap?.call();
+    if (payload == dailyPracticeReminderPayload ||
+        payload == dailyPracticeReminderMissedPayload) {
+      onDailyPracticeReminderTap?.call(
+        openMissedQuestions: payload == dailyPracticeReminderMissedPayload,
+      );
       return;
     }
     if (payload == dailyCaPaperReminderPayload) {
@@ -656,7 +665,7 @@ class AppLocalNotificationsService {
           scheduledDate: tz.TZDateTime.from(reminder.fireAtLocal, tz.local),
           notificationDetails: _dailyPracticeReminderDetails(),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: dailyPracticeReminderPayload,
+          payload: reminder.payload,
         );
       } catch (_) {
         // Best-effort scheduling.

@@ -153,14 +153,21 @@ class _DayCell extends StatelessWidget {
     final day = index - leadingBlanks + 1;
     final istDate = DateTime(year, month, day);
     final iso = DailyCaSchedule.formatIsoDate(istDate);
-    final isOffDay = DailyCaSchedule.isSunday(istDate);
-    final isToday = iso == todayIso;
-    final isPaper = iso == paperIso;
-    final isPublished = DailyCaSchedule.isPublishedForDate(
+    final content = DailyCaSchedule.calendarTapContentDate(
       istDate,
       referenceIst: reference,
     );
-    final isCompleted = completedDates.contains(iso);
+    final contentIso = content == null
+        ? null
+        : DailyCaSchedule.formatIsoDate(content);
+    final isOffDay = DailyCaSchedule.isSunday(istDate);
+    final isToday = iso == todayIso;
+    final isPaper = iso == paperIso;
+    final isPublished =
+        content != null &&
+        DailyCaSchedule.isPublishedForDate(content, referenceIst: reference);
+    final isCompleted =
+        contentIso != null && completedDates.contains(contentIso);
     final isBeforeMin = !DailyCaSchedule.isOnOrAfterMinDate(istDate, minDate);
     final canTap = DailyCaSchedule.isCalendarDaySelectable(
       istDate,

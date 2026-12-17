@@ -47,13 +47,18 @@ class TodayQueueStrip extends ConsumerWidget {
         ),
       );
     }
-    if (data.caEnabled && !data.paperCompleted) {
+    if (data.caEnabled) {
+      final subtitle = !data.paperCompleted
+          ? context.l10n.todayQueueCaTestSubtitle
+          : data.paperResultsOpened
+          ? context.l10n.todayDone
+          : context.l10n.todayQuizDoneOpenAnswers;
       items.add(
         _TodayItem(
           icon: Icons.article_outlined,
           accent: AppColors.info,
           title: context.l10n.todayQueueCaTest,
-          subtitle: context.l10n.todayQueueCaTestSubtitle,
+          subtitle: subtitle,
           onTap: () => context.push('/daily-ca'),
         ),
       );

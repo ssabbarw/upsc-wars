@@ -27,9 +27,10 @@ class DailyCaReminderService {
   @visibleForTesting
   static DateTime nextReminderLocalTime({required DateTime reference}) {
     var slot = _nextHourSlot(reference);
-    // A morning only carries a new paper if the day before was a content day.
+    // Sunday has no paper. Monday 7 AM carries Saturday's news.
     for (var i = 0; i < 8; i++) {
-      if (DailyCaSchedule.isTestDay(slot.subtract(const Duration(days: 1)))) {
+      final probe = DateTime(slot.year, slot.month, slot.day, 7);
+      if (DailyCaSchedule.paperQuizContentDate(referenceIst: probe) != null) {
         return slot;
       }
       slot = slot.add(const Duration(days: 1));

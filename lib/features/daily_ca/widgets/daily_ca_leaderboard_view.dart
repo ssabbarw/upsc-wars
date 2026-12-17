@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../community/widgets/admin_bot_label.dart';
 import '../domain/daily_ca_rank_models.dart';
 import '../domain/daily_ca_scoring.dart';
+import 'daily_ca_podium_medal.dart';
 import '../../../l10n/l10n.dart';
 
 /// Top 100 snapshot plus a sticky "you" row when you are outside the list.
@@ -33,9 +34,8 @@ class DailyCaLeaderboardView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final top = lb.top;
     final podium = top.take(3).toList();
-    final rest = top.length > 3
-        ? top.sublist(3)
-        : const <DailyCaLeaderboardEntry>[];
+    // Everyone stays in the list. The podium is a highlight, not a replacement
+    // for ranks 1–3, so three joiners are still three rows.
 
     DailyCaLeaderboardEntry? meEntry;
     for (final e in top) {
@@ -79,7 +79,7 @@ class DailyCaLeaderboardView extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, i) {
-                    final e = rest[i];
+                    final e = top[i];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _RowCard(
@@ -88,7 +88,7 @@ class DailyCaLeaderboardView extends StatelessWidget {
                         isMe: e.uid == myUid,
                       ),
                     );
-                  }, childCount: rest.length),
+                  }, childCount: top.length),
                 ),
               ),
             ],
@@ -181,35 +181,43 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _PodiumSeat(
-                  place: 2,
-                  entry: second,
-                  questionCount: questionCount,
-                  highlight: second?.uid == myUid,
-                ),
-              ),
-              Expanded(
-                child: _PodiumSeat(
-                  place: 1,
-                  entry: first,
-                  questionCount: questionCount,
-                  highlight: first?.uid == myUid,
-                  tall: true,
-                ),
-              ),
-              Expanded(
-                child: _PodiumSeat(
-                  place: 3,
-                  entry: third,
-                  questionCount: questionCount,
-                  highlight: third?.uid == myUid,
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final column = constraints.maxWidth / 3;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: _PodiumSeat(
+                      place: 2,
+                      entry: second,
+                      questionCount: questionCount,
+                      highlight: second?.uid == myUid,
+                      columnWidth: column,
+                    ),
+                  ),
+                  Expanded(
+                    child: _PodiumSeat(
+                      place: 1,
+                      entry: first,
+                      questionCount: questionCount,
+                      highlight: first?.uid == myUid,
+                      columnWidth: column,
+                      tall: true,
+                    ),
+                  ),
+                  Expanded(
+                    child: _PodiumSeat(
+                      place: 3,
+                      entry: third,
+                      questionCount: questionCount,
+                      highlight: third?.uid == myUid,
+                      columnWidth: column,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -223,6 +231,7 @@ class _PodiumSeat extends StatelessWidget {
     required this.entry,
     required this.questionCount,
     required this.highlight,
+    required this.columnWidth,
     this.tall = false,
   });
 
@@ -230,59 +239,77 @@ class _PodiumSeat extends StatelessWidget {
   final DailyCaLeaderboardEntry? entry;
   final int questionCount;
   final bool highlight;
+  final double columnWidth;
   final bool tall;
 
   @override
   Widget build(BuildContext context) {
-    final medal = place == 1
-        ? '1'
-        : place == 2
-        ? '2'
-        : '3';
     final name = (entry?.displayName ?? '').trim();
     final label = name.isEmpty ? '—' : name;
     final maxPts = DailyCaScoring.maxPoints(questionCount);
-    return Column(
-      children: [
-        CircleAvatar(
-          radius: tall ? 28 : 22,
-          backgroundColor: highlight
-              ? AppColors.primary
-              : Colors.white.withValues(alpha: 0.15),
-          child: Text(
-            medal,
-            style: AppTextStyles.h3().copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
+    final medal = DailyCaPodiumMedal.widthForColumn(
+      columnWidth: columnWidth,
+      cap: tall ? 72 : 56,
+    );
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: scaler),
+      child: Column(
+        children: [
+          DailyCaPodiumMedal(place: place, width: medal),
+          SizedBox(
+            height: 8,
+            child: highlight
+                ? Center(
+                    child: Container(
+                      width: 18,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  )
+                : null,
           ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.caption().copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+          SizedBox(
+            height: 16,
+            width: double.infinity,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.caption().copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
+                if (entry != null) AdminBotLabel(uid: entry!.uid),
+              ],
             ),
-            if (entry != null) AdminBotLabel(uid: entry!.uid),
-          ],
-        ),
-        if (entry != null)
-          Text(
-            entry!.score.toStringAsFixed(2) +
-                (maxPts > 0 ? '/${maxPts.toStringAsFixed(0)}' : ''),
-            style: AppTextStyles.caption().copyWith(color: Colors.white70),
           ),
-      ],
+          SizedBox(
+            height: 16,
+            width: double.infinity,
+            child: Text(
+              entry == null
+                  ? ''
+                  : entry!.score.toStringAsFixed(2) +
+                        (maxPts > 0 ? '/${maxPts.toStringAsFixed(0)}' : ''),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.caption().copyWith(color: Colors.white70),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -320,14 +347,20 @@ class _RowCard extends StatelessWidget {
         children: [
           SizedBox(
             width: 36,
-            child: Text(
-              '${entry.air}',
-              style: AppTextStyles.label().copyWith(
-                fontWeight: FontWeight.w800,
-                color: scheme.onSurface,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${entry.air}',
+                maxLines: 1,
+                style: AppTextStyles.label().copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
+                ),
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             child: Row(
               children: [
@@ -346,9 +379,13 @@ class _RowCard extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             entry.score.toStringAsFixed(2) +
                 (maxPts > 0 ? '/${maxPts.toStringAsFixed(0)}' : ''),
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
             style: AppTextStyles.label().copyWith(
               fontWeight: FontWeight.w800,
               color: AppColors.primary,

@@ -106,9 +106,16 @@ function isSundayIso(iso) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
 }
 
-/** True once the paper quiz is open (next morning 6:00 AM IST). */
+/** Monday when [iso] is Saturday — Saturday's news skips Sunday. */
+function opensOnIso(iso) {
+  const next = addDaysIso(iso, 1);
+  return isSundayIso(next) ? addDaysIso(next, 1) : next;
+}
+
+/** True once the paper quiz is open (6:00 AM IST on [opensOnIso]). */
 function isLive(iso, parts = istParts()) {
-  const opensIso = addDaysIso(iso, 1);
+  if (isSundayIso(iso)) return false;
+  const opensIso = opensOnIso(iso);
   return parts.iso > opensIso || (parts.iso === opensIso && parts.hour >= 6);
 }
 
@@ -671,7 +678,7 @@ exports.autoPublishDailyCa = onSchedule(
 
 /**
  * 7:00 AM IST — user-facing "paper quiz is live" to everyone on the topic.
- * Skips Monday (Sunday has no newspaper, so there is no fresh paper).
+ * Skips Sunday. Monday sends Saturday's paper.
  */
 exports.notifyDailyCaPaper = onSchedule(
   {
@@ -686,10 +693,10 @@ exports.notifyDailyCaPaper = onSchedule(
       return { skipped: true, reason: "rc_disabled" };
     }
     const parts = istParts();
-    const contentIso = yesterdayIso(parts);
-    if (isSundayIso(contentIso)) {
-      console.log("notifyDailyCaPaper skipped: no fresh paper", contentIso);
-      return { skipped: true, reason: "no_fresh_paper", date: contentIso };
+    const contentIso = paperQuizContentIso(parts);
+    if (!contentIso) {
+      console.log("notifyDailyCaPaper skipped: no fresh paper");
+      return { skipped: true, reason: "no_fresh_paper" };
     }
     if (!(await liveDocHasQuestions(contentIso))) {
       console.log("notifyDailyCaPaper skipped: no live paper", contentIso);
@@ -752,14 +759,11 @@ function answersFromQuestions(questions) {
 
 /** Matches Flutter DailyCaSchedule.paperQuizContentDate. */
 function paperQuizContentIso(parts = istParts()) {
+  if (isSundayIso(parts.iso)) return null;
   let cursor = addDaysIso(parts.iso, -1);
-  for (let i = 0; i < 9; i++) {
-    if (!isSundayIso(cursor) && isLive(cursor, parts)) {
-      return cursor;
-    }
-    cursor = addDaysIso(cursor, -1);
-  }
-  return null;
+  if (isSundayIso(cursor)) cursor = addDaysIso(cursor, -1);
+  if (isSundayIso(cursor) || !isLive(cursor, parts)) return null;
+  return cursor;
 }
 
 function parseRcBool(raw, fallback) {
@@ -1042,7 +1046,7 @@ async function freezeDay(iso) {
 
 /**
  * 6:00 AM IST — freeze the paper that just stopped being "today's paper".
- * Saturday's board stays live through Monday (no Sunday pack).
+ * Sunday has no paper. Saturday's board opens Monday and freezes Tuesday.
  */
 exports.freezeDailyCa = onSchedule(
   {

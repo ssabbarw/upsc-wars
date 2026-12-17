@@ -5,16 +5,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/auth/auth_session.dart';
+import '../../../core/layout/system_insets.dart';
 import '../../../core/providers/catalog_providers.dart';
+import '../../../core/providers/user_database_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../daily_ca_admin_constants.dart';
+import '../../../shared/auth/ensure_account_sign_in.dart';
 import '../data/daily_ca_cloud_service.dart';
 import '../domain/daily_ca_rank_models.dart';
+import '../domain/daily_ca_schedule.dart';
 import '../domain/daily_ca_scoring.dart';
 import '../providers/daily_ca_providers.dart';
+import '../widgets/daily_ca_streak_card.dart';
+import '../widgets/daily_ca_yesterday_leaderboard_hero.dart';
 import '../../../l10n/l10n.dart';
 
 /// After a first Daily CA attempt: submit for AIR when ranks are on.
@@ -28,9 +36,11 @@ class DailyCaResultsScreen extends HookConsumerWidget {
     final syncState = useState<_SyncState>(_SyncState.loading);
     final submission = useState<DailyCaSubmission?>(null);
     final localScore = useState<double?>(null);
+    final attemptScores = useState<({double first, double latest})?>(null);
     final questionCount = useState<int>(0);
     final dateId = useState<String>('');
     final error = useState<String?>(null);
+    final accountAttempt = useState(0);
     final ranksAsync = ref.watch(dailyCaRanksRemoteEnabledProvider);
     final ranksOn = ranksAsync.asData?.value ?? false;
     final ranksReady = !ranksAsync.isLoading;
@@ -49,10 +59,40 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           if (cancelled) return;
           dateId.value = iso;
           questionCount.value = session.questions.length;
+          final tallies = await ref
+              .read(userDatabaseProvider)
+              .sessionsDao
+              .listCompletedDailyCaTallies(iso);
+          if (cancelled) return;
+          var correct = 0;
+          var wrong = 0;
+          for (final q in session.questions) {
+            final sel = q.selectedOption?.trim();
+            if (sel == null || sel.isEmpty) continue;
+            if (sel.toLowerCase() == q.correctOption.trim().toLowerCase()) {
+              correct++;
+            } else {
+              wrong++;
+            }
+          }
+          final chronological = [
+            for (final tally in tallies)
+              DailyCaScoring.pointsForCounts(
+                correct: tally.correct,
+                wrong: tally.wrong,
+              ),
+          ];
+          if (!tallies.any((tally) => tally.id == sessionId)) {
+            chronological.add(
+              DailyCaScoring.pointsForCounts(correct: correct, wrong: wrong),
+            );
+          }
+          attemptScores.value = DailyCaScoring.firstAndLatest(chronological);
 
-          final uid = FirebaseAuth.instance.currentUser?.uid;
-          final displayName = FirebaseAuth.instance.currentUser?.displayName
-              ?.trim();
+          final user = FirebaseAuth.instance.currentUser;
+          final accountSignedIn = AuthSession.isAccountSignedIn(user);
+          final uid = user?.uid;
+          final displayName = user?.displayName?.trim();
 
           DailyCaSubmission submissionFrom(DailyCaSubmitResult result) {
             return DailyCaSubmission(
@@ -88,7 +128,7 @@ class DailyCaResultsScreen extends HookConsumerWidget {
             syncState.value = _SyncState.ready;
           }
 
-          if (!ranksOn || uid == null) {
+          if (!ranksOn || !accountSignedIn || uid == null) {
             scoreLocally();
             return;
           }
@@ -99,6 +139,8 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           if (cancelled) return;
           if (existing.ok) {
             submission.value = submissionFrom(existing);
+            ref.invalidate(dailyCaLeaderboardProvider(iso));
+            ref.invalidate(dailyCaMySubmissionProvider(iso));
             syncState.value = _SyncState.ready;
             return;
           }
@@ -123,12 +165,13 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           );
           if (cancelled) return;
           if (!result.ok) {
-            error.value = result.errorMessage ?? appL10n.dcaSubmitFailed;
-            syncState.value = _SyncState.error;
+            scoreLocally();
             return;
           }
 
           submission.value = submissionFrom(result);
+          ref.invalidate(dailyCaLeaderboardProvider(iso));
+          ref.invalidate(dailyCaMySubmissionProvider(iso));
           syncState.value = _SyncState.ready;
         } on Object catch (e) {
           if (cancelled) return;
@@ -137,54 +180,85 @@ class DailyCaResultsScreen extends HookConsumerWidget {
         }
       }());
       return () => cancelled = true;
-    }, [sessionId, ranksOn, ranksReady]);
+    }, [sessionId, ranksOn, ranksReady, accountAttempt.value]);
 
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: scheme.surface,
-      appBar: AppBar(
-        title: Text(
-          'Paper results',
-          style: AppTextStyles.h3().copyWith(fontWeight: FontWeight.w800),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    void leave() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/daily-ca');
+      }
+    }
+
+    return PopScope(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        context.go('/daily-ca');
+      },
+      child: Scaffold(
+        backgroundColor: isDark
+            ? AppColors.surfaceTertiaryDark
+            : AppColors.surfaceTertiaryLight,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: context.l10n.commonBack,
+            onPressed: leave,
+            icon: const BackButtonIcon(),
+          ),
+          centerTitle: true,
+          title: const Text('Daily Current Affairs'),
         ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        child: switch (syncState.value) {
-          _SyncState.loading => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          child: switch (syncState.value) {
+            _SyncState.loading => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text(context.l10n.dcaLoadingResults),
+                ],
+              ),
+            ),
+            _SyncState.error => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text(context.l10n.dcaLoadingResults),
+                Text(
+                  error.value ?? context.l10n.commonSomethingWrong,
+                  style: AppTextStyles.body().copyWith(color: AppColors.wrong),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => context.go('/'),
+                  child: const Text('Home'),
+                ),
               ],
             ),
-          ),
-          _SyncState.error => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                error.value ?? context.l10n.commonSomethingWrong,
-                style: AppTextStyles.body().copyWith(color: AppColors.wrong),
+            _SyncState.ready => _ReadyBody(
+              dateId: dateId.value,
+              sessionId: sessionId,
+              submission: submission.value,
+              localScore: localScore.value,
+              attemptScores: attemptScores.value,
+              questionCount: questionCount.value,
+              ranksOn: ranksOn,
+              signedIn: AuthSession.isAccountSignedIn(
+                FirebaseAuth.instance.currentUser,
               ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => context.go('/'),
-                child: const Text('Home'),
-              ),
-            ],
-          ),
-          _SyncState.ready => _ReadyBody(
-            dateId: dateId.value,
-            sessionId: sessionId,
-            submission: submission.value,
-            localScore: localScore.value,
-            questionCount: questionCount.value,
-            ranksOn: ranksOn,
-            signedIn: FirebaseAuth.instance.currentUser != null,
-          ),
-        },
+              onSignIn: () async {
+                final ok = await ensureAccountSignedIn(
+                  context: context,
+                  ref: ref,
+                  reason: context.l10n.dcaSignInLeaderboard,
+                );
+                if (ok) accountAttempt.value++;
+              },
+            ),
+          },
+        ),
       ),
     );
   }
@@ -196,208 +270,212 @@ class _ReadyBody extends ConsumerWidget {
     required this.sessionId,
     required this.submission,
     required this.localScore,
+    required this.attemptScores,
     required this.questionCount,
     required this.ranksOn,
     required this.signedIn,
+    this.onSignIn,
   });
 
   final String dateId;
   final String sessionId;
   final DailyCaSubmission? submission;
   final double? localScore;
+  final ({double first, double latest})? attemptScores;
   final int questionCount;
   final bool ranksOn;
   final bool signedIn;
+  final VoidCallback? onSignIn;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final maxPts = DailyCaScoring.maxPoints(questionCount);
     final score = submission?.score ?? localScore;
+    final compared = attemptScores == null
+        ? null
+        : (
+            first: submission?.score ?? attemptScores!.first,
+            latest: attemptScores!.latest,
+          );
+    String marks(double points) =>
+        '${points.toStringAsFixed(2)}/${maxPts.toStringAsFixed(0)}';
     final ranked = submission?.hasOfficialRank == true;
     final liveProvisional = ranked && submission?.mode == 'live';
-    final board = dateId.isEmpty
+    DateTime? content;
+    try {
+      if (dateId.isNotEmpty) content = DailyCaSchedule.parseIsoDate(dateId);
+    } on Object {
+      content = null;
+    }
+    final morning = content == null
         ? null
-        : ref.watch(dailyCaLeaderboardProvider(dateId)).asData?.value;
-    final podium = (ranksOn && ranked)
-        ? (board?.top.take(3).toList() ?? const [])
-        : const <DailyCaLeaderboardEntry>[];
+        : DailyCaSchedule.quizMorningDate(content);
+    final headline = morning == null
+        ? dateId
+        : DateFormat('EEE, d MMM').format(morning).toUpperCase();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, paddedBottomInset(context, 16)),
       children: [
-        if (ranked) ...[
-          Text(
-            'ALL-INDIA RANK',
-            style: AppTextStyles.caption().copyWith(
-              letterSpacing: 1,
-              fontWeight: FontWeight.w800,
-              color: scheme.onSurfaceVariant,
-            ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${submission!.air}',
-            style: AppTextStyles.h1().copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 56,
-              height: 1,
-            ),
-          ),
-          if (submission!.participantCount != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              context.l10n.dcaOfCount(submission!.participantCount ?? 0),
-              style: AppTextStyles.body().copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _Stat(
-                  label: 'PERCENTILE',
-                  value: submission!.percentile?.toStringAsFixed(1) ?? '—',
-                ),
-              ),
-              Expanded(
-                child: _Stat(
-                  label: 'SCORE',
-                  value:
-                      '${submission!.score.toStringAsFixed(2)}/${maxPts.toStringAsFixed(0)}',
-                ),
-              ),
-            ],
-          ),
-          if (liveProvisional) ...[
-            const SizedBox(height: 12),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Text(
-                  DailyCaScheduleHint.liveCopy(submission!.mode),
-                  style: AppTextStyles.bodySm().copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  headline,
+                  style: AppTextStyles.caption().copyWith(
+                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-            ),
-          ] else if (submission!.mode == 'unranked') ...[
-            const SizedBox(height: 12),
-            Text(
-              DailyCaScheduleHint.liveCopy(submission!.mode),
-              style: AppTextStyles.bodySm().copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          if (podium.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              context.l10n.dcaTodaysBoard,
-              style: AppTextStyles.label().copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...podium.map((e) {
-              final isMe = e.uid == submission!.uid;
-              final name = e.displayName.trim().isEmpty
-                  ? 'Aspirant'
-                  : e.displayName.trim();
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 28,
-                      child: Text(
-                        '${e.air}',
-                        style: AppTextStyles.label().copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                const SizedBox(height: 6),
+                if (ranked) ...[
+                  Text(
+                    'ALL-INDIA RANK',
+                    style: AppTextStyles.caption().copyWith(
+                      letterSpacing: 1,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurfaceVariant,
                     ),
-                    Expanded(
-                      child: Text(
-                        isMe ? context.l10n.resultsNameYou(name) : name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodySm().copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${submission!.air}',
+                    style: AppTextStyles.h1().copyWith(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 56,
+                      height: 1,
                     ),
+                  ),
+                  if (submission!.participantCount != null) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      e.score.toStringAsFixed(1),
-                      style: AppTextStyles.label().copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                      context.l10n.dcaOfCount(
+                        submission!.participantCount ?? 0,
+                      ),
+                      style: AppTextStyles.body().copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
-                ),
-              );
-            }),
-          ],
-        ] else ...[
-          Text(
-            'SCORE',
-            style: AppTextStyles.caption().copyWith(
-              letterSpacing: 1,
-              fontWeight: FontWeight.w800,
-              color: scheme.onSurfaceVariant,
+                  const SizedBox(height: 16),
+                  if (compared == null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Stat(
+                            label: 'PERCENTILE',
+                            value:
+                                submission!.percentile?.toStringAsFixed(1) ??
+                                '—',
+                          ),
+                        ),
+                        Expanded(
+                          child: _Stat(
+                            label: 'SCORE',
+                            value: marks(submission!.score),
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    _Stat(
+                      label: 'PERCENTILE',
+                      value: submission!.percentile?.toStringAsFixed(1) ?? '—',
+                    ),
+                    const SizedBox(height: 12),
+                    _ReattemptScores(
+                      first: marks(compared.first),
+                      latest: marks(compared.latest),
+                    ),
+                  ],
+                  if (liveProvisional) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      DailyCaScheduleHint.liveCopy(submission!.mode),
+                      style: AppTextStyles.bodySm().copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                      ),
+                    ),
+                  ] else if (submission!.mode == 'unranked') ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      DailyCaScheduleHint.liveCopy(submission!.mode),
+                      style: AppTextStyles.bodySm().copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ] else ...[
+                  if (compared == null) ...[
+                    Text(
+                      'SCORE',
+                      style: AppTextStyles.caption().copyWith(
+                        letterSpacing: 1,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${(score ?? 0).toStringAsFixed(2)}/${maxPts.toStringAsFixed(0)}',
+                      style: AppTextStyles.h1().copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 44,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      !ranksOn
+                          ? context.l10n.dcaRanksPreview
+                          : !signedIn
+                          ? context.l10n.dcaSignInRanksHint
+                          : submission?.mode == 'unranked'
+                          ? context.l10n.dcaUnrankedLocked
+                          : context.l10n.dcaSubmitted,
+                      style: AppTextStyles.bodySm().copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ] else
+                    _ReattemptScores(
+                      first: marks(compared.first),
+                      latest: marks(compared.latest),
+                    ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${(score ?? 0).toStringAsFixed(2)}/${maxPts.toStringAsFixed(0)}',
-            style: AppTextStyles.h1().copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 44,
-              height: 1.1,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            !ranksOn
-                ? context.l10n.dcaRanksPreview
-                : !signedIn
-                ? context.l10n.dcaSignInForAir
-                : submission?.mode == 'unranked'
-                ? context.l10n.dcaUnrankedLocked
-                : context.l10n.dcaSubmitted,
-            style: AppTextStyles.bodySm().copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+        ),
+        if (dateId.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          DailyCaYesterdayLeaderboardHero(contentIso: dateId),
         ],
-        const Spacer(),
-        if (ranksOn && signedIn && dateId.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.lg),
+        const DailyCaStreakCard(),
+        const SizedBox(height: AppSpacing.lg),
+        if (ranksOn && !signedIn && onSignIn != null) ...[
           FilledButton(
-            onPressed: () => context.push(dailyCaLeaderboardRoute(dateId)),
+            onPressed: onSignIn,
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
             ),
-            child: Text(context.l10n.dcaTodaysLeaderboard),
+            child: Text(context.l10n.cpSignIn),
           ),
           const SizedBox(height: 10),
         ],
@@ -413,7 +491,7 @@ class _ReadyBody extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         FilledButton(
-          onPressed: () => context.go('/'),
+          onPressed: () => context.go('/daily-ca'),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
             minimumSize: const Size.fromHeight(48),
@@ -437,11 +515,57 @@ class DailyCaScheduleHint {
   }
 }
 
+class _ReattemptScores extends StatelessWidget {
+  const _ReattemptScores({required this.first, required this.latest});
+
+  final String first;
+  final String latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.l10n.dcaReattempted,
+          style: AppTextStyles.bodySm().copyWith(color: muted, height: 1.35),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _Stat(
+                label: context.l10n.dcaFirstScore,
+                value: first,
+                tracked: false,
+              ),
+            ),
+            Expanded(
+              child: _Stat(
+                label: context.l10n.dcaLatestScore,
+                value: latest,
+                tracked: false,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.l10n.dcaRankFromFirstScore,
+          style: AppTextStyles.bodySm().copyWith(color: muted, height: 1.35),
+        ),
+      ],
+    );
+  }
+}
+
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.label, required this.value, this.tracked = true});
 
   final String label;
   final String value;
+  final bool tracked;
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +575,7 @@ class _Stat extends StatelessWidget {
         Text(
           label,
           style: AppTextStyles.caption().copyWith(
-            letterSpacing: 0.8,
+            letterSpacing: tracked ? 0.8 : 0,
             fontWeight: FontWeight.w700,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),

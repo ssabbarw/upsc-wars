@@ -30,6 +30,14 @@ void main() {
       expect(message, isNot(contains('daily_mcqs')));
     });
 
+    test('signed-out Firestore error is not a connection error', () {
+      final message = dailyCaUserFacingErrorMessage(
+        FirebaseException(plugin: 'cloud_firestore', code: 'unauthenticated'),
+      );
+      expect(message, 'Questions for this date are not available yet.');
+      expect(message.toLowerCase(), isNot(contains('connection')));
+    });
+
     test('raw Firestore exception does not leak internals', () {
       final message = dailyCaUserFacingErrorMessage(
         FirebaseException(

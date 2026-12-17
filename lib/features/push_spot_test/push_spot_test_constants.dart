@@ -29,7 +29,8 @@ String sessionResultsRouteForKey(
       analyticsFeatureKey == 'daily_war_unranked') {
     return '/daily-war/results/$sessionId';
   }
-  if (analyticsFeatureKey == 'daily_current_affairs') {
+  if (analyticsFeatureKey == 'daily_current_affairs' ||
+      analyticsFeatureKey == 'daily_current_affairs_revise') {
     return '/daily-ca/results/$sessionId';
   }
   return '/results/$sessionId';

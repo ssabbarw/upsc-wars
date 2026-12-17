@@ -18,5 +18,17 @@ void main() {
     test('max points is 2 per question', () {
       expect(DailyCaScoring.maxPoints(8), 16);
     });
+
+    test('counts use the same +2 and −2/3 formula', () {
+      expect(DailyCaScoring.pointsForCounts(correct: 1, wrong: 1), 1.33);
+    });
+
+    test('a reattempt keeps the first score and the latest only', () {
+      expect(DailyCaScoring.firstAndLatest(const [8]), isNull);
+      expect(DailyCaScoring.firstAndLatest(const [8, 10, 12.5]), (
+        first: 8,
+        latest: 12.5,
+      ));
+    });
   });
 }

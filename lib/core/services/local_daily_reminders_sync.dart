@@ -36,6 +36,7 @@ class LocalDailyRemindersSync {
           startInclusive: TodayHero.hubWindowStart(ist),
           endExclusive: TodayHero.hubWindowEnd(ist),
         );
+    final missed = await db.revisionQueueDao.countActive();
     await DailyPracticeReminderService.sync(
       prefs: prefs,
       eligible: prefs.hasActivationMilestone(
@@ -44,6 +45,10 @@ class LocalDailyRemindersSync {
       practiceCompletedToday: practiceCompletedToday,
       streak: DailyStreakService.visibleStreak(prefs: prefs),
       atRiskOffset: DailyStreakService.daysUntilStreakExpires(prefs: prefs),
+      hasMissedQuestions: missed > 0,
+      // Daily CA owns paper mornings. The drill reminder waits for a day
+      // with no paper, so the two study pings do not land together.
+      skipDay: DailyCaSchedule.isTestDay,
     );
   }
 
