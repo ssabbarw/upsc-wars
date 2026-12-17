@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:upsc_wars/core/admin_dashboard/admin_dashboard_service.dart';
 import 'package:upsc_wars/core/admin_dashboard/pending_notification_conversion.dart';
+import 'package:upsc_wars/core/analytics/activation_milestones.dart';
 import 'package:upsc_wars/core/analytics/analytics_events.dart';
 import 'package:upsc_wars/core/analytics/analytics_global_dispatch.dart';
 import 'package:upsc_wars/core/analytics/session_entry_source.dart';
@@ -154,7 +155,9 @@ class BattleMessagingService {
           r.go('/');
         });
       };
-      AppLocalNotificationsService.onDailyPracticeReminderTap = () {
+      AppLocalNotificationsService.onDailyPracticeReminderTap = ({
+        required bool openMissedQuestions,
+      }) {
         SessionEntrySource.capture(
           SessionEntrySource.push,
           detail: 'daily_practice_reminder',
@@ -177,6 +180,10 @@ class BattleMessagingService {
         final r = _activeRouter;
         if (r == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (openMissedQuestions) {
+            r.go('/revision-queue');
+            return;
+          }
           TodayHeroIntentStore.capture(TodaySlotId.practice);
           r.go(TodayHero.homeLocation(hero: TodaySlotId.practice));
         });
@@ -813,6 +820,69 @@ class BattleMessagingService {
     await requestPushAuthorizationAndSync(source: 'post_onboarding');
   }
 
+  static Future<void>? _postFirstTestAsk;
+
+  /// Once, after the first finished quiz, for people who have not denied.
+  ///
+  /// The onboarding dialog already asked. This sheet is the second chance for
+  /// someone who skipped it, tied to tomorrow's Daily CA. An explicit deny
+  /// stays on the home banner, which can open system settings.
+  static Future<void> maybeAskPushAfterFirstFinishedQuiz() {
+    final existing = _postFirstTestAsk;
+    if (existing != null) return existing;
+    final future = _maybeAskPushAfterFirstFinishedQuizBody();
+    _postFirstTestAsk = future;
+    return future;
+  }
+
+  static Future<void> _maybeAskPushAfterFirstFinishedQuizBody() async {
+    try {
+      if (kIsWeb) return;
+      final prefs = PrefsService(await SharedPreferences.getInstance());
+      if (prefs.postFirstTestPushAskShown) return;
+      if (!prefs.hasActivationMilestone(ActivationMilestones.firstTestDone)) {
+        _postFirstTestAsk = null;
+        return;
+      }
+      if (await notificationsAreEnabled()) {
+        prefs.postFirstTestPushAskShown = true;
+        return;
+      }
+      if (prefs.pushPermissionExplicitlyDenied) {
+        prefs.postFirstTestPushAskShown = true;
+        return;
+      }
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final status = await notificationAuthorizationStatus();
+        if (status == AuthorizationStatus.denied ||
+            status == AuthorizationStatus.deniedPermanently) {
+          prefs.pushPermissionExplicitlyDenied = true;
+          prefs.postFirstTestPushAskShown = true;
+          return;
+        }
+        if (status != AuthorizationStatus.notDetermined) {
+          prefs.postFirstTestPushAskShown = true;
+          return;
+        }
+      }
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx == null || !ctx.mounted) {
+        _postFirstTestAsk = null;
+        return;
+      }
+      prefs.postFirstTestPushAskShown = true;
+      await requestPushAuthorizationIfNotDetermined(
+        source: 'post_first_test',
+        surface: NotificationPromptSurface.dailyCa,
+        kind: NotificationPromptKind.explicit,
+      );
+    } catch (e, st) {
+      _postFirstTestAsk = null;
+      debugPrint('maybeAskPushAfterFirstFinishedQuiz: $e');
+      debugPrintStack(stackTrace: st);
+    }
+  }
+
   /// Prompts when notifications are not yet allowed.
   ///
   /// Always shows the in-app education sheet first (unless the user already
@@ -855,6 +925,10 @@ class BattleMessagingService {
     required NotificationPromptSurface surface,
     required NotificationPromptKind kind,
   }) async {
+    final prefs = PrefsService(await SharedPreferences.getInstance());
+    // A deny cannot be re-asked with the system dialog. The home banner
+    // sends those people to Settings.
+    if (prefs.pushPermissionExplicitlyDenied) return;
     if (defaultTargetPlatform == TargetPlatform.android) {
       final sdkInt = (await DeviceInfoPlugin().androidInfo).version.sdkInt;
       if (sdkInt >= 33) {
@@ -867,7 +941,6 @@ class BattleMessagingService {
       if (status != AuthorizationStatus.notDetermined) return;
     }
 
-    final prefs = PrefsService(await SharedPreferences.getInstance());
     if (prefs.deferredPushPermissionSheetCompletedV1) {
       await requestPushAuthorizationAndSync(source: source);
       return;
@@ -967,6 +1040,22 @@ class BattleMessagingService {
     );
     if (allowsPush) {
       logGlobalAnalytics(PushPermissionGrantedEvent(source: source));
+    }
+    unawaited(_rememberPushPromptOutcome(status, allowsPush: allowsPush));
+  }
+
+  static Future<void> _rememberPushPromptOutcome(
+    AuthorizationStatus status, {
+    required bool allowsPush,
+  }) async {
+    final prefs = PrefsService(await SharedPreferences.getInstance());
+    if (allowsPush) {
+      prefs.pushPermissionExplicitlyDenied = false;
+      return;
+    }
+    if (status == AuthorizationStatus.denied ||
+        status == AuthorizationStatus.deniedPermanently) {
+      prefs.pushPermissionExplicitlyDenied = true;
     }
   }
 

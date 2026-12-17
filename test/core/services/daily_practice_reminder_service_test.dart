@@ -8,6 +8,8 @@ List<ScheduledDrillReminder> build({
   bool practiceCompletedToday = false,
   int streak = 0,
   int? atRiskOffset,
+  bool hasMissedQuestions = false,
+  bool Function(DateTime day)? skipDay,
 }) {
   return DailyPracticeReminderService.buildWindow(
     now: now,
@@ -15,6 +17,8 @@ List<ScheduledDrillReminder> build({
     practiceCompletedToday: practiceCompletedToday,
     streak: streak,
     atRiskOffset: atRiskOffset,
+    hasMissedQuestions: hasMissedQuestions,
+    skipDay: skipDay,
   );
 }
 
@@ -63,6 +67,51 @@ void main() {
 
       expect(window.last.fireAtLocal, DateTime(2026, 7, 4, 19));
     });
+
+    test('leaves paper days to Daily CA and keeps the other days', () {
+      final window = build(
+        now: DateTime(2026, 6, 11, 7, 30),
+        skipDay: (day) => day.weekday != DateTime.sunday,
+      );
+
+      expect(
+        window.map((r) => r.fireAtLocal.weekday),
+        everyElement(DateTime.sunday),
+      );
+      expect(window.first.fireAtLocal, DateTime(2026, 6, 14, 19));
+      expect(window.last.fireAtLocal, DateTime(2026, 6, 21, 19));
+    });
+
+    test('points a missed-question slot at that queue', () {
+      final window = build(
+        now: DateTime(2026, 6, 14, 7, 30),
+        hasMissedQuestions: true,
+        skipDay: (day) => day.weekday != DateTime.sunday,
+      );
+
+      expect(window.first.title, 'Review what you missed');
+      expect(window.first.body, contains('got wrong'));
+      expect(
+        window.first.payload,
+        AppLocalNotificationsService.dailyPracticeReminderMissedPayload,
+      );
+    });
+
+    test('streak expiry still lands on a paper day', () {
+      final window = build(
+        now: DateTime(2026, 6, 11, 7, 30),
+        streak: 5,
+        atRiskOffset: 1,
+        skipDay: (day) => day.weekday != DateTime.sunday,
+      );
+
+      expect(window.first.fireAtLocal, DateTime(2026, 6, 12, 19));
+      expect(window.first.title, 'Your 5-day streak ends tonight');
+      expect(
+        window.skip(1).map((r) => r.fireAtLocal.weekday),
+        everyElement(DateTime.sunday),
+      );
+    });
   });
 
   group('DailyPracticeReminderService.copyForDayOffset', () {
@@ -70,11 +119,13 @@ void main() {
       required int dayOffset,
       int streak = 0,
       int? atRiskOffset,
+      bool hasMissedQuestions = false,
     }) {
       return DailyPracticeReminderService.copyForDayOffset(
         dayOffset: dayOffset,
         streak: streak,
         atRiskOffset: atRiskOffset,
+        hasMissedQuestions: hasMissedQuestions,
       );
     }
 
@@ -98,6 +149,21 @@ void main() {
       expect(
         copy(dayOffset: 0, streak: 1, atRiskOffset: 0).title,
         "Today's Daily Drill",
+      );
+    });
+
+    test('points at missed questions instead of a generic drill', () {
+      expect(copy(dayOffset: 0, hasMissedQuestions: true).title,
+          'Review what you missed');
+      expect(copy(dayOffset: 4, hasMissedQuestions: true).body,
+          contains('got wrong'));
+    });
+
+    test('streak expiry still wins when questions are waiting', () {
+      expect(
+        copy(dayOffset: 1, streak: 5, atRiskOffset: 1, hasMissedQuestions: true)
+            .title,
+        'Your 5-day streak ends tonight',
       );
     });
 

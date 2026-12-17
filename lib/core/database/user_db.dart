@@ -1676,6 +1676,14 @@ class RevisionQueueDao extends DatabaseAccessor<UserDatabase>
     return rows.map((row) => row.read<String>('question_uuid')).toList();
   }
 
+  Future<int> countActive() async {
+    final row = await customSelect(
+      'SELECT COUNT(*) AS c FROM revision_queue WHERE has_graduated_from_queue = 0',
+      readsFrom: {revisionQueue},
+    ).getSingle();
+    return row.read<int>('c');
+  }
+
   Stream<int> watchActiveQueueCount() {
     return customSelect(
       'SELECT COUNT(*) AS c FROM revision_queue WHERE has_graduated_from_queue = 0',

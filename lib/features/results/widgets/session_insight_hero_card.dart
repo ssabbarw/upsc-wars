@@ -54,6 +54,8 @@ class SessionInsightHeroCard extends ConsumerWidget {
         insightCase: insightCase,
         sureWrong: sureWrong,
         eduWrong: eduWrong,
+        subject: result.subject,
+        weakestTopic: weakestTopicName,
         compact: compact,
         reviewCtaKey: reviewCtaKey,
       );
@@ -169,6 +171,14 @@ class SessionInsightHeroCard extends ConsumerWidget {
               style: AppTextStyles.caption().copyWith(
                 color: scheme.onSurfaceVariant,
               ),
+            ),
+          ],
+          if (weakestTopicName != null && result.wrong > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WeakestTopicPracticeLink(
+              subject: result.subject,
+              topic: weakestTopicName!,
+              color: style.accent,
             ),
           ],
           if (insightCase != SessionInsightCase.fNoAttempts) ...[

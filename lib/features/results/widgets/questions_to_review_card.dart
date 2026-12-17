@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
+import '../../../core/constants/subject_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -22,6 +23,8 @@ class QuestionsToReviewCard extends ConsumerWidget {
     required this.insightCase,
     required this.sureWrong,
     required this.eduWrong,
+    this.subject,
+    this.weakestTopic,
     this.compact = false,
     this.reviewCtaKey,
   });
@@ -30,6 +33,8 @@ class QuestionsToReviewCard extends ConsumerWidget {
   final SessionInsightCase insightCase;
   final int sureWrong;
   final int eduWrong;
+  final String? subject;
+  final String? weakestTopic;
   final bool compact;
   final GlobalKey? reviewCtaKey;
 
@@ -47,7 +52,6 @@ class QuestionsToReviewCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = isDark
         ? AppColors.wrongBgDark.withValues(alpha: 0.65)
@@ -117,6 +121,37 @@ class QuestionsToReviewCard extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            key: reviewCtaKey,
+            height: 48,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.wrong,
+                foregroundColor: AppColors.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+              ),
+              onPressed: () => _onReviewMistakes(context, ref),
+              icon: const Icon(Icons.medical_services_outlined, size: 20),
+              label: Text(
+                context.l10n.resultsReviewYourMistakes,
+                style: AppTextStyles.label().copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onPrimary,
+                ),
+              ),
+            ),
+          ),
+          if (subject != null && weakestTopic != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WeakestTopicPracticeLink(
+              subject: subject!,
+              topic: weakestTopic!,
+              color: accent,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
           Text(
             context.l10n.resultsQrReveal,
             style: AppTextStyles.bodySm().copyWith(
@@ -151,35 +186,6 @@ class QuestionsToReviewCard extends ConsumerWidget {
                 ],
               ),
             ),
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            key: reviewCtaKey,
-            height: 48,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.onSurface,
-                backgroundColor: isDark
-                    ? scheme.surface.withValues(alpha: 0.5)
-                    : Colors.white,
-                side: BorderSide(
-                  color: isDark
-                      ? AppColors.borderDark
-                      : AppColors.summaryButtonBorder,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-              onPressed: () => _onReviewMistakes(context, ref),
-              icon: const Icon(Icons.medical_services_outlined, size: 20),
-              label: Text(
-                context.l10n.resultsReviewYourMistakes,
-                style: AppTextStyles.label().copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -237,6 +243,53 @@ class _MistakePill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One line under results that opens the next test list for [topic].
+class WeakestTopicPracticeLink extends StatelessWidget {
+  const WeakestTopicPracticeLink({
+    super.key,
+    required this.subject,
+    required this.topic,
+    required this.color,
+  });
+
+  final String subject;
+  final String topic;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (topic.trim().isEmpty) return const SizedBox.shrink();
+    if (SubjectConstants.bySlug(subject) == null) {
+      return const SizedBox.shrink();
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: color,
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          alignment: Alignment.centerLeft,
+        ),
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          context.push(
+            '/subject/${Uri.encodeComponent(subject)}/topic/${Uri.encodeComponent(topic)}/tests',
+          );
+        },
+        child: Text(
+          context.l10n.resultsWeakestTopicNext(topic),
+          style: AppTextStyles.labelSm().copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }

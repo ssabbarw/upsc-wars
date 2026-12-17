@@ -9,6 +9,7 @@ import '../../../core/constants/question_source_constants.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/debug/upsc_wars_trace.dart';
+import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/presentation/session_subject_label.dart';
 import '../../../core/domain/entities/session_result.dart';
 import '../../../core/domain/errors/app_errors.dart';
@@ -269,6 +270,9 @@ class ResultsScreen extends ConsumerWidget {
               );
             },
             data: (r) {
+              unawaited(
+                BattleMessagingService.maybeAskPushAfterFirstFinishedQuiz(),
+              );
               final ocCtx = ref
                   .read(openChallengeExamRegistryProvider)
                   .peek(sessionId);

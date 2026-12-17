@@ -1422,6 +1422,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resultsReviewYourMistakes => 'Review your mistakes';
 
   @override
+  String resultsWeakestTopicNext(String topic) {
+    return 'Weakest topic: $topic. Practice it next';
+  }
+
+  @override
   String resultsRealExamCost(String marks) {
     return 'Real exam cost: −$marks marks';
   }

@@ -2474,6 +2474,12 @@ abstract class AppLocalizations {
   /// **'Review your mistakes'**
   String get resultsReviewYourMistakes;
 
+  /// No description provided for @resultsWeakestTopicNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Weakest topic: {topic}. Practice it next'**
+  String resultsWeakestTopicNext(String topic);
+
   /// No description provided for @resultsRealExamCost.
   ///
   /// In en, this message translates to:

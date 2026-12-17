@@ -59,6 +59,14 @@ abstract final class PrefKeys {
   static const pushPermissionPromptPendingAfterOnboardingV1 =
       'push_permission_prompt_pending_after_onboarding_v1';
 
+  /// OS dialog returned denied. The home banner covers this; do not ask again.
+  static const pushPermissionExplicitlyDeniedV1 =
+      'push_permission_explicitly_denied_v1';
+
+  /// The post-first-test Daily CA permission sheet has been offered once.
+  static const postFirstTestPushAskShownV1 =
+      'post_first_test_push_ask_shown_v1';
+
   /// User submitted the 7-question Get Started demo (widget or intro sheet).
   static const getStartedDiagnosticAttemptedV1 =
       'get_started_diagnostic_attempted_v1';
@@ -385,6 +393,16 @@ class PrefsService {
       false;
   set pushPermissionPromptPendingAfterOnboarding(bool v) =>
       _p.setBool(PrefKeys.pushPermissionPromptPendingAfterOnboardingV1, v);
+
+  bool get pushPermissionExplicitlyDenied =>
+      _p.getBool(PrefKeys.pushPermissionExplicitlyDeniedV1) ?? false;
+  set pushPermissionExplicitlyDenied(bool v) =>
+      _p.setBool(PrefKeys.pushPermissionExplicitlyDeniedV1, v);
+
+  bool get postFirstTestPushAskShown =>
+      _p.getBool(PrefKeys.postFirstTestPushAskShownV1) ?? false;
+  set postFirstTestPushAskShown(bool v) =>
+      _p.setBool(PrefKeys.postFirstTestPushAskShownV1, v);
 
   bool get getStartedDiagnosticAttempted =>
       _p.getBool(PrefKeys.getStartedDiagnosticAttemptedV1) ?? false;

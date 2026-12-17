@@ -396,6 +396,14 @@
   "shareLink": "Link share करें",
   "shareFailed": "Link नहीं बन सका",
   "resultsReviewYourMistakes": "अपनी गलतियाँ review करें",
+  "resultsWeakestTopicNext": "सबसे कमज़ोर topic: {topic}. आगे यही practice करें",
+  "@resultsWeakestTopicNext": {
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
   "resultsRealExamCost": "Real exam में नुकसान: −{marks} marks",
   "resultsTopRisk": "सबसे ज़्यादा risk: {topic}",
   "resultsTopRiskPct": "सबसे ज़्यादा risk: {topic} (आपके नुकसान का {pct}%)",

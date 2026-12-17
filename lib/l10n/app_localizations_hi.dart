@@ -1399,6 +1399,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get resultsReviewYourMistakes => 'अपनी गलतियाँ review करें';
 
   @override
+  String resultsWeakestTopicNext(String topic) {
+    return 'सबसे कमज़ोर topic: $topic. आगे यही practice करें';
+  }
+
+  @override
   String resultsRealExamCost(String marks) {
     return 'Real exam में नुकसान: −$marks marks';
   }

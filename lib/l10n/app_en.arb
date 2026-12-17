@@ -830,6 +830,14 @@
   "shareLink": "Share Link",
   "shareFailed": "Failed to generate link",
   "resultsReviewYourMistakes": "Review your mistakes",
+  "resultsWeakestTopicNext": "Weakest topic: {topic}. Practice it next",
+  "@resultsWeakestTopicNext": {
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
   "resultsRealExamCost": "Real exam cost: −{marks} marks",
   "@resultsRealExamCost": {
     "placeholders": {
