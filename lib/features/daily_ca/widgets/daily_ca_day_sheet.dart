@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/layout/system_insets.dart';
@@ -12,6 +13,7 @@ import '../../../shared/widgets/dismissible_modal_sheet.dart';
 import '../data/daily_ca_share.dart';
 import '../domain/daily_ca_schedule.dart';
 import '../domain/daily_ca_source_links.dart';
+import '../providers/daily_ca_providers.dart';
 import 'daily_ca_source_link_row.dart';
 import '../../../l10n/l10n.dart';
 
@@ -42,7 +44,7 @@ Future<void> showDailyCaDaySheet({
   );
 }
 
-class _DailyCaDaySheet extends StatelessWidget {
+class _DailyCaDaySheet extends ConsumerWidget {
   const _DailyCaDaySheet({
     required this.isoDate,
     required this.completed,
@@ -58,14 +60,13 @@ class _DailyCaDaySheet extends StatelessWidget {
   final VoidCallback? onViewRankings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? AppColors.infoTextDark : AppColors.infoText;
     final softBg = isDark ? AppColors.infoBgDark : AppColors.infoBg;
     final date = DailyCaSchedule.parseIsoDate(isoDate);
-    final dateLabel = DateFormat('d MMMM yyyy').format(date);
-    final newsLabel = DateFormat('d MMMM').format(date);
+    final newsLabel = DateFormat('d MMM').format(date);
     final now = DailyCaSchedule.nowIst();
     final openPaper = DailyCaSchedule.paperQuizContentDate(referenceIst: now);
     final isOpenPaper =
@@ -75,6 +76,18 @@ class _DailyCaDaySheet extends StatelessWidget {
       date,
       referenceIst: now,
     );
+    final titleDate = isOpenPaper
+        ? DailyCaSchedule.quizMorningDate(date)
+        : date;
+    final dateLabel = DateFormat('d MMMM yyyy').format(titleDate);
+    final board = isOpenPaper
+        ? ref.watch(dailyCaLeaderboardProvider(isoDate)).asData?.value
+        : null;
+    final attemptCount = board == null
+        ? 0
+        : (board.participantCount > 0
+              ? board.participantCount
+              : board.top.length);
     final links = DailyCaSourceLinks.forDate(date);
     final reviseHeading = isTodaysPaper
         ? context.l10n.dcaReviseYesterdayRec
@@ -146,13 +159,47 @@ class _DailyCaDaySheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    context.l10n.dcaTestFromNews(newsLabel),
-                    style: AppTextStyles.bodySm().copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.45,
+                  if (isOpenPaper) ...[
+                    Text(
+                      context.l10n.dcaTestBasedOnNews(newsLabel, attemptCount),
+                      style: AppTextStyles.bodySm().copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
+                    if (!completed) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        context.l10n.dcaLiveFeatureRanks,
+                        style: AppTextStyles.bodySm().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    Text(
+                      context.l10n.dcaTestFromDate(newsLabel),
+                      style: AppTextStyles.bodySm().copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        height: 1.45,
+                      ),
+                    ),
+                    if (onViewRankings != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        context.l10n.dcaRanksFromDate(newsLabel),
+                        style: AppTextStyles.bodySm().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.md),

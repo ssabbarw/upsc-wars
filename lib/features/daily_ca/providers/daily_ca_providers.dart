@@ -94,6 +94,46 @@ final dailyCaDayCompletedProvider = FutureProvider.autoDispose
       return db.sessionsDao.hasCompletedDailyCa(isoDate);
     });
 
+/// Most recent completed Daily CA paper on this device.
+class DailyCaLatestAttempt {
+  const DailyCaLatestAttempt({
+    required this.isoDate,
+    required this.correct,
+    required this.questionCount,
+  });
+
+  /// News date (`YYYY-MM-DD`) stored as the session topic.
+  final String isoDate;
+  final int correct;
+  final int questionCount;
+}
+
+final dailyCaLatestAttemptProvider =
+    FutureProvider.autoDispose<DailyCaLatestAttempt?>((ref) async {
+      final db = ref.watch(userDatabaseProvider);
+      final row = await db.sessionsDao.getLatestCompletedDailyCaSummary();
+      if (row == null) return null;
+      return DailyCaLatestAttempt(
+        isoDate: row.isoDate,
+        correct: row.correct,
+        questionCount: row.questionCount,
+      );
+    });
+
+/// Content dates (`YYYY-MM-DD`) this device has a completed Daily CA session
+/// for. Read from the local database only — the dots on the date strip never
+/// come from the network.
+final dailyCaLocalAttemptedDatesProvider =
+    FutureProvider.autoDispose<Set<String>>((ref) async {
+      final minDate = await ref.watch(dailyCaCalendarMinDateProvider.future);
+      final db = ref.watch(userDatabaseProvider);
+      final end = DailyCaSchedule.expectedPaperContentDate();
+      return db.sessionsDao.getCompletedDailyCaDatesBetween(
+        startInclusive: DailyCaSchedule.formatIsoDate(minDate),
+        endInclusive: DailyCaSchedule.formatIsoDate(end),
+      );
+    });
+
 /// Whether Daily CA ranks are available for the signed-in user.
 ///
 /// Requires [dailyCaRanksEnabledRemoteConfigKey]. If
@@ -116,8 +156,9 @@ final dailyCaRanksRemoteEnabledProvider = FutureProvider<bool>((ref) async {
 
 final dailyCaMySubmissionProvider = FutureProvider.autoDispose
     .family<DailyCaSubmission?, String>((ref, isoDate) async {
-      final uid = ref.watch(authStateChangesProvider).asData?.value?.uid;
-      if (uid == null || uid.isEmpty) return null;
+      final user = ref.watch(authStateChangesProvider).asData?.value;
+      if (!AuthSession.isAccountSignedIn(user)) return null;
+      final uid = user!.uid;
       const cloud = DailyCaCloudService();
       final rank = await cloud.myRank(dateId: isoDate);
       if (!rank.ok) return null;

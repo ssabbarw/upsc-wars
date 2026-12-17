@@ -31,38 +31,33 @@ function isSundayIso(iso) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
 }
 
-/** True once the paper quiz is open (next morning 6:00 AM IST). */
+/** Monday when [iso] is Saturday — Saturday's news skips Sunday. */
+function opensOnIso(iso) {
+  const next = addDaysIso(iso, 1);
+  return isSundayIso(next) ? addDaysIso(next, 1) : next;
+}
+
+/** True once the paper quiz is open (6:00 AM IST on [opensOnIso]). */
 function isLive(iso, parts = istParts()) {
-  const opensIso = addDaysIso(iso, 1);
+  if (isSundayIso(iso)) return false;
+  const opensIso = opensOnIso(iso);
   return parts.iso > opensIso || (parts.iso === opensIso && parts.hour >= 6);
 }
 
 /** Matches Flutter DailyCaSchedule.paperQuizContentDate. */
 function paperQuizContentIso(parts = istParts()) {
+  if (isSundayIso(parts.iso)) return null;
   let cursor = addDaysIso(parts.iso, -1);
-  for (let i = 0; i < 9; i++) {
-    if (!isSundayIso(cursor) && isLive(cursor, parts)) {
-      return cursor;
-    }
-    cursor = addDaysIso(cursor, -1);
-  }
-  return null;
+  if (isSundayIso(cursor)) cursor = addDaysIso(cursor, -1);
+  if (isSundayIso(cursor) || !isLive(cursor, parts)) return null;
+  return cursor;
 }
 
-function nextContentIso(iso) {
-  let cursor = addDaysIso(iso, 1);
-  for (let i = 0; i < 9; i++) {
-    if (!isSundayIso(cursor)) return cursor;
-    cursor = addDaysIso(cursor, 1);
-  }
-  return addDaysIso(iso, 1);
-}
-
-/** 6 AM IST on the morning this paper stops being today's quiz. */
+/** 6 AM IST the morning after this paper's quiz day. */
 function freezeMsForContent(dateId) {
-  const next = nextContentIso(dateId);
-  const opensNext = addDaysIso(next, 1);
-  return Date.parse(`${opensNext}T06:00:00+05:30`);
+  const morning = opensOnIso(dateId);
+  const lockDay = addDaysIso(morning, 1);
+  return Date.parse(`${lockDay}T06:00:00+05:30`);
 }
 
 function scoreAnswers(selectedByUuid, correctByUuid) {

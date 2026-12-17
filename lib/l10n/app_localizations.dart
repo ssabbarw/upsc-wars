@@ -4154,6 +4154,42 @@ abstract class AppLocalizations {
   /// **'This test is from questions from {date}.'**
   String dcaTestFromNews(String date);
 
+  /// No description provided for @dcaTestBasedOnNews.
+  ///
+  /// In en, this message translates to:
+  /// **'Test based on news from {date}, {count, plural, =1{1 attempt till now} other{{count} attempts till now}}.'**
+  String dcaTestBasedOnNews(String date, int count);
+
+  /// No description provided for @dcaLiveFeatureRanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Test is live. Attempt to feature in Paper ranks.'**
+  String get dcaLiveFeatureRanks;
+
+  /// No description provided for @dcaBasedOnNews.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on news from {date}'**
+  String dcaBasedOnNews(String date);
+
+  /// No description provided for @dcaTestFromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Test from {date}.'**
+  String dcaTestFromDate(String date);
+
+  /// No description provided for @dcaRanksFromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Ranks from {date}.'**
+  String dcaRanksFromDate(String date);
+
+  /// No description provided for @dcaNoTestSunday.
+  ///
+  /// In en, this message translates to:
+  /// **'No test on Sundays.'**
+  String get dcaNoTestSunday;
+
   /// No description provided for @dcaNoChampionYet.
   ///
   /// In en, this message translates to:
@@ -4220,6 +4256,54 @@ abstract class AppLocalizations {
   /// **'Take today\'s test'**
   String get dcaTakeTodays;
 
+  /// No description provided for @dcaAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt'**
+  String get dcaAttempt;
+
+  /// No description provided for @dcaRevise.
+  ///
+  /// In en, this message translates to:
+  /// **'Revise'**
+  String get dcaRevise;
+
+  /// No description provided for @dcaAttemptDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt {date}\'s test'**
+  String dcaAttemptDay(String date);
+
+  /// No description provided for @dcaReviseDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Revise {date}\'s test'**
+  String dcaReviseDay(String date);
+
+  /// No description provided for @dcaReviseOrReattempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Revise/reattempt'**
+  String get dcaReviseOrReattempt;
+
+  /// No description provided for @dcaReviewAllAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'Review all answers'**
+  String get dcaReviewAllAnswers;
+
+  /// No description provided for @dcaAttemptAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt the test again'**
+  String get dcaAttemptAgain;
+
+  /// No description provided for @dcaDayOpensSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}\'s test opens soon'**
+  String dcaDayOpensSoon(String date);
+
   /// No description provided for @dcaTodaysPaperBtn.
   ///
   /// In en, this message translates to:
@@ -4273,6 +4357,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Submitted.'**
   String get dcaSubmitted;
+
+  /// No description provided for @dcaReattempted.
+  ///
+  /// In en, this message translates to:
+  /// **'You reattempted this test.'**
+  String get dcaReattempted;
+
+  /// No description provided for @dcaFirstScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first score'**
+  String get dcaFirstScore;
+
+  /// No description provided for @dcaLatestScore.
+  ///
+  /// In en, this message translates to:
+  /// **'This attempt'**
+  String get dcaLatestScore;
+
+  /// No description provided for @dcaRankFromFirstScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ranks use your first score.'**
+  String get dcaRankFromFirstScore;
 
   /// No description provided for @dcaTodaysLeaderboard.
   ///
@@ -4430,6 +4538,12 @@ abstract class AppLocalizations {
   /// **'Sign in to see the leaderboard.'**
   String get dcaSignInLeaderboard;
 
+  /// No description provided for @dcaSignInRanksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'All-India ranks for this paper open with your account.'**
+  String get dcaSignInRanksHint;
+
   /// No description provided for @dcaEyebrowToday.
   ///
   /// In en, this message translates to:
@@ -4453,6 +4567,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See all ranks'**
   String get dcaSeeAllRanks;
+
+  /// No description provided for @dcaPaperMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Affairs Test · {count} Qs · {marks} marks'**
+  String dcaPaperMeta(int count, int marks);
+
+  /// No description provided for @dcaPaperMetaPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Affairs Test'**
+  String get dcaPaperMetaPlain;
+
+  /// No description provided for @dcaAttemptDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Qs · {marks} marks'**
+  String dcaAttemptDetail(int count, int marks);
+
+  /// No description provided for @dcaStreakHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily streak'**
+  String get dcaStreakHeading;
+
+  /// No description provided for @dcaStreakCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}-day streak'**
+  String dcaStreakCount(int count);
+
+  /// No description provided for @dcaStreakExtend.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete today\'s test to extend your streak to {count} days.'**
+  String dcaStreakExtend(int count);
+
+  /// No description provided for @dcaStreakKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Today counts. Come back tomorrow.'**
+  String get dcaStreakKept;
+
+  /// No description provided for @dcaStreakStartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start your streak'**
+  String get dcaStreakStartTitle;
+
+  /// No description provided for @dcaStreakStartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish a test today to start your streak.'**
+  String get dcaStreakStartBody;
+
+  /// No description provided for @dcaLastTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Last test: {correct}/{total} ({when})'**
+  String dcaLastTest(int correct, int total, String when);
+
+  /// No description provided for @dcaLastTestRank.
+  ///
+  /// In en, this message translates to:
+  /// **'Last test: {correct}/{total} ({when}) · Rank #{rank}'**
+  String dcaLastTestRank(int correct, int total, String when, int rank);
 
   /// No description provided for @dcaFinishToAppear.
   ///

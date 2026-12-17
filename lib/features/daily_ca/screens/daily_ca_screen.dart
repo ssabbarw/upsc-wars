@@ -5,7 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-
+import '../../../core/auth/auth_session.dart';
 import '../../../core/layout/system_insets.dart';
 import '../../../core/providers/user_database_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -13,16 +13,20 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../domain/daily_ca_schedule.dart';
+import '../domain/daily_ca_scoring.dart';
+import '../domain/daily_ca_source_links.dart';
 import '../domain/open_daily_ca_test.dart';
+import '../widgets/daily_ca_action_sheet.dart';
 import '../daily_ca_admin_constants.dart';
 import '../daily_ca_share_constants.dart';
 import '../data/daily_ca_share.dart';
 import '../providers/daily_ca_providers.dart';
-import '../widgets/daily_ca_action_sheet.dart';
-import '../widgets/daily_ca_day_sheet.dart';
-import '../widgets/daily_ca_month_calendar.dart';
+import '../widgets/daily_ca_date_strip.dart';
+import '../widgets/daily_ca_source_link_row.dart';
+import '../widgets/daily_ca_streak_card.dart';
 import '../widgets/daily_ca_yesterday_leaderboard_hero.dart';
 import '../../home/domain/daily_rituals.dart';
+import '../../home/providers/auth_providers.dart';
 import '../../../l10n/l10n.dart';
 
 class DailyCaScreen extends HookConsumerWidget {
@@ -40,7 +44,6 @@ class DailyCaScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final minDate = ref
         .watch(dailyCaCalendarMinDateProvider)
@@ -48,7 +51,6 @@ class DailyCaScreen extends HookConsumerWidget {
           data: (date) => date,
           orElse: () => DailyCaSchedule.defaultCalendarMinDate,
         );
-    final minMonth = DailyCaSchedule.minMonthForDate(minDate);
     final istNow = DailyCaSchedule.nowIst();
     final paperDate = DailyCaSchedule.expectedPaperContentDate(
       referenceIst: istNow,
@@ -57,15 +59,16 @@ class DailyCaScreen extends HookConsumerWidget {
     final paperLiveAsync = ref.watch(dailyCaScheduledPaperIsLiveProvider);
     final paperLive = paperLiveAsync.asData?.value ?? false;
     final paperChecking = paperLiveAsync.isLoading;
-    final initialMonth = DateTime(istNow.year, istNow.month);
-    final displayedMonth = useState(
-      initialMonth.isBefore(minMonth) ? minMonth : initialMonth,
+    final days = DailyCaSchedule.selectableQuizMornings(
+      minDate: minDate,
+      referenceIst: istNow,
     );
-    final monthKey = DailyCaMonthKey(
-      year: displayedMonth.value.year,
-      month: displayedMonth.value.month,
+    final selectedMorning = useState<DateTime?>(
+      days.isEmpty ? null : days.last,
     );
-    final completedAsync = ref.watch(dailyCaCompletedDatesProvider(monthKey));
+    final stripKey = useMemoized(GlobalKey<DailyCaDateStripState>.new);
+    final attemptedAsync = ref.watch(dailyCaLocalAttemptedDatesProvider);
+    final attempted = attemptedAsync.asData?.value ?? const <String>{};
     final launching = useState(false);
     final compact = MediaQuery.sizeOf(context).height < 760;
 
@@ -74,13 +77,7 @@ class DailyCaScreen extends HookConsumerWidget {
       return null;
     }, const []);
 
-    final paperCompleted = completedAsync.maybeWhen(
-      data: (dates) => dates.contains(paperIso),
-      orElse: () => false,
-    );
-    final ranksOn =
-        ref.watch(dailyCaRanksRemoteEnabledProvider).asData?.value ?? false;
-
+    final paperCompleted = attempted.contains(paperIso);
     Future<void> openDayTest(String isoDate, {required bool isRevise}) async {
       if (launching.value) return;
       launching.value = true;
@@ -90,12 +87,32 @@ class DailyCaScreen extends HookConsumerWidget {
           ref: ref,
           isoDate: isoDate,
           isRevise: isRevise,
-          onFinished: () =>
-              ref.invalidate(dailyCaCompletedDatesProvider(monthKey)),
+          onFinished: () {
+            ref.invalidate(dailyCaLocalAttemptedDatesProvider);
+            ref.invalidate(dailyCaDayCompletedProvider(isoDate));
+            ref.invalidate(dailyCaLatestAttemptProvider);
+          },
         );
       } finally {
         launching.value = false;
       }
+    }
+
+    Future<void> openPaperReview(String isoDate) async {
+      final db = ref.read(userDatabaseProvider);
+      final sessionId = await db.sessionsDao.getLatestCompletedDailyCaSessionId(
+        isoDate,
+      );
+      if (!context.mounted || sessionId == null) return;
+      context.push('/history/$sessionId');
+    }
+
+    Future<void> openSubmittedPaper(String isoDate) async {
+      await showDailyCaSubmittedSheet(
+        context: context,
+        onReview: () => unawaited(openPaperReview(isoDate)),
+        onReattempt: () => unawaited(openDayTest(isoDate, isRevise: true)),
+      );
     }
 
     Future<void> openPaperResults(String isoDate) async {
@@ -103,11 +120,7 @@ class DailyCaScreen extends HookConsumerWidget {
       final sessionId = await db.sessionsDao.getLatestCompletedDailyCaSessionId(
         isoDate,
       );
-      if (!context.mounted) return;
-      if (sessionId == null) {
-        await openDayTest(isoDate, isRevise: true);
-        return;
-      }
+      if (!context.mounted || sessionId == null) return;
       final ranksOn =
           ref.read(dailyCaRanksRemoteEnabledProvider).asData?.value ?? false;
       context.push(
@@ -115,10 +128,7 @@ class DailyCaScreen extends HookConsumerWidget {
       );
     }
 
-    final openDayTestStable = useCallback(openDayTest, [
-      monthKey,
-      paperCompleted,
-    ]);
+    final openDayTestStable = useCallback(openDayTest, [paperCompleted]);
 
     final focusIso = () {
       final raw = focusDateId?.trim();
@@ -129,323 +139,402 @@ class DailyCaScreen extends HookConsumerWidget {
     }();
 
     final autoStarted = useRef(false);
-    useEffect(() {
-      if (!autoStartPaper || autoStarted.value) return null;
-      if (focusIso != null) {
-        // Deep link / Universal Link: open the requested date once ready.
-        if (paperChecking && DailyCaShareConstants.isTodaySegment(
-              focusDateId?.trim() ?? '',
-            )) {
+    useEffect(
+      () {
+        if (!autoStartPaper || autoStarted.value) return null;
+        if (focusIso != null) {
+          // Deep link / Universal Link: open the requested date once ready.
+          if (paperChecking &&
+              DailyCaShareConstants.isTodaySegment(focusDateId?.trim() ?? '')) {
+            return null;
+          }
+          autoStarted.value = true;
+          final target = focusIso;
+          if (!attemptedAsync.hasValue) return null;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(
+              attempted.contains(target)
+                  ? openSubmittedPaper(target)
+                  : openDayTestStable(target, isRevise: false),
+            );
+          });
           return null;
         }
+        if (paperChecking) return null;
         autoStarted.value = true;
-        final target = focusIso;
+        if (!paperLive) return null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final completed = completedAsync.maybeWhen(
-            data: (dates) => dates.contains(target),
-            orElse: () => false,
+          unawaited(
+            paperCompleted
+                ? openSubmittedPaper(paperIso)
+                : openDayTestStable(paperIso, isRevise: false),
           );
-          unawaited(openDayTestStable(target, isRevise: completed));
         });
         return null;
-      }
-      if (paperChecking) return null;
-      autoStarted.value = true;
-      if (!paperLive) return null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(openDayTestStable(paperIso, isRevise: paperCompleted));
-      });
-      return null;
-    }, [
-      autoStartPaper,
-      paperIso,
-      paperLive,
-      paperChecking,
-      focusIso,
-      focusDateId,
-    ]);
+      },
+      [
+        autoStartPaper,
+        paperIso,
+        paperLive,
+        paperChecking,
+        focusIso,
+        focusDateId,
+        attemptedAsync.hasValue,
+      ],
+    );
 
-    void shiftMonth(int delta) {
-      final m = displayedMonth.value;
-      final next = DateTime(m.year, m.month + delta);
-      final maxMonth = DateTime(istNow.year, istNow.month);
-      if (delta < 0 &&
-          DailyCaSchedule.isMonthBefore(next.year, next.month, minMonth)) {
-        return;
+    final morning = selectedMorning.value ?? (days.isEmpty ? null : days.last);
+    final contentDate = morning == null
+        ? null
+        : DailyCaSchedule.calendarTapContentDate(morning, referenceIst: istNow);
+    final contentIso = contentDate == null
+        ? null
+        : DailyCaSchedule.formatIsoDate(contentDate);
+    final selectedIsToday =
+        contentDate != null &&
+        DailyCaSchedule.isTodaysPaper(contentDate, referenceIst: istNow);
+    final selectedAttempted =
+        contentIso != null && attempted.contains(contentIso);
+    final selectedOpen =
+        contentDate != null &&
+        (selectedIsToday
+            ? paperLive
+            : DailyCaSchedule.isPublishedForDate(
+                contentDate,
+                referenceIst: istNow,
+              ));
+
+    final questionCount = contentIso == null
+        ? 0
+        : ref
+                  .watch(dailyCaLeaderboardProvider(contentIso))
+                  .asData
+                  ?.value
+                  ?.questionCount ??
+              0;
+    final marks = DailyCaScoring.maxPoints(questionCount).round();
+    final locale = Localizations.localeOf(context).toString();
+    final dayLabel = morning == null ? null : _dayLabel(morning, locale);
+    final attemptLabel = dayLabel == null
+        ? context.l10n.dcaAttempt
+        : !selectedOpen
+        ? context.l10n.dcaDayOpensSoon(dayLabel)
+        : selectedAttempted
+        ? context.l10n.dcaReviseOrReattempt
+        : context.l10n.dcaAttemptDay(dayLabel);
+
+    void leave() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/');
       }
-      if (delta > 0 &&
-          DailyCaSchedule.isMonthAfter(next.year, next.month, maxMonth)) {
-        return;
-      }
-      displayedMonth.value = next;
     }
 
-    void jumpToThisMonth() {
-      displayedMonth.value = DateTime(istNow.year, istNow.month);
-    }
-
-    final canGoToPreviousMonth = !DailyCaSchedule.isMonthBefore(
-      displayedMonth.value.year,
-      displayedMonth.value.month - 1,
-      minMonth,
-    );
-    final maxMonth = DateTime(istNow.year, istNow.month);
-    final canGoToNextMonth = !DailyCaSchedule.isMonthAfter(
-      displayedMonth.value.year,
-      displayedMonth.value.month + 1,
-      maxMonth,
-    );
-    final monthTitle = DateFormat('MMMM yyyy').format(displayedMonth.value);
-    final cardShadow = [
-      BoxShadow(
-        color: AppColors.gray900.withValues(alpha: isDark ? 0.35 : 0.07),
-        blurRadius: 18,
-        offset: const Offset(0, 6),
-      ),
-    ];
-
-    return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.surfaceTertiaryDark
-          : AppColors.surfaceTertiaryLight,
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Text('Daily Current Affairs'),
-        actions: [
-          IconButton(
-            tooltip: 'Share',
-            onPressed: () => unawaited(shareDailyCaPaper()),
-            icon: const Icon(Icons.ios_share_rounded),
+    return PopScope(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        context.go('/');
+      },
+      child: Scaffold(
+        backgroundColor: isDark
+            ? AppColors.surfaceTertiaryDark
+            : AppColors.surfaceTertiaryLight,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: context.l10n.commonBack,
+            onPressed: leave,
+            icon: const BackButtonIcon(),
           ),
-          IconButton(
-            tooltip: context.l10n.dcaThisMonth,
-            onPressed: jumpToThisMonth,
-            icon: const Icon(
-              Icons.event_available_rounded,
-              color: AppColors.primary,
+          centerTitle: true,
+          title: const Text('Daily Current Affairs'),
+          actions: [
+            IconButton(
+              tooltip: 'Share',
+              onPressed: () => unawaited(shareDailyCaPaper()),
+              icon: const Icon(Icons.ios_share_rounded),
             ),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          compact ? AppSpacing.md : AppSpacing.lg,
-          compact ? AppSpacing.sm : AppSpacing.md,
-          compact ? AppSpacing.md : AppSpacing.lg,
-          paddedBottomInset(context, compact ? AppSpacing.sm : AppSpacing.md),
+            IconButton(
+              tooltip: context.l10n.dcaEyebrowToday,
+              onPressed: () => stripKey.currentState?.jumpToLatest(),
+              icon: const Icon(
+                Icons.event_available_rounded,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
         ),
-        children: [
-          DailyCaYesterdayLeaderboardHero(compact: compact),
-          Padding(
-            padding: EdgeInsets.only(
-              bottom: compact ? AppSpacing.sm : AppSpacing.md,
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                onPressed: launching.value || paperChecking
-                    ? null
-                    : () => unawaited(
-                        showDailyCaActionSheet(
-                          context: context,
-                          paperLive: paperLive,
-                          paperCompleted: paperCompleted,
-                          onStart: !paperLive || paperCompleted
-                              ? null
-                              : () => unawaited(
-                                  openDayTest(paperIso, isRevise: false),
-                                ),
-                          onRevise: !paperCompleted
-                              ? null
-                              : () => unawaited(
-                                  openDayTest(paperIso, isRevise: true),
-                                ),
-                          onReviewAnswers: !paperCompleted
-                              ? null
-                              : () => unawaited(openPaperResults(paperIso)),
-                        ),
-                      ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                  ),
-                ),
-                child: Text(
-                  paperCompleted
-                      ? context.l10n.dcaReviewOrRevise
-                      : paperLive
-                      ? context.l10n.dcaTakeTodays
-                      : context.l10n.dcaTodaysPaperBtn,
-                  style: AppTextStyles.label().copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.onPrimary,
-                  ),
-                ),
-              ),
-            ),
+        body: Padding(
+          padding: EdgeInsets.fromLTRB(
+            compact ? AppSpacing.md : AppSpacing.lg,
+            compact ? AppSpacing.sm : AppSpacing.md,
+            compact ? AppSpacing.md : AppSpacing.lg,
+            0,
           ),
-          SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              boxShadow: cardShadow,
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                compact ? AppSpacing.sm : AppSpacing.md,
-                AppSpacing.md,
-                compact ? AppSpacing.sm : AppSpacing.md,
+          child: Column(
+            children: [
+              DailyCaDateStrip(
+                key: stripKey,
+                days: days,
+                today: istNow,
+                attemptedContentDates: attempted,
+                onSelected: (day) => selectedMorning.value = day,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'HISTORY',
-                      style: AppTextStyles.caption().copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 0.8,
-                        fontWeight: FontWeight.w800,
-                      ),
+              SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.only(
+                    bottom: paddedBottomInset(
+                      context,
+                      compact ? AppSpacing.sm : AppSpacing.md,
                     ),
                   ),
-                  SizedBox(height: compact ? 2 : 4),
-                  Row(
-                    children: [
-                      _MonthNavButton(
-                        icon: Icons.chevron_left_rounded,
-                        onPressed: canGoToPreviousMonth
-                            ? () => shiftMonth(-1)
-                            : null,
+                  children: [
+                    if (contentIso != null)
+                      DailyCaYesterdayLeaderboardHero(
+                        contentIso: contentIso,
+                        compact: compact,
                       ),
-                      Expanded(
-                        child: Text(
-                          monthTitle,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.h3().copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w800,
+                    const SizedBox(height: AppSpacing.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      height: questionCount > 0 ? 64 : 48,
+                      child: FilledButton(
+                        onPressed:
+                            launching.value ||
+                                contentIso == null ||
+                                (selectedIsToday && paperChecking) ||
+                                !selectedOpen
+                            ? null
+                            : () => unawaited(
+                                selectedAttempted
+                                    ? openSubmittedPaper(contentIso)
+                                    : openDayTest(contentIso, isRevise: false),
+                              ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                           ),
                         ),
-                      ),
-                      _MonthNavButton(
-                        icon: Icons.chevron_right_rounded,
-                        onPressed: canGoToNextMonth
-                            ? () => shiftMonth(1)
-                            : null,
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: compact ? 4 : 6),
-                  completedAsync.when(
-                    loading: () => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-                    error: (e, _) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(
-                        context.l10n.dcaProgressFailed(e.toString()),
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.bodySm().copyWith(
-                          color: AppColors.wrong,
-                        ),
-                      ),
-                    ),
-                    data: (completed) => DailyCaMonthCalendar(
-                      year: displayedMonth.value.year,
-                      month: displayedMonth.value.month,
-                      completedDates: completed,
-                      minDate: minDate,
-                      paperIso: paperIso,
-                      onDateTap: (iso) {
-                        if (launching.value) return;
-                        final date = DailyCaSchedule.parseIsoDate(iso);
-                        final now = DailyCaSchedule.nowIst();
-                        if (!DailyCaSchedule.isCalendarDaySelectable(
-                          date,
-                          minDate: minDate,
-                          referenceIst: now,
-                        )) {
-                          return;
-                        }
-                        final contentDate =
-                            DailyCaSchedule.calendarTapContentDate(
-                              date,
-                              referenceIst: now,
-                            );
-                        if (contentDate == null ||
-                            !DailyCaSchedule.isOnOrAfterMinDate(
-                              contentDate,
-                              minDate,
-                            )) {
-                          return;
-                        }
-                        final contentIso = DailyCaSchedule.formatIsoDate(
-                          contentDate,
-                        );
-                        final isTodayTap =
-                            DailyCaSchedule.dateOnly(date) ==
-                            DailyCaSchedule.dateOnly(now);
-                        unawaited(
-                          showDailyCaDaySheet(
-                            context: context,
-                            isoDate: contentIso,
-                            completed: completed.contains(contentIso),
-                            questionsReady: !isTodayTap || paperLive,
-                            onStartTest: () => unawaited(
-                              openDayTest(
-                                contentIso,
-                                isRevise: completed.contains(contentIso),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    attemptLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.label().copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.onPrimary,
+                                    ),
+                                  ),
+                                  if (questionCount > 0)
+                                    Text(
+                                      context.l10n.dcaAttemptDetail(
+                                        questionCount,
+                                        marks,
+                                      ),
+                                      style: AppTextStyles.caption().copyWith(
+                                        color: AppColors.onPrimary.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                            onViewRankings: !ranksOn || contentIso == paperIso
-                                ? null
-                                : () => context.push(
-                                    dailyCaLeaderboardRoute(contentIso),
-                                  ),
-                          ),
-                        );
-                      },
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.onPrimary,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.lg),
+                    const DailyCaStreakCard(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _DayReading(
+                      contentDate: contentDate,
+                      isToday: selectedIsToday,
+                      attempted: selectedAttempted,
+                      onReview: contentIso == null || !selectedAttempted
+                          ? null
+                          : () => unawaited(openPaperResults(contentIso)),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const _LastTestLine(),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _MonthNavButton extends StatelessWidget {
-  const _MonthNavButton({required this.icon, required this.onPressed});
+/// English uses "4th Dec". Other locales use the short calendar date.
+String _dayLabel(DateTime day, String locale) {
+  if (!locale.startsWith('en')) {
+    return DateFormat('d MMM', locale).format(day);
+  }
+  final n = day.day;
+  final suffix = (n >= 11 && n <= 13)
+      ? 'th'
+      : switch (n % 10) {
+          1 => 'st',
+          2 => 'nd',
+          3 => 'rd',
+          _ => 'th',
+        };
+  return '$n$suffix ${DateFormat('MMM', 'en').format(day)}';
+}
 
-  final IconData icon;
-  final VoidCallback? onPressed;
+class _LastTestLine extends ConsumerWidget {
+  const _LastTestLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final latest = ref.watch(dailyCaLatestAttemptProvider).asData?.value;
+    if (latest == null || latest.questionCount <= 0) {
+      return const SizedBox.shrink();
+    }
+    final content = DailyCaSchedule.parseIsoDate(latest.isoDate);
+    final morning = DailyCaSchedule.quizMorningDate(content);
+    final when = DateFormat('EEE d MMM').format(morning);
+    final user = ref.watch(authStateChangesProvider).asData?.value;
+    final signedIn = AuthSession.isAccountSignedIn(user);
+    final air = signedIn
+        ? ref
+              .watch(dailyCaMySubmissionProvider(latest.isoDate))
+              .asData
+              ?.value
+              ?.air
+        : null;
+    final scheme = Theme.of(context).colorScheme;
+    final text = air == null
+        ? context.l10n.dcaLastTest(latest.correct, latest.questionCount, when)
+        : context.l10n.dcaLastTestRank(
+            latest.correct,
+            latest.questionCount,
+            when,
+            air,
+          );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 2,
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.caption().copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+            height: 1.35,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reading links for the day centered in the date strip.
+class _DayReading extends StatelessWidget {
+  const _DayReading({
+    required this.contentDate,
+    required this.isToday,
+    required this.attempted,
+    this.onReview,
+  });
+
+  final DateTime? contentDate;
+  final bool isToday;
+  final bool attempted;
+  final VoidCallback? onReview;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 32,
-      height: 32,
-      child: IconButton(
-        padding: EdgeInsets.zero,
-        visualDensity: VisualDensity.compact,
-        onPressed: onPressed,
-        icon: Icon(icon, color: AppColors.primary, size: 22),
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final links = contentDate == null
+        ? const <DailyCaSourceLink>[]
+        : DailyCaSourceLinks.forDate(contentDate!);
+    final accent = isDark ? AppColors.infoTextDark : AppColors.infoText;
+    final wash = isDark ? AppColors.infoBgDark : AppColors.infoBg;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isToday
+                  ? context.l10n.dcaReviseYesterday
+                  : context.l10n.dcaReviseThisDay,
+              style: AppTextStyles.label().copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              context.l10n.dcaFavSources,
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (var i = 0; i < links.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.sm),
+              DailyCaSourceLinkRow(link: links[i]),
+            ],
+            if (attempted && onReview != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              OutlinedButton(
+                onPressed: onReview,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: accent,
+                  backgroundColor: wash,
+                  minimumSize: const Size.fromHeight(44),
+                  side: BorderSide(color: accent.withValues(alpha: 0.35)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                ),
+                child: Text(
+                  context.l10n.dcaReviewAnswers,
+                  style: AppTextStyles.label().copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

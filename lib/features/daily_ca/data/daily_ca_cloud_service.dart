@@ -98,6 +98,14 @@ class DailyCaCloudService {
         elapsedMs: (data['elapsed_ms'] as num?)?.toInt(),
       );
     } on FirebaseFunctionsException catch (e, st) {
+      // No submission for this paper. Expected for a local attempt that
+      // never joined the board.
+      if (e.code == 'not-found') {
+        return DailyCaSubmitResult(
+          ok: false,
+          errorMessage: e.message ?? e.code,
+        );
+      }
       debugPrint('DailyCaCloudService.myRank: ${e.code} ${e.message}');
       debugPrintStack(stackTrace: st);
       return DailyCaSubmitResult(ok: false, errorMessage: e.message ?? e.code);

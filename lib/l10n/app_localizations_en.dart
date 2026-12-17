@@ -2551,6 +2551,39 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String dcaTestBasedOnNews(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attempts till now',
+      one: '1 attempt till now',
+    );
+    return 'Test based on news from $date, $_temp0.';
+  }
+
+  @override
+  String get dcaLiveFeatureRanks =>
+      'Test is live. Attempt to feature in Paper ranks.';
+
+  @override
+  String dcaBasedOnNews(String date) {
+    return 'Based on news from $date';
+  }
+
+  @override
+  String dcaTestFromDate(String date) {
+    return 'Test from $date.';
+  }
+
+  @override
+  String dcaRanksFromDate(String date) {
+    return 'Ranks from $date.';
+  }
+
+  @override
+  String get dcaNoTestSunday => 'No test on Sundays.';
+
+  @override
   String dcaNoChampionYet(String date) {
     return '$date · No champion locked yet';
   }
@@ -2600,6 +2633,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaTakeTodays => 'Take today\'s test';
 
   @override
+  String get dcaAttempt => 'Attempt';
+
+  @override
+  String get dcaRevise => 'Revise';
+
+  @override
+  String dcaAttemptDay(String date) {
+    return 'Attempt $date\'s test';
+  }
+
+  @override
+  String dcaReviseDay(String date) {
+    return 'Revise $date\'s test';
+  }
+
+  @override
+  String get dcaReviseOrReattempt => 'Revise/reattempt';
+
+  @override
+  String get dcaReviewAllAnswers => 'Review all answers';
+
+  @override
+  String get dcaAttemptAgain => 'Attempt the test again';
+
+  @override
+  String dcaDayOpensSoon(String date) {
+    return '$date\'s test opens soon';
+  }
+
+  @override
   String get dcaTodaysPaperBtn => 'Today\'s paper';
 
   @override
@@ -2628,6 +2691,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dcaSubmitted => 'Submitted.';
+
+  @override
+  String get dcaReattempted => 'You reattempted this test.';
+
+  @override
+  String get dcaFirstScore => 'Your first score';
+
+  @override
+  String get dcaLatestScore => 'This attempt';
+
+  @override
+  String get dcaRankFromFirstScore => 'Ranks use your first score.';
 
   @override
   String get dcaTodaysLeaderboard => 'Today\'s leaderboard';
@@ -2717,6 +2792,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaSignInLeaderboard => 'Sign in to see the leaderboard.';
 
   @override
+  String get dcaSignInRanksHint =>
+      'All-India ranks for this paper open with your account.';
+
+  @override
   String get dcaEyebrowToday => 'TODAY';
 
   @override
@@ -2727,6 +2806,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dcaSeeAllRanks => 'See all ranks';
+
+  @override
+  String dcaPaperMeta(int count, int marks) {
+    return 'Current Affairs Test · $count Qs · $marks marks';
+  }
+
+  @override
+  String get dcaPaperMetaPlain => 'Current Affairs Test';
+
+  @override
+  String dcaAttemptDetail(int count, int marks) {
+    return '$count Qs · $marks marks';
+  }
+
+  @override
+  String get dcaStreakHeading => 'Daily streak';
+
+  @override
+  String dcaStreakCount(int count) {
+    return '$count-day streak';
+  }
+
+  @override
+  String dcaStreakExtend(int count) {
+    return 'Complete today\'s test to extend your streak to $count days.';
+  }
+
+  @override
+  String get dcaStreakKept => 'Today counts. Come back tomorrow.';
+
+  @override
+  String get dcaStreakStartTitle => 'Start your streak';
+
+  @override
+  String get dcaStreakStartBody => 'Finish a test today to start your streak.';
+
+  @override
+  String dcaLastTest(int correct, int total, String when) {
+    return 'Last test: $correct/$total ($when)';
+  }
+
+  @override
+  String dcaLastTestRank(int correct, int total, String when, int rank) {
+    return 'Last test: $correct/$total ($when) · Rank #$rank';
+  }
 
   @override
   String get dcaFinishToAppear => 'Finish the paper to appear on the board.';

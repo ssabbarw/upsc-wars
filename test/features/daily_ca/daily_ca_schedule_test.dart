@@ -16,6 +16,20 @@ void main() {
       },
     );
 
+    test('date strip is quiz mornings through today, skipping Sundays', () {
+      final days = DailyCaSchedule.selectableQuizMornings(
+        minDate: DateTime(2026, 12, 1),
+        referenceIst: DateTime(2026, 12, 17, 14),
+      );
+      expect(days.last, DateTime(2026, 12, 17));
+      expect(days, isNot(contains(DateTime(2026, 12, 13))));
+      expect(
+        DailyCaSchedule.calendarTapContentDate(days.last),
+        DateTime(2026, 12, 16),
+      );
+      expect(days.first.isBefore(days.last), isTrue);
+    });
+
     test('Sunday is not a test day', () {
       // 2026-06-07 is a Sunday
       final sunday = DateTime(2026, 6, 7, 12);
@@ -65,7 +79,7 @@ void main() {
       );
     });
 
-    test('Saturday paper opens Sunday 6 AM', () {
+    test('Saturday paper opens Monday 6 AM, not Sunday', () {
       final saturday = DateTime(2026, 6, 6);
       expect(
         DailyCaSchedule.isPublishedForDate(
@@ -77,14 +91,21 @@ void main() {
       expect(
         DailyCaSchedule.isPublishedForDate(
           saturday,
-          referenceIst: DateTime(2026, 6, 7, 5, 59),
+          referenceIst: DateTime(2026, 6, 7, 9),
         ),
         isFalse,
       );
       expect(
         DailyCaSchedule.isPublishedForDate(
           saturday,
-          referenceIst: DateTime(2026, 6, 7, 6),
+          referenceIst: DateTime(2026, 6, 8, 5, 59),
+        ),
+        isFalse,
+      );
+      expect(
+        DailyCaSchedule.isPublishedForDate(
+          saturday,
+          referenceIst: DateTime(2026, 6, 8, 6),
         ),
         isTrue,
       );
@@ -176,7 +197,13 @@ void main() {
         ),
         DateTime(2026, 6, 5),
       );
-      // Sunday morning: live paper is Saturday; previous is Friday.
+      // Sunday: no live paper; the board that just locked is Friday's.
+      expect(
+        DailyCaSchedule.paperQuizContentDate(
+          referenceIst: DateTime(2026, 6, 7, 9),
+        ),
+        isNull,
+      );
       expect(
         DailyCaSchedule.previousPaperQuizContentDate(
           referenceIst: DateTime(2026, 6, 7, 9),
@@ -192,30 +219,43 @@ void main() {
       );
     });
 
-    test('Sunday morning serves Saturday\'s paper', () {
-      final date = DailyCaSchedule.paperQuizContentDate(
-        referenceIst: DateTime(2026, 6, 7, 9),
+    test('Sunday has no paper; Monday morning serves Saturday\'s', () {
+      expect(
+        DailyCaSchedule.paperQuizContentDate(
+          referenceIst: DateTime(2026, 6, 7, 9),
+        ),
+        isNull,
       );
-      expect(date, DateTime(2026, 6, 6));
       expect(
         DailyCaSchedule.isTodaysPaper(
-          date!,
+          DateTime(2026, 6, 6),
           referenceIst: DateTime(2026, 6, 7, 9),
+        ),
+        isFalse,
+      );
+      final monday = DailyCaSchedule.paperQuizContentDate(
+        referenceIst: DateTime(2026, 6, 8, 8),
+      );
+      expect(monday, DateTime(2026, 6, 6));
+      expect(
+        DailyCaSchedule.isTodaysPaper(
+          monday!,
+          referenceIst: DateTime(2026, 6, 8, 8),
         ),
         isTrue,
       );
     });
 
-    test('next open skips the Monday-morning gap', () {
-      // Saturday 10 AM: next fresh pack is Sunday 6 AM (Saturday's news).
+    test('next open skips Sunday and lands on Monday for Saturday\'s news', () {
+      // Saturday 10 AM: next fresh pack is Monday 6 AM (Saturday's news).
       expect(
         DailyCaSchedule.nextOpensAt(referenceIst: DateTime(2026, 6, 6, 10)),
-        DateTime(2026, 6, 7, 6),
+        DateTime(2026, 6, 8, 6),
       );
-      // Sunday 10 AM: Monday has no Sunday paper, so Tuesday 6 AM.
+      // Sunday 10 AM: same Monday 6 AM open.
       expect(
         DailyCaSchedule.nextOpensAt(referenceIst: DateTime(2026, 6, 7, 10)),
-        DateTime(2026, 6, 9, 6),
+        DateTime(2026, 6, 8, 6),
       );
       // Tuesday 3 AM: Monday's news opens in three hours.
       expect(
@@ -327,7 +367,8 @@ void main() {
       );
     });
 
-    test('tapping today maps to yesterday\'s paper', () {
+    test('tapping a day shows the previous content day', () {
+      // Thursday 20 Aug 2026 → Wednesday 19 Aug.
       expect(
         DailyCaSchedule.calendarTapContentDate(
           DateTime(2026, 8, 20),
@@ -335,12 +376,22 @@ void main() {
         ),
         DateTime(2026, 8, 19),
       );
+      // Tuesday 18 Aug → Monday 17 Aug.
       expect(
         DailyCaSchedule.calendarTapContentDate(
           DateTime(2026, 8, 18),
           referenceIst: DateTime(2026, 8, 20, 15),
         ),
-        DateTime(2026, 8, 18),
+        DateTime(2026, 8, 17),
+      );
+      // Monday 17 Aug → Saturday 15 Aug. Sunday has no paper.
+      expect(
+        DailyCaSchedule.calendarTapContentDate(DateTime(2026, 8, 17)),
+        DateTime(2026, 8, 15),
+      );
+      expect(
+        DailyCaSchedule.calendarTapContentDate(DateTime(2026, 8, 16)),
+        isNull,
       );
     });
 

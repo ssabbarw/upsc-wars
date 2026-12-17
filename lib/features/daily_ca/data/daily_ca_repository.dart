@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/database/question_bank_upsert.dart';
 import '../../../core/database/user_db.dart';
+import '../../../core/services/anonymous_auth_service.dart';
 import 'daily_ca_firestore.dart';
 
 class DailyCaDayDocument {
@@ -65,9 +66,11 @@ class DailyCaRepository {
   }
 
   static bool _isPermissionDenied(FirebaseException e) {
-    if (e.code.toLowerCase() == 'permission-denied') return true;
+    final code = e.code.toLowerCase();
+    if (code == 'permission-denied' || code == 'unauthenticated') return true;
     final message = e.message ?? '';
     return message.contains('PERMISSION_DENIED') ||
+        message.contains('UNAUTHENTICATED') ||
         message.contains('Missing or insufficient permissions');
   }
 
@@ -128,41 +131,61 @@ class DailyCaRepository {
   }
 
   /// Reads Firestore (`daily_mcqs/year/month/day`), upserts locally, returns UUIDs.
+  ///
+  /// The paper is public. A missing Google/Apple account must not block it.
+  /// Anonymous auth is attached when the project has it, then the read is
+  /// retried. A saved copy on the device is used if the network read fails.
   Future<List<String>> ensureCachedForDate(String isoDate) async {
     final path = DailyCaFirestore.pathForDate(isoDate);
+    await AnonymousAuthService.ensureSignedIn();
     try {
-      final doc = await fetchDay(isoDate);
-      if (doc != null) {
-        _log('Upserting ${doc.questions.length} question(s) for $isoDate');
-        final uuids = await _upsert.upsertCurrentAffairsDocument(
-          sourceDate: isoDate,
-          questionMaps: doc.questions,
-        );
-        _log('Cached ${uuids.length} UUID(s) for $isoDate');
-        return uuids;
-      }
-
-      final local = await _db.questionsDao.getCurrentAffairsByDate(isoDate);
-      if (local.isNotEmpty) {
-        _log(
-          'Firestore miss at $path; using ${local.length} local question(s)',
-        );
-        return local.map((q) => q.uuid).toList();
-      }
-
-      _log('No Firestore doc and no local cache for $isoDate ($path)');
-      throw DailyCaNotAvailableException(isoDate, firestorePath: path);
-    } catch (e, st) {
-      if (e is DailyCaNotAvailableException ||
-          e is DailyCaPermissionDeniedException) {
+      return await _cacheRemoteOrLocal(isoDate, path);
+    } on DailyCaPermissionDeniedException {
+      await AnonymousAuthService.ensureSignedIn();
+      try {
+        return await _cacheRemoteOrLocal(isoDate, path);
+      } on DailyCaPermissionDeniedException {
+        final local = await _localUuids(isoDate);
+        if (local.isNotEmpty) return local;
         rethrow;
       }
+    } catch (e, st) {
+      if (e is DailyCaNotAvailableException) rethrow;
       _log(
         'Failed to load/cache daily CA for $isoDate ($path): $e',
         stackTrace: st,
       );
+      final local = await _localUuids(isoDate);
+      if (local.isNotEmpty) return local;
       rethrow;
     }
+  }
+
+  Future<List<String>> _cacheRemoteOrLocal(String isoDate, String path) async {
+    final doc = await fetchDay(isoDate);
+    if (doc != null) {
+      _log('Upserting ${doc.questions.length} question(s) for $isoDate');
+      final uuids = await _upsert.upsertCurrentAffairsDocument(
+        sourceDate: isoDate,
+        questionMaps: doc.questions,
+      );
+      _log('Cached ${uuids.length} UUID(s) for $isoDate');
+      return uuids;
+    }
+
+    final local = await _localUuids(isoDate);
+    if (local.isNotEmpty) {
+      _log('Firestore miss at $path; using ${local.length} local question(s)');
+      return local;
+    }
+
+    _log('No Firestore doc and no local cache for $isoDate ($path)');
+    throw DailyCaNotAvailableException(isoDate, firestorePath: path);
+  }
+
+  Future<List<String>> _localUuids(String isoDate) async {
+    final local = await _db.questionsDao.getCurrentAffairsByDate(isoDate);
+    return local.map((q) => q.uuid).toList();
   }
 
   /// Canonical `{ uuid, meta, shared, en, hi }` or legacy `{ shared, en, hi }`.

@@ -1,11 +1,8 @@
 /// IST scheduling rules for daily current-affairs tests.
 ///
-/// A day's questions open the **next** morning at [openHourIst]: the newspaper
-/// read on the 17th carries the 16th's news, so the 16th's paper is what an
-/// aspirant can be quizzed on over their morning tea on the 17th.
-///
-/// Content days are Mon–Sat ([isTestDay]). **Sunday has no paper.**
-/// Saturday's paper opens Sunday morning — see [paperQuizContentDate].
+/// A day's questions open the **next** morning at [openHourIst]. Tapping the
+/// 16th shows the test and the ranks from the 15th. Sunday has no test.
+/// Saturday's news waits through Sunday and opens Monday morning.
 abstract final class DailyCaSchedule {
   DailyCaSchedule._();
 
@@ -88,9 +85,12 @@ abstract final class DailyCaSchedule {
     );
   }
 
-  /// When [contentDate]'s questions open — the morning after, at [openHourIst].
+  /// When [contentDate]'s questions open, at [openHourIst].
+  ///
+  /// The next morning, except Saturday's news skips Sunday and opens Monday.
   static DateTime opensAtForDate(DateTime contentDate) {
-    final next = dateOnly(contentDate).add(const Duration(days: 1));
+    var next = dateOnly(contentDate).add(const Duration(days: 1));
+    if (isSunday(next)) next = next.add(const Duration(days: 1));
     return DateTime(next.year, next.month, next.day, openHourIst);
   }
 
@@ -103,35 +103,38 @@ abstract final class DailyCaSchedule {
 
   /// History calendar cells that should open the day sheet.
   ///
-  /// Published papers plus **today**, even on Sunday and before 6 AM, so the
-  /// highlighted cell opens today's paper (yesterday's news) instead of a dead tap.
-  /// Later days stay closed.
+  /// Sundays stay tappable so the screen can say there is no test. Every other
+  /// cell is the morning a paper opens: today (even before 6 AM) and any past
+  /// morning whose news is already published. Later weekdays stay closed.
   static bool isCalendarDaySelectable(
     DateTime istDate, {
     required DateTime minDate,
     DateTime? referenceIst,
   }) {
     final now = referenceIst ?? nowIst();
-    if (dateOnly(istDate) == dateOnly(now)) return true;
-    if (isSunday(istDate)) return false;
-    if (!isOnOrAfterMinDate(istDate, minDate)) return false;
-    return isPublishedForDate(istDate, referenceIst: now);
+    if (isSunday(istDate)) return true;
+    final content = calendarTapContentDate(istDate, referenceIst: now);
+    if (content == null || !isOnOrAfterMinDate(content, minDate)) return false;
+    final day = dateOnly(istDate);
+    final today = dateOnly(now);
+    if (day.isAfter(today)) return false;
+    if (day == today) return true;
+    return isPublishedForDate(content, referenceIst: now);
   }
 
-  /// News date the history calendar should show for a tap on [tappedDate].
+  /// News date a tap on [tappedDate] should open.
   ///
-  /// Today always maps to [expectedPaperContentDate] — the same paper as the
-  /// Today's Paper card, even before it opens, so the cell still explains
-  /// itself instead of swallowing the tap. Other days are themselves.
+  /// The 16th opens the 15th. Monday opens Saturday, because Sunday has no
+  /// newspaper. Sunday itself has no paper.
   static DateTime? calendarTapContentDate(
     DateTime tappedDate, {
     DateTime? referenceIst,
   }) {
-    final now = referenceIst ?? nowIst();
-    if (dateOnly(tappedDate) == dateOnly(now)) {
-      return expectedPaperContentDate(referenceIst: now);
-    }
-    return dateOnly(tappedDate);
+    final day = dateOnly(tappedDate);
+    if (isSunday(day)) return null;
+    var content = day.subtract(const Duration(days: 1));
+    if (isSunday(content)) content = content.subtract(const Duration(days: 1));
+    return isTestDay(content) ? content : null;
   }
 
   /// Whether [isoDate] is the currently ranked live paper (today's quiz).
@@ -171,10 +174,11 @@ abstract final class DailyCaSchedule {
   }
 
   /// [expectedPaperContentDate] once its quiz has opened — the paper to serve
-  /// right now. Null between midnight and [openHourIst], and on any day the
-  /// expected paper never opened.
+  /// right now. Null on Sunday, between midnight and [openHourIst], and on any
+  /// day the expected paper never opened.
   static DateTime? paperQuizContentDate({DateTime? referenceIst}) {
     final now = referenceIst ?? nowIst();
+    if (isSunday(dateOnly(now))) return null;
     final expected = expectedPaperContentDate(referenceIst: now);
     return isPublishedForDate(expected, referenceIst: now) ? expected : null;
   }
@@ -198,25 +202,54 @@ abstract final class DailyCaSchedule {
     return null;
   }
 
-  /// Calendar morning the [contentDate] paper was the live quiz (opens next day).
+  /// Quiz mornings the date strip can center, oldest first.
+  ///
+  /// Each entry is the morning a paper opens (today included, even before
+  /// 6 AM). Sundays are left out. Nothing after [referenceIst], and nothing
+  /// whose news date is before [minDate].
+  static List<DateTime> selectableQuizMornings({
+    required DateTime minDate,
+    DateTime? referenceIst,
+  }) {
+    final today = dateOnly(referenceIst ?? nowIst());
+    final found = <DateTime>[];
+    var cursor = today;
+    for (var i = 0; i < 800 && !cursor.isBefore(dateOnly(minDate)); i++) {
+      if (!isSunday(cursor)) {
+        final content = calendarTapContentDate(cursor);
+        if (content != null && isOnOrAfterMinDate(content, minDate)) {
+          found.add(cursor);
+        }
+      }
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return found.reversed.toList();
+  }
+
+  /// Calendar morning the [contentDate] paper opens.
+  ///
+  /// The next day, or Monday when the news is Saturday's.
   static DateTime quizMorningDate(DateTime contentDate) =>
       dateOnly(opensAtForDate(contentDate));
 
   /// True when [contentDate] is the paper an aspirant reads on [referenceIst].
   static bool isTodaysPaper(DateTime contentDate, {DateTime? referenceIst}) {
     final now = referenceIst ?? nowIst();
-    return dateOnly(now).difference(dateOnly(contentDate)).inDays == 1;
+    if (isSunday(dateOnly(now))) return false;
+    return dateOnly(quizMorningDate(contentDate)) == dateOnly(now);
   }
 
-  /// Next moment a fresh paper quiz opens (skips the Monday-morning gap).
+  /// Next moment a fresh paper quiz opens. Sunday is never an open.
   static DateTime nextOpensAt({DateTime? referenceIst}) {
     final now = referenceIst ?? nowIst();
     var day = dateOnly(now);
     for (var i = 0; i < 9; i++) {
-      final at = DateTime(day.year, day.month, day.day, openHourIst);
-      if (now.isBefore(at) &&
-          isTestDay(day.subtract(const Duration(days: 1)))) {
-        return at;
+      if (!isSunday(day)) {
+        final at = DateTime(day.year, day.month, day.day, openHourIst);
+        final content = calendarTapContentDate(day, referenceIst: now);
+        if (content != null && now.isBefore(at) && isTestDay(content)) {
+          return at;
+        }
       }
       day = day.add(const Duration(days: 1));
     }

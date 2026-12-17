@@ -32,11 +32,14 @@ String dailyCaLoadErrorMessage(Object error) {
 bool dailyCaErrorIsPermissionDenied(Object error) {
   if (error is DailyCaPermissionDeniedException) return true;
   if (error is FirebaseException) {
-    return error.code.toLowerCase() == 'permission-denied';
+    final code = error.code.toLowerCase();
+    return code == 'permission-denied' || code == 'unauthenticated';
   }
   final text = error.toString();
   return text.contains('PERMISSION_DENIED') ||
-      text.contains('permission-denied');
+      text.contains('permission-denied') ||
+      text.contains('UNAUTHENTICATED') ||
+      text.contains('unauthenticated');
 }
 
 bool dailyCaErrorIsNotAvailable(Object error) =>

@@ -22,22 +22,22 @@ void main() {
       );
     });
 
-    test('Sunday evening skips Monday morning and books Tuesday', () {
-      // Sunday 16 Aug 2026, 9 PM → Tuesday 7 AM (no Sunday paper).
+    test('Sunday evening books Monday morning for Saturday\'s paper', () {
+      // Sunday 16 Aug 2026, 9 PM → Monday 17 Aug 7 AM.
       expect(
         DailyCaReminderService.nextReminderLocalTime(
           reference: DateTime(2026, 8, 16, 21),
         ),
-        DateTime(2026, 8, 18, 7),
+        DateTime(2026, 8, 17, 7),
       );
     });
 
-    test('Saturday evening books Sunday morning for Saturday\'s paper', () {
+    test('Saturday evening skips Sunday and books Monday morning', () {
       expect(
         DailyCaReminderService.nextReminderLocalTime(
           reference: DateTime(2026, 8, 15, 20),
         ),
-        DateTime(2026, 8, 16, 7),
+        DateTime(2026, 8, 17, 7),
       );
     });
   });

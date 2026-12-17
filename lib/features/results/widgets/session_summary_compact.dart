@@ -1019,6 +1019,43 @@ class _TopicAccuracyList extends StatelessWidget {
   }
 }
 
+Future<void> _confirmBackToHome(
+  BuildContext context,
+  WidgetRef ref, {
+  required String sessionId,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(context.l10n.resultsAreYouSure, style: AppTextStyles.h3()),
+      content: Text(
+        context.l10n.resultsReturnHome,
+        style: AppTextStyles.bodyMd(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(context.l10n.commonCancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(context.l10n.resultsGoToHome),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  clearDemoDiagnosticEphemeral(sessionId);
+  ScreenFlow.logAction(
+    ref,
+    screenName: ScreenFlow.sessionResults,
+    actionId: 'back_to_home_cta',
+    actionKind: 'back',
+  );
+  if (!context.mounted) return;
+  context.go('/');
+}
+
 class _BackToHomeButton extends ConsumerWidget {
   const _BackToHomeButton({
     required this.sessionId,
@@ -1040,18 +1077,18 @@ class _BackToHomeButton extends ConsumerWidget {
         logGlobalAnalytics(
           const UspSessionCoachCtaTappedEvent(action: 'back_to_home'),
         );
-        ScreenFlow.logAction(
-          ref,
-          screenName: ScreenFlow.sessionResults,
-          actionId: returnToCaller ? 'back_to_caller_cta' : 'back_to_home_cta',
-          actionKind: 'back',
-        );
-        clearDemoDiagnosticEphemeral(sessionId);
         if (returnToCaller) {
+          ScreenFlow.logAction(
+            ref,
+            screenName: ScreenFlow.sessionResults,
+            actionId: 'back_to_caller_cta',
+            actionKind: 'back',
+          );
+          clearDemoDiagnosticEphemeral(sessionId);
           context.pop();
-        } else {
-          context.go('/');
+          return;
         }
+        unawaited(_confirmBackToHome(context, ref, sessionId: sessionId));
       },
       child: Text(
         returnToCaller

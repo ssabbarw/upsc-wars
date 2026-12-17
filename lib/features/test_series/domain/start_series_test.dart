@@ -8,6 +8,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/session_config.dart';
 import '../../../core/providers/catalog_providers.dart';
+import '../../daily_ca/data/daily_ca_load_error.dart';
+import '../../daily_ca/data/daily_ca_repository.dart';
 import '../../daily_ca/providers/daily_ca_providers.dart';
 import '../providers/test_series_providers.dart';
 import 'test_series_models.dart';
@@ -111,5 +113,9 @@ Future<void> startSeriesTest({
       stackTrace: st,
     );
     throw SeriesTestOpenException(appL10n.tsMissingQs);
+  } on DailyCaNotAvailableException catch (e) {
+    throw SeriesTestOpenException(dailyCaUserFacingErrorMessage(e));
+  } on DailyCaPermissionDeniedException catch (e) {
+    throw SeriesTestOpenException(dailyCaUserFacingErrorMessage(e));
   }
 }

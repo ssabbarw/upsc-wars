@@ -123,7 +123,8 @@ class Sessions extends Table {
 
   /// Numbered practice test this session belongs to
   /// (`2027/subject:Polity/03`). Null for drills, battles, and series tests.
-  TextColumn get practiceTestId => text().named('practice_test_id').nullable()();
+  TextColumn get practiceTestId =>
+      text().named('practice_test_id').nullable()();
 
   /// When this completed session's answers were last written to the cloud
   /// backup (`user_backups/{uid}/sessions/{id}`). Null = backup still pending
@@ -1206,6 +1207,58 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return id != null;
   }
 
+  /// Latest completed Daily CA session on this device, with a correct count.
+  Future<({String isoDate, int correct, int questionCount})?>
+  getLatestCompletedDailyCaSummary() async {
+    final row = await customSelect(
+      "SELECT s.topic AS topic, s.question_count AS question_count, "
+      "(SELECT COUNT(*) FROM attempts a "
+      "WHERE a.session_id = s.id AND a.is_correct = 1) AS correct "
+      "FROM sessions s "
+      "WHERE s.subject = ? AND s.status = 'completed' "
+      "AND s.topic IS NOT NULL AND s.topic != '' "
+      "ORDER BY s.completed_at DESC, s.created_at DESC LIMIT 1",
+      variables: [
+        Variable.withString(QuestionSourceConstants.dailyCaSessionSubject),
+      ],
+      readsFrom: {sessions, db.sessionQuestions},
+    ).getSingleOrNull();
+    if (row == null) return null;
+    return (
+      isoDate: row.read<String>('topic'),
+      correct: row.read<int?>('correct') ?? 0,
+      questionCount: row.read<int>('question_count'),
+    );
+  }
+
+  /// Completed Daily CA answer tallies for [sourceDate], oldest first.
+  Future<List<({String id, int correct, int wrong})>>
+  listCompletedDailyCaTallies(String sourceDate) async {
+    final rows = await customSelect(
+      "SELECT s.id AS id, "
+      "(SELECT COUNT(*) FROM attempts a "
+      "WHERE a.session_id = s.id AND a.is_correct = 1) AS correct, "
+      "(SELECT COUNT(*) FROM attempts a "
+      "WHERE a.session_id = s.id AND a.status = 'wrong') AS wrong "
+      "FROM sessions s "
+      "WHERE s.subject = ? AND s.topic = ? AND s.status = 'completed' "
+      "ORDER BY s.completed_at ASC, s.created_at ASC",
+      variables: [
+        Variable.withString(QuestionSourceConstants.dailyCaSessionSubject),
+        Variable.withString(sourceDate),
+      ],
+      readsFrom: {sessions, db.sessionQuestions},
+    ).get();
+    return [
+      for (final row in rows)
+        (
+          id: row.read<String>('id'),
+          correct: row.read<int?>('correct') ?? 0,
+          wrong: row.read<int?>('wrong') ?? 0,
+        ),
+    ];
+  }
+
   /// Latest completed Daily CA session for [sourceDate], or null.
   Future<String?> getLatestCompletedDailyCaSessionId(String sourceDate) async {
     final row = await customSelect(
@@ -1444,9 +1497,7 @@ class SessionQuestionsDao extends DatabaseAccessor<UserDatabase>
       )
       WHERE rn = 1
       ''',
-      variables: [
-        Variable.withInt(seasonStart.millisecondsSinceEpoch ~/ 1000),
-      ],
+      variables: [Variable.withInt(seasonStart.millisecondsSinceEpoch ~/ 1000)],
       readsFrom: {sessionQuestions, sessions},
     ).get();
     return [

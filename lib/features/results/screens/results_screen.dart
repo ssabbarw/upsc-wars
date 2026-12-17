@@ -89,9 +89,8 @@ Future<void> _leaveResults(
   WidgetRef ref, {
   required String sessionId,
   required String actionId,
-  String? analyticsFeatureKey,
 }) async {
-  if (isInsightImproveFeature(analyticsFeatureKey) && context.canPop()) {
+  if (context.canPop()) {
     clearDemoDiagnosticEphemeral(sessionId);
     ScreenFlow.logAction(
       ref,
@@ -205,13 +204,11 @@ class ResultsScreen extends ConsumerWidget {
       MediaQuery.sizeOf(context).width,
     );
 
-    final improveReturn = isInsightImproveFeature(
-      async.asData?.value.analyticsFeatureKey,
-    );
     // Submit uses go('/results/...'), so the root stack often cannot pop.
-    // Improve-score tests replace the test route and can pop to the caller.
+    // A review opened on top of another screen can pop back to it.
+    final canReturn = context.canPop();
     return PopScope(
-      canPop: improveReturn,
+      canPop: canReturn,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         unawaited(
@@ -220,7 +217,6 @@ class ResultsScreen extends ConsumerWidget {
             ref,
             sessionId: sessionId,
             actionId: 'system_back_pop',
-            analyticsFeatureKey: async.asData?.value.analyticsFeatureKey,
           ),
         );
       },
@@ -310,7 +306,6 @@ class ResultsScreen extends ConsumerWidget {
                               ref,
                               sessionId: sessionId,
                               actionId: 'app_bar_back',
-                              analyticsFeatureKey: r.analyticsFeatureKey,
                             ),
                           ),
                           icon: const Icon(Icons.arrow_back_ios_new_rounded),

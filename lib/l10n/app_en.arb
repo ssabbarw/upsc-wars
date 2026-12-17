@@ -1645,6 +1645,41 @@
     }
   },
   "dcaTestFromNews": "This test is from questions from {date}.",
+  "dcaTestBasedOnNews": "Test based on news from {date}, {count, plural, =1{1 attempt till now} other{{count} attempts till now}}.",
+  "@dcaTestBasedOnNews": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dcaLiveFeatureRanks": "Test is live. Attempt to feature in Paper ranks.",
+  "dcaBasedOnNews": "Based on news from {date}",
+  "@dcaBasedOnNews": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "dcaTestFromDate": "Test from {date}.",
+  "@dcaTestFromDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "dcaRanksFromDate": "Ranks from {date}.",
+  "@dcaRanksFromDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "dcaNoTestSunday": "No test on Sundays.",
   "@dcaTestFromNews": {
     "placeholders": {
       "date": {
@@ -1725,6 +1760,29 @@
   "dcaThisMonth": "This month",
   "dcaReviewOrRevise": "Review or revise",
   "dcaTakeTodays": "Take today's test",
+  "dcaAttempt": "Attempt",
+  "dcaRevise": "Revise",
+  "dcaAttemptDay": "Attempt {date}'s test",
+  "@dcaAttemptDay": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "dcaReviseDay": "Revise {date}'s test",
+  "dcaReviseOrReattempt": "Revise/reattempt",
+  "dcaReviewAllAnswers": "Review all answers",
+  "dcaAttemptAgain": "Attempt the test again",
+  "@dcaReviseDay": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "dcaDayOpensSoon": "{date}'s test opens soon",
+  "@dcaDayOpensSoon": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
   "dcaTodaysPaperBtn": "Today's paper",
   "dcaNoRanks": "No ranks yet. Be the first to finish today's paper.",
   "dcaSubmitFailed": "Submit failed",
@@ -1734,6 +1792,10 @@
   "dcaSignInForAir": "Sign in from Profile to join today's All-India Rank.",
   "dcaUnrankedLocked": "Unranked · this paper's Champion is already locked.",
   "dcaSubmitted": "Submitted.",
+  "dcaReattempted": "You reattempted this test.",
+  "dcaFirstScore": "Your first score",
+  "dcaLatestScore": "This attempt",
+  "dcaRankFromFirstScore": "Ranks use your first score.",
   "dcaTodaysLeaderboard": "Today's leaderboard",
   "dcaReviewAnswers": "Review answers",
   "dcaLiveUnranked": "Unranked · Champion already locked.",
@@ -1760,10 +1822,59 @@
   "dcaSameQuestions": "Same questions for everyone — based on yesterday's news.",
   "dcaReviseLearning": "Revise (learning)",
   "dcaSignInLeaderboard": "Sign in to see the leaderboard.",
+  "dcaSignInRanksHint": "All-India ranks for this paper open with your account.",
   "dcaEyebrowToday": "TODAY",
   "dcaEyebrowYesterday": "YESTERDAY",
   "dcaLiveFirst": "Live ranks · be the first to finish",
   "dcaSeeAllRanks": "See all ranks",
+  "dcaPaperMeta": "Current Affairs Test · {count} Qs · {marks} marks",
+  "@dcaPaperMeta": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "marks": {"type": "int"}
+    }
+  },
+  "dcaPaperMetaPlain": "Current Affairs Test",
+  "dcaAttemptDetail": "{count} Qs · {marks} marks",
+  "@dcaAttemptDetail": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "marks": {"type": "int"}
+    }
+  },
+  "dcaStreakHeading": "Daily streak",
+  "dcaStreakCount": "{count}-day streak",
+  "@dcaStreakCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "dcaStreakExtend": "Complete today's test to extend your streak to {count} days.",
+  "@dcaStreakExtend": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "dcaStreakKept": "Today counts. Come back tomorrow.",
+  "dcaStreakStartTitle": "Start your streak",
+  "dcaStreakStartBody": "Finish a test today to start your streak.",
+  "dcaLastTest": "Last test: {correct}/{total} ({when})",
+  "@dcaLastTest": {
+    "placeholders": {
+      "correct": {"type": "int"},
+      "total": {"type": "int"},
+      "when": {"type": "String"}
+    }
+  },
+  "dcaLastTestRank": "Last test: {correct}/{total} ({when}) · Rank #{rank}",
+  "@dcaLastTestRank": {
+    "placeholders": {
+      "correct": {"type": "int"},
+      "total": {"type": "int"},
+      "when": {"type": "String"},
+      "rank": {"type": "int"}
+    }
+  },
   "dcaFinishToAppear": "Finish the paper to appear on the board.",
   "dcaTodayOpens": "Today's test opens at 6 AM",
   "dcaTomorrowOpens": "Tomorrow's test opens at 6 AM",
