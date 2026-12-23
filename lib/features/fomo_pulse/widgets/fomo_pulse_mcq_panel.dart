@@ -63,9 +63,10 @@ class FomoPulseMcqPanel extends HookConsumerWidget {
     );
 
     Future<void> syncAttempt(String option) async {
+      final container = ProviderScope.containerOf(context, listen: false);
       final secs = DateTime.now().difference(openedAt).inSeconds.clamp(1, 600);
-      final repo = ref.read(fomoPulseRepositoryProvider);
-      final cloud = ref.read(fomoPulseCloudServiceProvider);
+      final repo = container.read(fomoPulseRepositoryProvider);
+      final cloud = container.read(fomoPulseCloudServiceProvider);
       final local = FomoPulseSubmitResult(
         isCorrect: option.toLowerCase() == question.correctOption.toLowerCase(),
         selectedOption: option,
@@ -78,9 +79,9 @@ class FomoPulseMcqPanel extends HookConsumerWidget {
         result: local,
         updateCommunityCounts: false,
       );
-      final prefs = await ref.read(prefsServiceProvider.future);
+      final prefs = await container.read(prefsServiceProvider.future);
       DailyStreakService.recordRingClosed(prefs: prefs);
-      ref.invalidate(homeStateProvider);
+      container.invalidate(homeStateProvider);
       try {
         final remote = await cloud.submitAttempt(
           pulseId: pulse.pulseId,
@@ -88,18 +89,19 @@ class FomoPulseMcqPanel extends HookConsumerWidget {
           timeSpentSecs: secs,
         );
         await repo.recordLocalAttempt(pulseId: pulse.pulseId, result: remote);
-        if (!context.mounted) return;
-        liveStats.value = FomoPulseCommunityStats(
-          attemptCount: remote.attemptCount,
-          correctCount: remote.correctCount,
-        );
+        if (context.mounted) {
+          liveStats.value = FomoPulseCommunityStats(
+            attemptCount: remote.attemptCount,
+            correctCount: remote.correctCount,
+          );
+        }
         if (!remote.alreadyAttempted) {
           unawaited(AdminDashboardWriterService().recordFomoPulseEngagement());
         }
       } catch (_) {}
-      ref.invalidate(fomoPulseDetailProvider(pulse.pulseId));
+      container.invalidate(fomoPulseDetailProvider(pulse.pulseId));
       unawaited(
-        ref.read(fomoPulseHistoryProvider.notifier).refresh(force: true),
+        container.read(fomoPulseHistoryProvider.notifier).refresh(force: true),
       );
     }
 

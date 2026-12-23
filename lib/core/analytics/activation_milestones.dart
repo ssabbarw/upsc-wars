@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../providers/analytics_provider.dart';
 import '../providers/prefs_provider.dart';
 import 'analytics.dart';
 import 'analytics_events.dart';
@@ -108,11 +109,13 @@ Future<void> logFirstTestQuitInMidForServices(
 
 /// Logs [ActivationMilestoneEvent] at most once per [id] (see [PrefsService]).
 Future<void> logActivationMilestoneOnce(WidgetRef ref, String id) async {
+  if (!ref.context.mounted) return;
+  final analytics = ref.read(analyticsServiceProvider);
   final prefs = await ref.read(prefsServiceProvider.future);
   if (prefs.hasActivationMilestone(id)) return;
   prefs.addActivationMilestone(id);
-  ref.invalidate(prefsServiceProvider);
-  await Analytics.track(ref, ActivationMilestoneEvent(milestoneId: id));
+  if (ref.context.mounted) ref.invalidate(prefsServiceProvider);
+  await analytics.track(ActivationMilestoneEvent(milestoneId: id));
 }
 
 /// Same as [logActivationMilestoneOnce] for code paths that only have

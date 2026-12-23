@@ -9,7 +9,10 @@ Future<void> setupFirebaseCrashlytics() async {
     return;
   }
 
-  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
+  // Debug runs (hot reload, half-edited code) would pollute production reports.
+  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+    !kDebugMode,
+  );
 
   FlutterError.onError = (FlutterErrorDetails details) {
     FirebaseCrashlytics.instance.recordFlutterFatalError(details);

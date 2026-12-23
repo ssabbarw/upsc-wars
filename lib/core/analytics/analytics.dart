@@ -13,7 +13,10 @@ import 'analytics_events.dart';
 abstract final class Analytics {
   const Analytics._();
 
+  /// No-op once the widget behind [ref] is unmounted (callers often `await`
+  /// before tracking, and `ref.read` throws after dispose).
   static Future<void> track(WidgetRef ref, AnalyticsEvent event) {
+    if (!ref.context.mounted) return Future.value();
     return ref.read(analyticsServiceProvider).track(event);
   }
 }
