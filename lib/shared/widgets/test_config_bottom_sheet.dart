@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -1003,10 +1004,14 @@ class _CoachBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bubbleWidth = 300.0;
     const bubbleEstimatedHeight = 160.0;
     const arrowSize = 10.0;
     const margin = 12.0;
+    // Narrow windows (split screen, small phones) can be under 324dp wide.
+    final double bubbleWidth = math.max(
+      0.0,
+      math.min(300.0, screenSize.width - 2 * margin),
+    );
 
     // Place bubble below target if there's room, else above.
     final belowY = rect.bottom + arrowSize + margin;
@@ -1018,7 +1023,7 @@ class _CoachBubble extends StatelessWidget {
     final centreX = rect.center.dx - bubbleWidth / 2;
     final bubbleLeft = centreX.clamp(
       margin,
-      screenSize.width - bubbleWidth - margin,
+      math.max<double>(margin, screenSize.width - bubbleWidth - margin),
     );
 
     return Positioned(

@@ -96,20 +96,24 @@ class BattleMessagingService {
     }
     // #region agent log
     unawaited(() async {
-      final settings = await messaging.getNotificationSettings();
-      final apns = await messaging.getAPNSToken();
-      final fcm = await messaging.getToken();
-      await CursorDebugLog.write(
-        hypothesisId: 'A',
-        location: 'battle_messaging_service.dart:initialize',
-        message: 'Push bootstrap snapshot',
-        data: {
-          'platform': defaultTargetPlatform.toString(),
-          'authStatus': settings.authorizationStatus.toString(),
-          'apnsTokenPresent': apns != null && apns.trim().isNotEmpty,
-          'fcmTokenPresent': fcm != null && fcm.trim().isNotEmpty,
-        },
-      );
+      try {
+        final settings = await messaging.getNotificationSettings();
+        final apns = await messaging.getAPNSToken();
+        final fcm = await messaging.getToken();
+        await CursorDebugLog.write(
+          hypothesisId: 'A',
+          location: 'battle_messaging_service.dart:initialize',
+          message: 'Push bootstrap snapshot',
+          data: {
+            'platform': defaultTargetPlatform.toString(),
+            'authStatus': settings.authorizationStatus.toString(),
+            'apnsTokenPresent': apns != null && apns.trim().isNotEmpty,
+            'fcmTokenPresent': fcm != null && fcm.trim().isNotEmpty,
+          },
+        );
+      } catch (e) {
+        debugPrint('BattleMessagingService.initialize: push snapshot failed: $e');
+      }
     }());
     // #endregion
 

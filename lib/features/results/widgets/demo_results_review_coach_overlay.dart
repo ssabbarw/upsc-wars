@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -212,10 +214,14 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bubbleWidth = 300.0;
     const estimatedHeight = 188.0;
     const arrow = 10.0;
     const margin = 12.0;
+    // Narrow windows (split screen, small phones) can be under 324dp wide.
+    final double bubbleWidth = math.max(
+      0.0,
+      math.min(300.0, screenSize.width - 2 * margin),
+    );
 
     final viewPadding = MediaQuery.viewPaddingOf(context);
     final minTop = viewPadding.top + margin;
@@ -237,7 +243,7 @@ class _Bubble extends StatelessWidget {
     final centreX = hole.center.dx - bubbleWidth / 2;
     final bubbleLeft = centreX.clamp(
       margin,
-      screenSize.width - bubbleWidth - margin,
+      math.max<double>(margin, screenSize.width - bubbleWidth - margin),
     );
 
     return Positioned(

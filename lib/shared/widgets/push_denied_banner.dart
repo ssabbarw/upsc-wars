@@ -234,6 +234,8 @@ Future<void> _promptThenOpenSettings(
 ) async {
   unawaited(Analytics.track(ref, const DeferredPushHomeNudgeTapEnableEvent()));
   if (!context.mounted) return;
+  // The banner unmounts once push is enabled, so [ref] is dead after the awaits.
+  final container = ProviderScope.containerOf(context, listen: false);
   final accepted = await showDeferredPushPermissionSheet(
     context,
     source: 'home_nudge',
@@ -248,7 +250,7 @@ Future<void> _promptThenOpenSettings(
       await AppSettings.openAppSettings(type: AppSettingsType.notification);
     }
   }
-  ref.invalidate(pushDeniedBannerVisibleProvider);
+  container.invalidate(pushDeniedBannerVisibleProvider);
 }
 
 void _dismiss(WidgetRef ref) {

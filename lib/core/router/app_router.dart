@@ -865,16 +865,15 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/subject/:name/topics',
         name: 'subject_topics',
-        builder: (context, state) => TopicsListScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
-        ),
+        builder: (context, state) =>
+            TopicsListScreen(subject: state.pathParameters['name']!),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/subject/:name/insights',
         name: 'practice_subject_insights',
         builder: (context, state) => PracticeSubjectInsightsScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
+          subject: state.pathParameters['name']!,
         ),
       ),
       GoRoute(
@@ -888,24 +887,23 @@ GoRouter appRouter(Ref ref) {
         path: '/subject/:name/insights/traps',
         name: 'practice_confidence_traps',
         builder: (context, state) => PracticeConfidenceTrapsScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
+          subject: state.pathParameters['name']!,
         ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/subject/:name/tests',
         name: 'subject_practice_tests',
-        builder: (context, state) => PracticeTestListScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
-        ),
+        builder: (context, state) =>
+            PracticeTestListScreen(subject: state.pathParameters['name']!),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/subject/:name/topic/:topic/tests',
         name: 'topic_practice_tests',
         builder: (context, state) => PracticeTestListScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
-          topic: Uri.decodeComponent(state.pathParameters['topic']!),
+          subject: state.pathParameters['name']!,
+          topic: state.pathParameters['topic']!,
         ),
       ),
       GoRoute(
@@ -913,8 +911,8 @@ GoRouter appRouter(Ref ref) {
         path: '/subject/:name/topic/:topic/insights',
         name: 'practice_topic_insights',
         builder: (context, state) => PracticeSubjectInsightsScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
-          topic: Uri.decodeComponent(state.pathParameters['topic']!),
+          subject: state.pathParameters['name']!,
+          topic: state.pathParameters['topic']!,
         ),
       ),
       GoRoute(
@@ -922,23 +920,22 @@ GoRouter appRouter(Ref ref) {
         path: '/subject/:name/topic/:topic/insights/traps',
         name: 'practice_topic_confidence_traps',
         builder: (context, state) => PracticeConfidenceTrapsScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
-          topic: Uri.decodeComponent(state.pathParameters['topic']!),
+          subject: state.pathParameters['name']!,
+          topic: state.pathParameters['topic']!,
         ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/subject/:name/history',
         redirect: (context, state) =>
-            '/subject/${state.pathParameters['name']}/tests',
+            '/subject/${Uri.encodeComponent(state.pathParameters['name']!)}/tests',
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/subject/:name',
         name: 'subject_detail',
-        builder: (context, state) => SubjectDetailScreen(
-          subject: Uri.decodeComponent(state.pathParameters['name']!),
-        ),
+        builder: (context, state) =>
+            SubjectDetailScreen(subject: state.pathParameters['name']!),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -1666,6 +1663,7 @@ class _AppShell extends HookConsumerWidget {
     // Keep one stable listener and forward into the latest handler via a ref.
     final shellBackHandler = useRef<Future<bool> Function()>(() async => false);
     shellBackHandler.value = () async {
+      if (!context.mounted) return false;
       // A pushed screen, sheet or dialog on the root navigator owns back first.
       final rootNav = Navigator.maybeOf(context, rootNavigator: true);
       if (rootNav != null && rootNav.canPop()) return false;
@@ -1683,21 +1681,21 @@ class _AppShell extends HookConsumerWidget {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(
-            context.l10n.routerExitDialogTitle,
+            ctx.l10n.routerExitDialogTitle,
             style: AppTextStyles.h3(),
           ),
           content: Text(
-            context.l10n.routerExitDialogBody(AppConstants.appDisplayName),
+            ctx.l10n.routerExitDialogBody(AppConstants.appDisplayName),
             style: AppTextStyles.bodyMd(),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(context.l10n.commonCancel),
+              child: Text(ctx.l10n.commonCancel),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(context.l10n.commonExit),
+              child: Text(ctx.l10n.commonExit),
             ),
           ],
         ),
@@ -1726,8 +1724,7 @@ class _AppShell extends HookConsumerWidget {
     final tabletThreshold = defaultTargetPlatform == TargetPlatform.iOS
         ? 700.0
         : AppBreakpoints.tablet;
-    final isTablet =
-        !hasDuoSideChrome && size.shortestSide >= tabletThreshold;
+    final isTablet = !hasDuoSideChrome && size.shortestSide >= tabletThreshold;
     final isLargeTablet = size.width >= AppBreakpoints.largeTablet;
 
     if (hasDuoSideChrome) {
@@ -1761,7 +1758,9 @@ class _AppShell extends HookConsumerWidget {
                     ),
                   ),
                 ),
-              SizedBox(height: viewPadding.bottom > 0 ? viewPadding.bottom : 12),
+              SizedBox(
+                height: viewPadding.bottom > 0 ? viewPadding.bottom : 12,
+              ),
             ],
           ),
         ),
