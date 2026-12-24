@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -7,31 +9,20 @@ import '../../../core/theme/app_text_styles.dart';
 import '../domain/daily_ca_schedule.dart';
 import '../../../l10n/l10n.dart';
 
-/// Drag start index, and a date the finger tapped so a snap cannot pull
-/// the previous selection back.
-class _DragOrigin {
-  int? index;
-  int? tapTarget;
-}
-
-/// Snaps the strip by one date. A flick or a drag lands on the next date,
-/// never several dates past where the finger started. A tap animates on its
-/// own and is not limited by this.
-class _OneStepSnapPhysics extends ScrollPhysics {
-  const _OneStepSnapPhysics({
+/// Snaps the strip to the nearest date item when a drag or flick settles.
+/// A tap animates on its own via [ScrollController.animateTo].
+class _DateSnapPhysics extends ScrollPhysics {
+  const _DateSnapPhysics({
     required this.itemExtent,
-    required this.origin,
     super.parent,
   });
 
   final double itemExtent;
-  final _DragOrigin origin;
 
   @override
-  _OneStepSnapPhysics applyTo(ScrollPhysics? ancestor) {
-    return _OneStepSnapPhysics(
+  _DateSnapPhysics applyTo(ScrollPhysics? ancestor) {
+    return _DateSnapPhysics(
       itemExtent: itemExtent,
-      origin: origin,
       parent: buildParent(ancestor),
     );
   }
@@ -50,36 +41,27 @@ class _OneStepSnapPhysics extends ScrollPhysics {
     }
 
     final tolerance = toleranceFor(position);
-    final page = position.pixels / itemExtent;
     final maxIndex = position.maxScrollExtent <= 0
         ? 0
         : (position.maxScrollExtent / itemExtent).round();
-    final tapped = origin.tapTarget;
-    if (tapped != null) {
-      final targetPixels = tapped.clamp(0, maxIndex).toDouble() * itemExtent;
-      if ((targetPixels - position.pixels).abs() < tolerance.distance) {
-        return null;
+
+    double projectedPixels = position.pixels;
+    if (velocity.abs() >= tolerance.velocity) {
+      final simulation = super.createBallisticSimulation(position, velocity);
+      if (simulation != null) {
+        projectedPixels = simulation.x(double.infinity);
       }
-      return ScrollSpringSimulation(
-        spring,
-        position.pixels,
-        targetPixels,
-        velocity,
-        tolerance: tolerance,
+    }
+
+    final page = position.pixels / itemExtent;
+    int target = (projectedPixels / itemExtent).round().clamp(0, maxIndex);
+    if (target == page.round() && velocity.abs() >= tolerance.velocity) {
+      target = (velocity > 0 ? page.floor() + 1 : page.ceil() - 1).clamp(
+        0,
+        maxIndex,
       );
     }
-    final start = (origin.index ?? page.round()).toDouble();
-    final int raw;
-    if (velocity > tolerance.velocity) {
-      raw = start.floor() + 1;
-    } else if (velocity < -tolerance.velocity) {
-      raw = start.ceil() - 1;
-    } else {
-      raw = page.round();
-    }
-    final low = (start - 1).floor().clamp(0, maxIndex);
-    final high = (start + 1).ceil().clamp(0, maxIndex);
-    final target = raw.clamp(low, high);
+
     final targetPixels = target * itemExtent;
     if ((targetPixels - position.pixels).abs() < tolerance.distance) {
       return null;
@@ -122,13 +104,10 @@ class DailyCaDateStrip extends StatefulWidget {
 
 class DailyCaDateStripState extends State<DailyCaDateStrip> {
   final ScrollController _scroll = ScrollController();
-  final _DragOrigin _origin = _DragOrigin();
   int _index = 0;
   int? _committed;
   double _itemWidth = 0;
   bool _positioned = false;
-  double? _dragStartPixels;
-  int? _pointerIndex;
 
   @override
   void initState() {
@@ -180,12 +159,12 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
     widget.onSelected(widget.days[safe]);
   }
 
-  void _settleIfAligned() {
+  void _settleOnScrollEnd() {
     if (!_scroll.hasClients || _itemWidth <= 0 || widget.days.isEmpty) return;
-    final page = _scroll.offset / _itemWidth;
-    if ((page - page.round()).abs() > 0.02) return;
-    final index = page.round().clamp(0, widget.days.length - 1);
-    if (_origin.tapTarget == index) _origin.tapTarget = null;
+    final index = (_scroll.offset / _itemWidth).round().clamp(
+      0,
+      widget.days.length - 1,
+    );
     if (index != _index) setState(() => _index = index);
     _commit(index);
   }
@@ -193,8 +172,6 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
   void jumpToLatest() {
     if (widget.days.isEmpty || _itemWidth <= 0 || !_scroll.hasClients) return;
     final last = widget.days.length - 1;
-    _origin.tapTarget = last;
-    _origin.index = last;
     _scroll.animateTo(
       _offsetFor(last),
       duration: const Duration(milliseconds: 280),
@@ -205,8 +182,6 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
   void _centerOn(int index) {
     if (_itemWidth <= 0 || !_scroll.hasClients || widget.days.isEmpty) return;
     final safe = index.clamp(0, widget.days.length - 1);
-    _origin.tapTarget = safe;
-    _origin.index = safe;
     _scroll.animateTo(
       _offsetFor(safe),
       duration: const Duration(milliseconds: 280),
@@ -214,25 +189,10 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
     );
   }
 
-  int? _indexAt(Offset local) {
-    if (_itemWidth <= 0 || !_scroll.hasClients || widget.days.isEmpty) {
-      return null;
-    }
-    final contentX = _scroll.offset + local.dx;
-    final index = ((contentX - _itemWidth * 3) / _itemWidth).floor();
-    if (index < 0 || index >= widget.days.length) return null;
-    return index;
-  }
-
   bool _onNotification(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.horizontal) return false;
-    if (notification is ScrollStartNotification &&
-        notification.dragDetails != null) {
-      _origin.index = _index;
-      _dragStartPixels = notification.metrics.pixels;
-    }
     if (notification is ScrollEndNotification) {
-      _settleIfAligned();
+      _settleOnScrollEnd();
     }
     return false;
   }
@@ -278,24 +238,15 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
               }
               return NotificationListener<ScrollNotification>(
                 onNotification: _onNotification,
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: (event) {
-                    _pointerIndex = _indexAt(event.localPosition);
-                    _origin.tapTarget = null;
-                  },
-                  onPointerUp: (event) {
-                    final index = _pointerIndex;
-                    _pointerIndex = null;
-                    final start = _dragStartPixels;
-                    _dragStartPixels = null;
-                    if (index == null || _itemWidth <= 0) return;
-                    final moved = start != null && _scroll.hasClients
-                        ? (_scroll.offset - start).abs()
-                        : 0.0;
-                    if (moved > _itemWidth * 0.35) return;
-                    _centerOn(index);
-                  },
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: const {
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.mouse,
+                      PointerDeviceKind.trackpad,
+                      PointerDeviceKind.stylus,
+                    },
+                  ),
                   child: Opacity(
                     opacity: _positioned ? 1 : 0,
                     child: Stack(
@@ -318,10 +269,7 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
                         ListView.builder(
                           controller: _scroll,
                           scrollDirection: Axis.horizontal,
-                          physics: _OneStepSnapPhysics(
-                            itemExtent: itemWidth,
-                            origin: _origin,
-                          ),
+                          physics: _DateSnapPhysics(itemExtent: itemWidth),
                           padding: EdgeInsets.symmetric(
                             horizontal: itemWidth * 3,
                           ),
@@ -340,11 +288,15 @@ class DailyCaDateStripState extends State<DailyCaDateStrip> {
                                 widget.today != null &&
                                 DailyCaSchedule.dateOnly(day) ==
                                     DailyCaSchedule.dateOnly(widget.today!);
-                            return _DayChip(
-                              day: day,
-                              inCenter: index == _index,
-                              attempted: attempted,
-                              isToday: isToday,
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _centerOn(index),
+                              child: _DayChip(
+                                day: day,
+                                inCenter: index == _index,
+                                attempted: attempted,
+                                isToday: isToday,
+                              ),
                             );
                           },
                         ),

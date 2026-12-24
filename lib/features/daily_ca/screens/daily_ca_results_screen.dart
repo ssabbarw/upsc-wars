@@ -228,20 +228,20 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           centerTitle: true,
           title: const Text('Daily Current Affairs'),
         ),
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          child: switch (syncState.value) {
-            _SyncState.loading => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text(context.l10n.dcaLoadingResults),
-                ],
-              ),
+        body: switch (syncState.value) {
+          _SyncState.loading => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text(context.l10n.dcaLoadingResults),
+              ],
             ),
-            _SyncState.error => Column(
+          ),
+          _SyncState.error => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
@@ -255,28 +255,28 @@ class DailyCaResultsScreen extends HookConsumerWidget {
                 ),
               ],
             ),
-            _SyncState.ready => _ReadyBody(
-              dateId: dateId.value,
-              sessionId: sessionId,
-              submission: submission.value,
-              localScore: localScore.value,
-              attemptScores: attemptScores.value,
-              questionCount: questionCount.value,
-              ranksOn: ranksOn,
-              signedIn: AuthSession.isAccountSignedIn(
-                FirebaseAuth.instance.currentUser,
-              ),
-              onSignIn: () async {
-                final ok = await ensureAccountSignedIn(
-                  context: context,
-                  ref: ref,
-                  reason: context.l10n.dcaSignInLeaderboard,
-                );
-                if (ok) accountAttempt.value++;
-              },
+          ),
+          _SyncState.ready => _ReadyBody(
+            dateId: dateId.value,
+            sessionId: sessionId,
+            submission: submission.value,
+            localScore: localScore.value,
+            attemptScores: attemptScores.value,
+            questionCount: questionCount.value,
+            ranksOn: ranksOn,
+            signedIn: AuthSession.isAccountSignedIn(
+              FirebaseAuth.instance.currentUser,
             ),
-          },
-        ),
+            onSignIn: () async {
+              final ok = await ensureAccountSignedIn(
+                context: context,
+                ref: ref,
+                reason: context.l10n.dcaSignInLeaderboard,
+              );
+              if (ok) accountAttempt.value++;
+            },
+          ),
+        },
       ),
     );
   }
@@ -334,7 +334,7 @@ class _ReadyBody extends ConsumerWidget {
         : DateFormat('EEE, d MMM').format(morning).toUpperCase();
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, paddedBottomInset(context, 16)),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, paddedBottomInset(context, 16)),
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
@@ -506,18 +506,6 @@ class _ReadyBody extends ConsumerWidget {
             ),
           ),
           child: Text(context.l10n.dcaReviewAnswers),
-        ),
-        const SizedBox(height: 10),
-        FilledButton(
-          onPressed: () => context.go('/daily-ca'),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-          ),
-          child: Text(context.l10n.commonDone),
         ),
       ],
     );

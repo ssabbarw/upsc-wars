@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -13,11 +14,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../features/home/screens/explained_videos_screen.dart';
+import '../../features/home/widgets/understand_upsc_wars_sheet.dart';
 import '../utils/youtube_thumb_cache.dart';
 import '../utils/youtube_video_id.dart';
 import '../../l10n/l10n.dart';
-import 'explainer_video_player_screen.dart';
+import 'explainer_home_flight.dart';
+import 'skip_story_confirm_sheet.dart';
 
 /// Remote Config [homePageVideoRemoteConfigKey]: video card with dismiss.
 ///
@@ -62,41 +64,49 @@ class HomePageVideoBanner extends ConsumerWidget {
       error: (Object _, StackTrace _) => const SizedBox.shrink(),
       data: (payload) {
         if (payload == null) return const SizedBox.shrink();
+        Future<void> open() async {
+          final isHindi = watchAppLanguage(ref) == 'hi';
+          final watched = await showUnderstandUpscWarsSheet(
+            context,
+            video: payload.primaryVideo,
+            isHindi: isHindi,
+            fromHomeCard: true,
+          );
+          if (!context.mounted) return;
+          final isWatched =
+              watched ||
+              ref
+                  .read(watchedExplainerVideosProvider)
+                  .contains(payload.primaryVideo.id);
+          if (isWatched) {
+            onWatchedAndReturned?.call(payload.version, celebrate: true);
+          }
+        }
+
+        Future<void> confirmDismiss() async {
+          final choice = await showSkipStoryConfirmSheet(
+            context,
+            duration: payload.primaryVideo.duration,
+          );
+          if (!context.mounted) return;
+          switch (choice) {
+            case SkipStoryChoice.watch:
+              await open();
+            case SkipStoryChoice.hide:
+              _dismiss(ref, payload.version);
+            case null:
+              break;
+          }
+        }
+
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
           child: _Entrance(
             child: _VideoCard(
               payload: payload,
               borderColor: borderColor,
-              onOpen: () => unawaited(() async {
-                final exit = await openExplainerVideo(
-                  context,
-                  ref,
-                  payload.primaryVideo,
-                  onOpenMoreVideos: payload.hasMultipleVideos
-                      ? () => unawaited(openExplainedVideosScreen(context))
-                      : null,
-                  // Primary onboarding video only: its end screen may offer
-                  // the demo test to users who have done no test yet.
-                  offerDemoOnExit: true,
-                );
-                if (!context.mounted) return;
-                final watched = ref
-                    .read(watchedExplainerVideosProvider)
-                    .contains(payload.primaryVideo.id);
-                if (watched) {
-                  // Celebrate only on a straight return to Home. If the user
-                  // detoured into the demo test or the guides list, the home
-                  // animation would play unseen behind those routes — retire
-                  // the card silently instead; the demo's own completion
-                  // screen is the celebration.
-                  onWatchedAndReturned?.call(
-                    payload.version,
-                    celebrate: exit == null,
-                  );
-                }
-              }()),
-              onDismiss: () => _dismiss(ref, payload.version),
+              onOpen: () => unawaited(open()),
+              onDismiss: () => unawaited(confirmDismiss()),
             ),
           ),
         );
@@ -148,15 +158,18 @@ class _VideoCard extends HookConsumerWidget {
       double radius = AppRadius.md,
       bool overlayTitle = false,
     }) {
-      return _VideoThumb(
-        imageUrl: imageUrl,
-        loading: imageUrl == null && thumbAsync.isLoading,
-        aspectRatio: aspectRatio,
-        isYoutube: extractYoutubeVideoId(payload.videoUrl) != null,
-        duration: payload.duration,
-        overlayTitle: overlayTitle && title.isNotEmpty ? title : null,
-        playSize: playSize,
+      return _FlightTarget(
         radius: radius,
+        child: _VideoThumb(
+          imageUrl: imageUrl,
+          loading: imageUrl == null && thumbAsync.isLoading,
+          aspectRatio: aspectRatio,
+          isYoutube: extractYoutubeVideoId(payload.videoUrl) != null,
+          duration: payload.duration,
+          overlayTitle: overlayTitle && title.isNotEmpty ? title : null,
+          playSize: playSize,
+          radius: radius,
+        ),
       );
     }
 
@@ -778,6 +791,88 @@ class _ThumbFallback extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Landing spot for [ExplainerHomeFlight]: hidden while the poster is in the
+/// air, then a soft bounce + glow ring once it lands.
+class _FlightTarget extends StatefulWidget {
+  const _FlightTarget({required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  State<_FlightTarget> createState() => _FlightTargetState();
+}
+
+class _FlightTargetState extends State<_FlightTarget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    ExplainerHomeFlight.phase.addListener(_onPhase);
+  }
+
+  void _onPhase() {
+    if (!mounted) return;
+    setState(() {});
+    if (ExplainerHomeFlight.phase.value != ExplainerFlightPhase.landed) return;
+    unawaited(
+      _pulse.forward(from: 0).whenComplete(() {
+        ExplainerHomeFlight.phase.value = ExplainerFlightPhase.idle;
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    ExplainerHomeFlight.phase.removeListener(_onPhase);
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final flying =
+        ExplainerHomeFlight.phase.value == ExplainerFlightPhase.flying;
+    return AnimatedBuilder(
+      animation: _pulse,
+      child: KeyedSubtree(
+        key: ExplainerHomeFlight.targetKey,
+        child: Opacity(opacity: flying ? 0 : 1, child: widget.child),
+      ),
+      builder: (context, child) {
+        final t = _pulse.value;
+        final bounce = math.sin(t * math.pi) * (1 - t);
+        final ring = Curves.easeOut.transform(t);
+        return Transform.scale(
+          scale: 1 + 0.05 * bounce,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.radius),
+              boxShadow: t == 0
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(
+                          alpha: 0.55 * (1 - ring),
+                        ),
+                        blurRadius: 6 + 18 * ring,
+                        spreadRadius: 2 + 6 * ring,
+                      ),
+                    ],
+            ),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

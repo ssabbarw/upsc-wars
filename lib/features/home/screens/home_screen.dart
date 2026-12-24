@@ -51,6 +51,7 @@ import '../../../shared/widgets/prelims_countdown_card.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../../../shared/widgets/subject_icon.dart';
 import '../widgets/activation_journey_card.dart';
+import '../widgets/understand_upsc_wars_sheet.dart';
 import '../widgets/daily_ca_home_card.dart';
 import '../widgets/home_practice_section.dart';
 import '../providers/home_practice_providers.dart';
@@ -58,6 +59,8 @@ import '../providers/notice_board_provider.dart';
 import '../widgets/data_restore_banner.dart';
 import '../widgets/notice_board_section.dart';
 import '../../../l10n/l10n.dart';
+
+bool _explainerSheetShownThisLaunch = false;
 
 class HomeScreen extends HookConsumerWidget {
   const HomeScreen({super.key, this.heroSlot});
@@ -137,6 +140,18 @@ class HomeScreen extends HookConsumerWidget {
               barrierDismissible: false,
               confirmLabel: context.l10n.commonContinue,
             );
+          }
+        }
+        if (!_explainerSheetShownThisLaunch && context.mounted) {
+          final payload = await ref.read(homePageVideoPayloadProvider.future);
+          if (payload != null && context.mounted) {
+            _explainerSheetShownThisLaunch = true;
+            await showUnderstandUpscWarsSheet(
+              context,
+              video: payload.primaryVideo,
+              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+            );
+            return;
           }
         }
         if (!context.mounted) return;
