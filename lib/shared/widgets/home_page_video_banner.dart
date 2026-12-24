@@ -73,12 +73,7 @@ class HomePageVideoBanner extends ConsumerWidget {
             fromHomeCard: true,
           );
           if (!context.mounted) return;
-          final isWatched =
-              watched ||
-              ref
-                  .read(watchedExplainerVideosProvider)
-                  .contains(payload.primaryVideo.id);
-          if (isWatched) {
+          if (watched) {
             onWatchedAndReturned?.call(payload.version, celebrate: true);
           }
         }

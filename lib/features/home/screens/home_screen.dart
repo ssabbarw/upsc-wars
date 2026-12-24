@@ -45,6 +45,7 @@ import '../../../shared/widgets/app_update_kill_switch_overlay.dart';
 import '../../../shared/widgets/content_language_picker.dart';
 import '../../../shared/widgets/en_hi_language_toggle.dart';
 import '../../../core/providers/home_page_video_provider.dart';
+import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
 import 'explained_videos_screen.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
@@ -123,6 +124,18 @@ class HomeScreen extends HookConsumerWidget {
     useEffect(() {
       if (!onHomeRoute) return null;
       unawaited(() async {
+        // Pre-warm the explainer video immediately during the settle delay so
+        // it starts on frame 1 when the bottom sheet rises.
+        unawaited(() async {
+          final prefs = await ref.read(prefsServiceProvider.future);
+          final payload = await ref.read(homePageVideoPayloadProvider.future);
+          if (payload != null) {
+            final url = payload.primaryVideo.effectiveStreamUrl(
+              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+            );
+            await ExplainerVideoCache.prewarm(url);
+          }
+        }());
         await Future<void>.delayed(NotificationPromptPolicy.screenSettleDelay);
         if (!context.mounted || !TickerMode.valuesOf(context).enabled) return;
         if (GoRouter.of(context).routeInformationProvider.value.uri.path !=

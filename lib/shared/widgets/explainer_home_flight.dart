@@ -78,16 +78,16 @@ abstract final class ExplainerHomeFlight {
   }
 
   /// Reverse hero flight: lifts the poster from the Home card's thumbnail and
-  /// arcs it into the bottom sheet's video container.
+  /// arcs it into the bottom sheet's video container at [destinationRect]
+  /// (in global coordinates).
   static Future<void> flyFromTarget({
     required BuildContext context,
-    required GlobalKey destinationKey,
+    required Rect destinationRect,
     required double destinationRadius,
     required String? imageUrl,
   }) {
     final from = _rectOf(targetKey.currentContext);
-    final to = _rectOf(destinationKey.currentContext);
-    if (from == null || to == null) return Future.value();
+    if (from == null) return Future.value();
 
     final overlay = Overlay.of(context, rootOverlay: true);
     final overlayBox = overlay.context.findRenderObject() as RenderBox?;
@@ -98,7 +98,7 @@ abstract final class ExplainerHomeFlight {
     entry = OverlayEntry(
       builder: (_) => _Flight(
         from: from.shift(-origin),
-        to: to.shift(-origin),
+        to: destinationRect.shift(-origin),
         fromRadius: targetRadius,
         toRadius: destinationRadius,
         imageUrl: imageUrl,

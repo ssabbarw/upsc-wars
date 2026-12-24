@@ -14,6 +14,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../providers/home_activation_journey_provider.dart';
+import 'get_started_card.dart';
+import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/utils/youtube_thumb_cache.dart';
 import '../../../shared/widgets/explainer_home_flight.dart';
 import '../../../shared/widgets/explainer_video_player_screen.dart';
@@ -80,8 +83,10 @@ class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
 
 class _UnderstandUpscWarsSheetState
     extends ConsumerState<_UnderstandUpscWarsSheet> {
+  final _sheetKey = GlobalKey();
   final _videoKey = GlobalKey();
   VideoPlayerController? _controller;
+  Animation<double>? _routeAnimation;
   bool _initialized = false;
   bool _hasError = false;
   bool _muted = true;
@@ -107,10 +112,15 @@ class _UnderstandUpscWarsSheetState
     if (_incomingFlight) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        final destRect = _finalVideoRect();
+        if (destRect == null) {
+          setState(() => _incomingFlight = false);
+          return;
+        }
         unawaited(
           ExplainerHomeFlight.flyFromTarget(
             context: context,
-            destinationKey: _videoKey,
+            destinationRect: destRect,
             destinationRadius: _videoRadius,
             imageUrl: _posterUrl(),
           ).whenComplete(() {
@@ -124,25 +134,33 @@ class _UnderstandUpscWarsSheetState
       if (mounted) setState(() => _closeVisible = true);
     });
     if (_streamUrl != null) {
-      _createController();
       unawaited(_init());
     } else {
       _closeVisible = true;
     }
   }
 
-  void _createController() {
-    _controller = VideoPlayerController.networkUrl(Uri.parse(_streamUrl!))
-      ..addListener(_onPlayerUpdate);
-  }
-
   Future<void> _init() async {
-    final c = _controller!;
+    final url = _streamUrl!;
     try {
-      await c.initialize();
+      final warm = ExplainerVideoCache.takePrewarmed(url);
+      final VideoPlayerController c;
+      if (warm != null) {
+        c = warm.controller;
+        _controller = c..addListener(_onPlayerUpdate);
+        if (!c.value.isInitialized) await warm.init;
+      } else {
+        c = await ExplainerVideoCache.createController(url);
+        if (!mounted) {
+          unawaited(c.dispose());
+          return;
+        }
+        _controller = c..addListener(_onPlayerUpdate);
+        await c.initialize();
+      }
       if (!mounted) return;
-      if (_streamUrl != null && c.value.aspectRatio > 0) {
-        _cachedAspectRatios[_streamUrl!] = c.value.aspectRatio;
+      if (c.value.aspectRatio > 0) {
+        _cachedAspectRatios[url] = c.value.aspectRatio;
       }
       // Muted autoplay on auto-open; sound on when explicitly tapped from Home.
       await c.setVolume(_muted ? 0 : 1);
@@ -161,6 +179,7 @@ class _UnderstandUpscWarsSheetState
 
   Future<void> _retry() async {
     final old = _controller;
+    _controller = null;
     old?.removeListener(_onPlayerUpdate);
     await old?.dispose();
     if (!mounted) return;
@@ -168,7 +187,6 @@ class _UnderstandUpscWarsSheetState
       _hasError = false;
       _initialized = false;
     });
-    _createController();
     await _init();
   }
 
@@ -293,16 +311,57 @@ class _UnderstandUpscWarsSheetState
   }
 
   Future<void> _openFullScreen() async {
+    final c = _controller;
+    if (c != null && _muted) {
+      await c.setVolume(1);
+      setState(() => _muted = false);
+    }
+    if (!mounted) return;
+    final exit = await openExplainerVideo(
+      context,
+      ref,
+      widget.video,
+      offerDemoOnExit: true,
+      existingController: c,
+    );
+    if (!mounted) return;
+    if (exit == ExplainerPlayerExit.startDemo) {
+      _closing = true;
+      Navigator.of(context).pop();
+      widget.onDone(true);
+      return;
+    }
+    // Only mark ended if the video actually finished in fullscreen; otherwise
+    // keep playing seamlessly in the bottom sheet.
+    if (c != null && c.value.isInitialized) {
+      final v = c.value;
+      final finished =
+          v.isCompleted ||
+          (v.duration > Duration.zero &&
+              v.position.inMilliseconds / v.duration.inMilliseconds >= 0.995);
+      if (finished) {
+        _markedWatched = true;
+        setState(() {
+          _ended = true;
+          _closeVisible = true;
+        });
+      } else {
+        setState(() => _ended = false);
+      }
+    }
+  }
+
+  Future<void> _startDemo() async {
+    if (_closing) return;
+    _closing = true;
+    HapticFeedback.selectionClick();
     await _controller?.pause();
     if (!mounted) return;
-    await openExplainerVideo(context, ref, widget.video);
-    if (!mounted) return;
-    if (ref.read(watchedExplainerVideosProvider).contains(widget.video.id)) {
-      _markedWatched = true;
-      setState(() {
-        _ended = true;
-        _closeVisible = true;
-      });
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    rootNav.pop();
+    widget.onDone(true);
+    if (rootNav.context.mounted) {
+      await openGetStartedFromHome(rootNav.context, ref);
     }
   }
 
@@ -340,7 +399,58 @@ class _UnderstandUpscWarsSheetState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim != _routeAnimation) {
+      _routeAnimation?.removeStatusListener(_onRouteStatus);
+      _routeAnimation = anim;
+      _routeAnimation?.addStatusListener(_onRouteStatus);
+    }
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse && !_closing && mounted) {
+      // User dragged the sheet down to dismiss: fire the hero flight from
+      // where the video currently sits back into the Home card.
+      _closing = true;
+      unawaited(_controller?.pause());
+      final watched = _ended || _markedWatched;
+      unawaited(
+        ExplainerHomeFlight.fly(
+          context: context,
+          sourceKey: _videoKey,
+          sourceRadius: _videoRadius,
+          imageUrl: _posterUrl(),
+        ).whenComplete(() => widget.onDone(watched)),
+      );
+    }
+  }
+
+  /// Computes where `_videoKey` will rest on screen once the sheet finishes
+  /// sliding up, unaffected by the modal's current slide offset.
+  Rect? _finalVideoRect() {
+    final sheetBox = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
+    final videoBox = _videoKey.currentContext?.findRenderObject() as RenderBox?;
+    if (sheetBox == null ||
+        videoBox == null ||
+        !sheetBox.hasSize ||
+        !videoBox.hasSize) {
+      return null;
+    }
+    final localInSheet = videoBox.localToGlobal(
+      Offset.zero,
+      ancestor: sheetBox,
+    );
+    final screenH = MediaQuery.sizeOf(context).height;
+    final sheetFinalTop = screenH - sheetBox.size.height;
+    return Offset(localInSheet.dx, sheetFinalTop + localInSheet.dy) &
+        videoBox.size;
+  }
+
+  @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
     _closeRevealTimer?.cancel();
     _hideControlsTimer?.cancel();
     _controller?.removeListener(_onPlayerUpdate);
@@ -394,6 +504,7 @@ class _UnderstandUpscWarsSheetState
       child: Align(
         alignment: Alignment.bottomCenter,
         child: SizedBox(
+          key: _sheetKey,
           height: sheetH,
           width: double.infinity,
           child: Material(
@@ -528,10 +639,24 @@ class _UnderstandUpscWarsSheetState
                     ),
                     if (_ended) ...[
                       const SizedBox(height: AppSpacing.sm),
-                      _FinishedActions(
-                        key: const ValueKey('finished'),
-                        onBegin: () => unawaited(_close()),
-                        onReplay: c == null ? null : () => unawaited(_replay()),
+                      Builder(
+                        builder: (context) {
+                          final journey = ref
+                              .watch(homeActivationJourneyProvider)
+                              .asData
+                              ?.value;
+                          final showDemo =
+                              !(journey?.demoOrFirstTestDone ?? false);
+                          return _FinishedActions(
+                            key: const ValueKey('finished'),
+                            showDemo: showDemo,
+                            onStartDemo: () => unawaited(_startDemo()),
+                            onBegin: () => unawaited(_close()),
+                            onReplay: c == null
+                                ? null
+                                : () => unawaited(_replay()),
+                          );
+                        },
                       ),
                     ],
                   ],
@@ -696,16 +821,78 @@ class _Staggered extends StatelessWidget {
 class _FinishedActions extends StatelessWidget {
   const _FinishedActions({
     super.key,
+    required this.showDemo,
+    required this.onStartDemo,
     required this.onBegin,
     required this.onReplay,
   });
 
+  final bool showDemo;
+  final VoidCallback onStartDemo;
   final VoidCallback onBegin;
   final VoidCallback? onReplay;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (showDemo) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'NEXT STEP · 5 MIN',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.caption().copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Try a short demo test now',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.h3().copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: onStartDemo,
+              icon: const Icon(Icons.play_arrow_rounded, size: 22),
+              label: Text(
+                'Start demo test',
+                style: AppTextStyles.label().copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onBegin,
+            child: Text(
+              'Maybe later',
+              style: AppTextStyles.labelSm().copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

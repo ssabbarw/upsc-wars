@@ -18,6 +18,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../features/home/providers/home_activation_journey_provider.dart';
 import '../../features/home/widgets/get_started_card.dart';
 import '../../l10n/l10n.dart';
+import '../utils/explainer_video_cache.dart';
 import '../utils/youtube_thumb_cache.dart';
 
 /// Opens [video] in the native full-screen in-app MP4 player when a `stream_url`
@@ -31,6 +32,7 @@ Future<ExplainerPlayerExit?> openExplainerVideo(
   ExplainerVideoItem video, {
   VoidCallback? onOpenMoreVideos,
   bool offerDemoOnExit = false,
+  VideoPlayerController? existingController,
 }) async {
   final isHindi = watchAppLanguage(ref) == 'hi';
   final streamUrl = video.effectiveStreamUrl(isHindi: isHindi);
@@ -39,7 +41,7 @@ Future<ExplainerPlayerExit?> openExplainerVideo(
     final exit = await Navigator.of(context, rootNavigator: true)
         .push<ExplainerPlayerExit>(
           PageRouteBuilder<ExplainerPlayerExit>(
-            opaque: true,
+            opaque: false,
             transitionDuration: const Duration(milliseconds: 280),
             reverseTransitionDuration: const Duration(milliseconds: 220),
             pageBuilder: (_, _, _) => ExplainerVideoPlayerScreen(
@@ -48,6 +50,7 @@ Future<ExplainerPlayerExit?> openExplainerVideo(
               isHindi: isHindi,
               onOpenMoreVideos: onOpenMoreVideos,
               offerDemoOnExit: offerDemoOnExit,
+              existingController: existingController,
             ),
             transitionsBuilder: (_, animation, _, child) => FadeTransition(
               opacity: CurvedAnimation(
@@ -91,6 +94,7 @@ class ExplainerVideoPlayerScreen extends ConsumerStatefulWidget {
     required this.isHindi,
     this.onOpenMoreVideos,
     this.offerDemoOnExit = false,
+    this.existingController,
   });
 
   final ExplainerVideoItem video;
@@ -103,6 +107,10 @@ class ExplainerVideoPlayerScreen extends ConsumerStatefulWidget {
   /// never offer the demo.
   final bool offerDemoOnExit;
 
+  /// Optional already-initialized controller handed off from the bottom sheet
+  /// so entering fullscreen continues seamlessly without re-buffering.
+  final VideoPlayerController? existingController;
+
   @override
   ConsumerState<ExplainerVideoPlayerScreen> createState() =>
       _ExplainerVideoPlayerScreenState();
@@ -110,7 +118,8 @@ class ExplainerVideoPlayerScreen extends ConsumerStatefulWidget {
 
 class _ExplainerVideoPlayerScreenState
     extends ConsumerState<ExplainerVideoPlayerScreen> {
-  late VideoPlayerController _controller;
+  VideoPlayerController? _controller;
+  bool _ownsController = true;
   bool _initialized = false;
   bool _hasError = false;
   bool _showControls = true;
@@ -118,6 +127,8 @@ class _ExplainerVideoPlayerScreenState
   bool _ended = false;
   bool _markedWatched = false;
   bool _wasPlaying = false;
+  Offset _dragOffset = Offset.zero;
+  bool _isDragging = false;
   Timer? _hideTimer;
 
   @override
@@ -126,21 +137,35 @@ class _ExplainerVideoPlayerScreenState
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
-    _createController();
-    unawaited(_init());
-  }
-
-  void _createController() {
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.streamUrl));
-    _controller.addListener(_onPlayerUpdate);
+    final handed = widget.existingController;
+    if (handed != null && handed.value.isInitialized) {
+      _controller = handed;
+      _ownsController = false;
+      _initialized = true;
+      _muted = handed.value.volume == 0;
+      handed.addListener(_onPlayerUpdate);
+      unawaited(handed.play());
+      unawaited(WakelockPlus.enable());
+      _scheduleHideControls();
+    } else {
+      unawaited(_init());
+    }
   }
 
   Future<void> _init() async {
     try {
-      await _controller.initialize();
+      final c = await ExplainerVideoCache.createController(widget.streamUrl);
+      if (!mounted) {
+        unawaited(c.dispose());
+        return;
+      }
+      _controller = c;
+      _ownsController = true;
+      c.addListener(_onPlayerUpdate);
+      await c.initialize();
       if (!mounted) return;
       setState(() => _initialized = true);
-      await _controller.play();
+      await c.play();
       unawaited(WakelockPlus.enable());
       _scheduleHideControls();
     } on Object {
@@ -150,14 +175,15 @@ class _ExplainerVideoPlayerScreenState
   }
 
   Future<void> _retry() async {
-    _controller.removeListener(_onPlayerUpdate);
-    await _controller.dispose();
+    final old = _controller;
+    old?.removeListener(_onPlayerUpdate);
+    if (_ownsController) await old?.dispose();
+    _controller = null;
     if (!mounted) return;
     setState(() {
       _hasError = false;
       _initialized = false;
     });
-    _createController();
     await _init();
   }
 
@@ -170,8 +196,9 @@ class _ExplainerVideoPlayerScreenState
   }
 
   void _onPlayerUpdate() {
-    if (!mounted || !_controller.value.isInitialized) return;
-    final val = _controller.value;
+    final c = _controller;
+    if (!mounted || c == null || !c.value.isInitialized) return;
+    final val = c.value;
     final dur = val.duration;
     if (dur > Duration.zero) {
       final progress = val.position.inMilliseconds / dur.inMilliseconds;
@@ -197,7 +224,8 @@ class _ExplainerVideoPlayerScreenState
   void _scheduleHideControls() {
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(milliseconds: 2500), () {
-      if (!mounted || _ended || !_controller.value.isPlaying) return;
+      final c = _controller;
+      if (!mounted || _ended || c == null || !c.value.isPlaying) return;
       setState(() => _showControls = false);
     });
   }
@@ -213,45 +241,50 @@ class _ExplainerVideoPlayerScreenState
   }
 
   Future<void> _togglePlayPause() async {
-    if (!_initialized || _ended) return;
-    if (_controller.value.isPlaying) {
-      await _controller.pause();
+    final c = _controller;
+    if (!_initialized || _ended || c == null) return;
+    if (c.value.isPlaying) {
+      await c.pause();
       _hideTimer?.cancel();
       setState(() => _showControls = true);
     } else {
-      await _controller.play();
+      await c.play();
       setState(() => _showControls = true);
       _scheduleHideControls();
     }
   }
 
   Future<void> _seekBy(Duration delta) async {
-    if (!_initialized) return;
-    final val = _controller.value;
+    final c = _controller;
+    if (!_initialized || c == null) return;
+    final val = c.value;
     final targetMs = (val.position + delta).inMilliseconds.clamp(
       0,
       val.duration.inMilliseconds,
     );
-    await _controller.seekTo(Duration(milliseconds: targetMs));
+    await c.seekTo(Duration(milliseconds: targetMs));
     setState(() => _showControls = true);
     _scheduleHideControls();
   }
 
   Future<void> _toggleMute() async {
-    if (!_initialized) return;
+    final c = _controller;
+    if (!_initialized || c == null) return;
     final next = !_muted;
-    await _controller.setVolume(next ? 0 : 1);
+    await c.setVolume(next ? 0 : 1);
     setState(() => _muted = next);
     _scheduleHideControls();
   }
 
   Future<void> _replay() async {
-    await _controller.seekTo(Duration.zero);
+    final c = _controller;
+    if (c == null) return;
+    await c.seekTo(Duration.zero);
     setState(() {
       _ended = false;
       _showControls = true;
     });
-    await _controller.play();
+    await c.play();
     unawaited(WakelockPlus.enable());
     _scheduleHideControls();
   }
@@ -261,8 +294,8 @@ class _ExplainerVideoPlayerScreenState
   @override
   void dispose() {
     _hideTimer?.cancel();
-    _controller.removeListener(_onPlayerUpdate);
-    unawaited(_controller.dispose());
+    _controller?.removeListener(_onPlayerUpdate);
+    if (_ownsController) unawaited(_controller?.dispose());
     unawaited(WakelockPlus.disable());
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     super.dispose();
@@ -278,26 +311,73 @@ class _ExplainerVideoPlayerScreenState
     final hasDoneAnyTest = journey?.demoOrFirstTestDone ?? false;
     final showDemo = widget.offerDemoOnExit && !hasDoneAnyTest;
     final title = widget.video.effectiveTitle(isHindi: widget.isHindi);
-    final chromeVisible = _showControls || _ended || !_initialized;
+    final chromeVisible =
+        !_isDragging && (_showControls || _ended || !_initialized);
+    final dragProgress = (_dragOffset.dy / 260).clamp(0.0, 1.0);
+    final bgAlpha = (1.0 - dragProgress * 0.85).clamp(0.0, 1.0);
+    final videoScale = (1.0 - dragProgress * 0.22).clamp(0.78, 1.0);
+    final cornerRadius = 24.0 * dragProgress;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.black.withValues(alpha: bgAlpha),
         body: Stack(
           fit: StackFit.expand,
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _onSurfaceTap,
-              child: _hasError
-                  ? Center(child: _ErrorState(onRetry: () => _retry()))
-                  : _initialized
-                  ? _VideoSurface(controller: _controller)
-                  : _LoadingPoster(posterUrl: widget.video.posterUrl),
+              onVerticalDragStart: (_) {
+                if (_ended) return;
+                setState(() => _isDragging = true);
+              },
+              onVerticalDragUpdate: (d) {
+                if (!_isDragging) return;
+                final nextDy = (_dragOffset.dy + d.delta.dy).clamp(0.0, 600.0);
+                final nextDx = _dragOffset.dx + d.delta.dx * 0.5;
+                setState(() => _dragOffset = Offset(nextDx, nextDy));
+              },
+              onVerticalDragEnd: (d) {
+                if (!_isDragging) return;
+                final v = d.primaryVelocity ?? 0;
+                if (_dragOffset.dy > 110 || v > 400) {
+                  _close();
+                } else {
+                  setState(() {
+                    _isDragging = false;
+                    _dragOffset = Offset.zero;
+                  });
+                }
+              },
+              onVerticalDragCancel: () {
+                if (!_isDragging) return;
+                setState(() {
+                  _isDragging = false;
+                  _dragOffset = Offset.zero;
+                });
+              },
+              child: AnimatedContainer(
+                duration: _isDragging
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                transform: Matrix4.identity()
+                  ..translateByDouble(_dragOffset.dx, _dragOffset.dy, 0, 1)
+                  ..scaleByDouble(videoScale, videoScale, 1, 1),
+                transformAlignment: Alignment.center,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(cornerRadius),
+                  child: _hasError
+                      ? Center(child: _ErrorState(onRetry: () => _retry()))
+                      : _initialized && _controller != null
+                      ? _VideoSurface(controller: _controller!)
+                      : _LoadingPoster(posterUrl: widget.video.posterUrl),
+                ),
+              ),
             ),
 
-            if (_initialized && !_ended)
+            if (_initialized && _controller != null && !_ended && !_isDragging)
               Center(
                 child: AnimatedOpacity(
                   opacity: _showControls ? 1 : 0,
@@ -307,27 +387,18 @@ class _ExplainerVideoPlayerScreenState
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _SeekButton(
-                          icon: Icons.replay_10_rounded,
-                          tooltip: 'Back 10 seconds',
-                          onTap: () =>
-                              unawaited(_seekBy(const Duration(seconds: -10))),
+                        _CenterCircleButton(
+                          icon: _muted
+                              ? Icons.volume_off_rounded
+                              : Icons.volume_up_rounded,
+                          tooltip: _muted ? 'Unmute' : 'Mute',
+                          onTap: () => unawaited(_toggleMute()),
                         ),
                         const SizedBox(width: AppSpacing.xl),
-                        GestureDetector(
-                          onTap: () => unawaited(_togglePlayPause()),
-                          child: _RoundIcon(
-                            icon: _controller.value.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xl),
-                        _SeekButton(
-                          icon: Icons.forward_10_rounded,
-                          tooltip: 'Forward 10 seconds',
-                          onTap: () =>
-                              unawaited(_seekBy(const Duration(seconds: 10))),
+                        _CenterCircleButton(
+                          icon: Icons.fullscreen_exit_rounded,
+                          tooltip: 'Exit full screen',
+                          onTap: _close,
                         ),
                       ],
                     ),
@@ -335,14 +406,19 @@ class _ExplainerVideoPlayerScreenState
                 ),
               ),
 
-            if (_initialized && !_ended)
+            if (_initialized && _controller != null && !_ended && !_isDragging)
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 child: _BottomProgress(
-                  controller: _controller,
+                  controller: _controller!,
                   expanded: _showControls,
+                  onTogglePlayPause: () => unawaited(_togglePlayPause()),
+                  onBack10: () =>
+                      unawaited(_seekBy(const Duration(seconds: -10))),
+                  onForward10: () =>
+                      unawaited(_seekBy(const Duration(seconds: 10))),
                   onScrubStart: () => _hideTimer?.cancel(),
                   onScrubEnd: _scheduleHideControls,
                 ),
@@ -374,7 +450,7 @@ class _ExplainerVideoPlayerScreenState
                   ignoring: !chromeVisible,
                   child: _TopBar(
                     title: _ended ? '' : title,
-                    showMute: _initialized && !_ended,
+                    showMute: false,
                     muted: _muted,
                     onMute: () => unawaited(_toggleMute()),
                     onClose: _close,
@@ -559,31 +635,8 @@ class _GlassIconButton extends StatelessWidget {
   }
 }
 
-class _RoundIcon extends StatelessWidget {
-  const _RoundIcon({required this.icon});
-
-  static const double size = 72;
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          width: size,
-          height: size,
-          color: Colors.black.withValues(alpha: 0.32),
-          child: Icon(icon, color: Colors.white, size: size * 0.55),
-        ),
-      ),
-    );
-  }
-}
-
-class _SeekButton extends StatelessWidget {
-  const _SeekButton({
+class _CenterCircleButton extends StatelessWidget {
+  const _CenterCircleButton({
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -598,17 +651,14 @@ class _SeekButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Material(
-            color: Colors.black.withValues(alpha: 0.34),
-            child: InkWell(
-              onTap: onTap,
-              child: SizedBox(
-                width: 52,
-                height: 52,
-                child: Icon(icon, color: Colors.white, size: 28),
-              ),
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.65),
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: Icon(icon, color: Colors.white, size: 32),
             ),
           ),
         ),
@@ -621,12 +671,18 @@ class _BottomProgress extends StatefulWidget {
   const _BottomProgress({
     required this.controller,
     required this.expanded,
+    required this.onTogglePlayPause,
+    required this.onBack10,
+    required this.onForward10,
     required this.onScrubStart,
     required this.onScrubEnd,
   });
 
   final VideoPlayerController controller;
   final bool expanded;
+  final VoidCallback onTogglePlayPause;
+  final VoidCallback onBack10;
+  final VoidCallback onForward10;
   final VoidCallback onScrubStart;
   final VoidCallback onScrubEnd;
 
@@ -747,6 +803,74 @@ class _BottomProgressState extends State<_BottomProgress> {
                     },
                   ),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Tooltip(
+                    message: 'Back 10 seconds',
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: widget.onBack10,
+                        child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.replay_10_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Material(
+                    color: AppColors.primary,
+                    shape: const CircleBorder(),
+                    elevation: 2,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onTogglePlayPause,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          v.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Tooltip(
+                    message: 'Forward 10 seconds',
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: widget.onForward10,
+                        child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.forward_10_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           );

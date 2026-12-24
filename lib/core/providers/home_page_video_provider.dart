@@ -242,10 +242,8 @@ HomePageVideoOrientation _parseOrientation(String raw) {
   };
 }
 
-/// Debug-only preview when RC is empty / invalid. Never used in release.
-const _debugHomePageVideoJson =
-    '{"video_link":"https://www.youtube.com/shorts/H8pCsbqNLZE","title":"What is UPSC Wars?","message":"Watch this tip","duration":"1:00","version":101}';
-
+/// Null when RC is empty or has no playable source; onboarding then falls back
+/// to the full intro pages instead of the video flow.
 @Riverpod(keepAlive: true)
 Future<HomePageVideoPayload?> homePageVideoPayload(Ref ref) async {
   if (kIsWeb) return null;
@@ -253,20 +251,9 @@ Future<HomePageVideoPayload?> homePageVideoPayload(Ref ref) async {
   final raw = FirebaseRemoteConfig.instance
       .getString(homePageVideoRemoteConfigKey)
       .trim();
-  var parsed = HomePageVideoPayload.tryParse(raw);
-
-  // Production: empty RC or no playable source → hide the banner.
-  if (!kDebugMode) {
-    if (parsed == null) return null;
-    if (!parsed.primaryVideo.hasValidSource) return null;
-    return parsed;
-  }
-
-  // Debug: fall back to a local Shorts preview so layout can be checked.
-  parsed ??= HomePageVideoPayload.tryParse(_debugHomePageVideoJson);
-  if (parsed != null && !parsed.primaryVideo.hasValidSource) {
-    return HomePageVideoPayload.tryParse(_debugHomePageVideoJson);
-  }
+  final parsed = HomePageVideoPayload.tryParse(raw);
+  if (parsed == null) return null;
+  if (!parsed.primaryVideo.hasValidSource) return null;
   return parsed;
 }
 
