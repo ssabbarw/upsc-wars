@@ -122,7 +122,8 @@ class Sessions extends Table {
   TextColumn get seriesTestId => text().named('series_test_id').nullable()();
 
   /// Numbered practice test this session belongs to
-  /// (`2027/subject:Polity/03`). Null for drills, battles, and series tests.
+  /// (`2027/subject:Polity/t10-03`; `2027/subject:Polity/03` for the earlier
+  /// 25-question tests). Null for drills, battles, and series tests.
   TextColumn get practiceTestId =>
       text().named('practice_test_id').nullable()();
 
@@ -1034,6 +1035,86 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return out;
   }
 
+  /// Latest submitted attempt per question across practice tests under
+  /// [prefix] whose id does not contain [excludeIdTag]. Skipped questions count:
+  /// the user finished the test they sat in.
+  Future<Map<String, PracticeQuestionSeenRow>> latestPracticeAttemptsByPrefix(
+    String prefix, {
+    required String excludeIdTag,
+  }) async {
+    final rows = await customSelect(
+      '''
+      SELECT a.question_uuid AS question_uuid, a.status AS status,
+             s.id AS session_id, s.completed_at AS completed_at
+      FROM attempts a
+      INNER JOIN sessions s ON s.id = a.session_id
+      WHERE s.status = 'completed'
+        AND s.practice_test_id LIKE ?
+        AND s.practice_test_id NOT LIKE ?
+      ORDER BY s.completed_at DESC
+      ''',
+      variables: [
+        Variable.withString('$prefix%'),
+        Variable.withString('%/$excludeIdTag%'),
+      ],
+      readsFrom: {sessions, db.sessionQuestions},
+    ).get();
+    final out = <String, PracticeQuestionSeenRow>{};
+    for (final row in rows) {
+      final uuid = row.read<String>('question_uuid');
+      if (out.containsKey(uuid)) continue;
+      out[uuid] = PracticeQuestionSeenRow(
+        sessionId: row.read<String>('session_id'),
+        isCorrect: row.read<String>('status') == 'correct',
+        completedAt: _readSqlDateTime(row.data['completed_at']),
+      );
+    }
+    return out;
+  }
+
+  /// Subject of the most recently started numbered practice test.
+  Future<String?> latestPracticeTestSubject() async {
+    final row = await customSelect(
+      "SELECT subject FROM sessions "
+      "WHERE practice_test_id IS NOT NULL AND practice_test_id != '' "
+      "ORDER BY created_at DESC LIMIT 1",
+      readsFrom: {sessions},
+    ).getSingleOrNull();
+    return row?.read<String>('subject');
+  }
+
+  /// Newest in-progress session started after [since], skipping
+  /// [excludeFeatureKeys] and [excludeSubjects], with how many are answered.
+  Future<({Session session, int done})?> latestResumableSession({
+    required DateTime since,
+    required Set<String> excludeFeatureKeys,
+    required Set<String> excludeSubjects,
+  }) async {
+    final rows =
+        await (select(sessions)
+              ..where(
+                (t) =>
+                    t.status.equals('in_progress') &
+                    t.createdAt.isBiggerOrEqualValue(since),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+              ..limit(10))
+            .get();
+    for (final s in rows) {
+      if (excludeSubjects.contains(s.subject)) continue;
+      final key = s.analyticsFeatureKey;
+      if (key != null && excludeFeatureKeys.contains(key)) continue;
+      final doneRow = await customSelect(
+        "SELECT COUNT(*) AS c FROM attempts "
+        "WHERE session_id = ? AND status != 'unattempted'",
+        variables: [Variable.withString(s.id)],
+        readsFrom: {db.sessionQuestions},
+      ).getSingle();
+      return (session: s, done: doneRow.read<int?>('c') ?? 0);
+    }
+    return null;
+  }
+
   /// True when any submitted practice test belongs to [seasonYear].
   Future<bool> hasCompletedPracticeTestsForSeason(int seasonYear) async {
     final row = await customSelect(
@@ -1122,6 +1203,18 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
       readsFrom: {sessions},
     ).getSingle();
     return row.read<int?>('c') ?? 0;
+  }
+
+  /// Whether any session, finished or not, was started with one of [keys].
+  Future<bool> hasSessionWithFeatureKeys(List<String> keys) async {
+    if (keys.isEmpty) return false;
+    final row = await customSelect(
+      'SELECT COUNT(*) AS c FROM sessions '
+      'WHERE analytics_feature_key IN (${List.filled(keys.length, '?').join(', ')})',
+      variables: [for (final k in keys) Variable.withString(k)],
+      readsFrom: {sessions},
+    ).getSingle();
+    return (row.read<int?>('c') ?? 0) > 0;
   }
 
   /// Whether this PYQ 25-question pack has at least one completed session.
@@ -1533,6 +1626,18 @@ class PracticeTestCompletionRow {
   final String sessionId;
   final int? score;
   final int questionCount;
+  final DateTime? completedAt;
+}
+
+class PracticeQuestionSeenRow {
+  const PracticeQuestionSeenRow({
+    required this.sessionId,
+    required this.isCorrect,
+    required this.completedAt,
+  });
+
+  final String sessionId;
+  final bool isCorrect;
   final DateTime? completedAt;
 }
 

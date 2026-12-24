@@ -48,12 +48,18 @@ class PracticeCompletion {
     required this.score,
     required this.questionCount,
     required this.completedAt,
+    this.carriedOver = false,
   });
 
+  /// For [carriedOver], the newest 25-question session these questions came
+  /// from; reviewing it shows that whole test.
   final String sessionId;
   final int? score;
   final int questionCount;
   final DateTime? completedAt;
+
+  /// Credited from a 25-question test taken before tests became 10 questions.
+  final bool carriedOver;
 }
 
 class PracticeScopeProgress {

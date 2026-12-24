@@ -6733,4 +6733,112 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get practiceReviewCarriedOverBody =>
+      'आपके पहले वाले 25-प्रश्न test से — पूरा test खुलेगा।';
+
+  @override
+  String get testHowSureInlineBody =>
+      'एक चुनिए और जवाब देखिए — इसी से आपका Danger Zone map बनता है।';
+
+  @override
+  String get dcaHomeEyebrow => 'आज के CURRENT AFFAIRS';
+
+  @override
+  String get dcaHomeLiveTitle => 'आज का paper live है';
+
+  @override
+  String get dcaHomeMeta => '5–10 MCQs · ~5 मिनट';
+
+  @override
+  String dcaHomeLiveFor(String time) {
+    return 'अभी $time और live';
+  }
+
+  @override
+  String get dcaHomeStart => 'आज का CA शुरू करें';
+
+  @override
+  String dcaHomeDoneTitle(int score, int total) {
+    return 'हो गया · Score $score/$total';
+  }
+
+  @override
+  String get dcaHomeDoneTitleNoScore => 'आज का हो गया';
+
+  @override
+  String dcaHomeNextIn(String time) {
+    return 'अगला paper $time में';
+  }
+
+  @override
+  String get dcaHomeSeeRank => 'Rank और answers देखें';
+
+  @override
+  String get dcaHomeNextOpens => 'अगला paper सुबह 6 बजे खुलेगा';
+
+  @override
+  String dcaHomeOpensIn(String time) {
+    return '$time में खुलेगा';
+  }
+
+  @override
+  String get dcaHomeSundayBody =>
+      'रविवार को paper नहीं — सोमवार सुबह 6 बजे फिर।';
+
+  @override
+  String get dcaHomePreparingTitle => 'आज का paper आ रहा है';
+
+  @override
+  String get dcaHomePreparingBody =>
+      'आम तौर पर सुबह 6 बजे तक live हो जाता है। Refresh के लिए नीचे खींचें।';
+
+  @override
+  String get dcaHomeTryYesterday => 'कल का CA करें';
+
+  @override
+  String get dcaHomePastPapers => 'पुराने papers करें';
+
+  @override
+  String get dcaHomeLeaderboardLink => 'Leaderboard और पुराने दिन';
+
+  @override
+  String dcaHomeStreak(int days) {
+    return '$days दिन की streak';
+  }
+
+  @override
+  String get homeContinueTitle => 'जहाँ छोड़ा था, वहीं से जारी रखें';
+
+  @override
+  String homeContinueProgress(int done, int total) {
+    return '$done/$total हल किए';
+  }
+
+  @override
+  String homePracticeSubtitle(int year) {
+    return 'Prelims $year के लिए 10-प्रश्न tests। Topic चुनिए, अगला test शुरू होगा।';
+  }
+
+  @override
+  String get homeSeeAllTopics => 'सभी topics';
+
+  @override
+  String homeSubjectAllTests(String subject) {
+    return 'सभी $subject tests';
+  }
+
+  @override
+  String homeTopicNextTest(int n) {
+    return 'Test $n शुरू करें';
+  }
+
+  @override
+  String homeTopicResume(int n) {
+    return 'Test $n जारी रखें';
+  }
+
+  @override
+  String get homeTopicAllDone => 'सभी tests हो गए';
 }

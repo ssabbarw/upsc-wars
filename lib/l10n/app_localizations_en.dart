@@ -6833,4 +6833,111 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get practiceReviewCarriedOverBody =>
+      'From your earlier 25-question test — opens that whole test.';
+
+  @override
+  String get testHowSureInlineBody =>
+      'Tap one to check your answer — this builds your Danger Zone map.';
+
+  @override
+  String get dcaHomeEyebrow => 'TODAY\'S CURRENT AFFAIRS';
+
+  @override
+  String get dcaHomeLiveTitle => 'Today\'s paper is live';
+
+  @override
+  String get dcaHomeMeta => '5–10 MCQs · ~5 min';
+
+  @override
+  String dcaHomeLiveFor(String time) {
+    return 'Live for $time';
+  }
+
+  @override
+  String get dcaHomeStart => 'Start Today\'s CA';
+
+  @override
+  String dcaHomeDoneTitle(int score, int total) {
+    return 'Done · Score $score/$total';
+  }
+
+  @override
+  String get dcaHomeDoneTitleNoScore => 'Done for today';
+
+  @override
+  String dcaHomeNextIn(String time) {
+    return 'Next paper in $time';
+  }
+
+  @override
+  String get dcaHomeSeeRank => 'See rank & answers';
+
+  @override
+  String get dcaHomeNextOpens => 'Next paper opens at 6 AM';
+
+  @override
+  String dcaHomeOpensIn(String time) {
+    return 'Opens in $time';
+  }
+
+  @override
+  String get dcaHomeSundayBody => 'No paper on Sundays — back Monday at 6 AM.';
+
+  @override
+  String get dcaHomePreparingTitle => 'Today\'s paper is on its way';
+
+  @override
+  String get dcaHomePreparingBody =>
+      'It usually goes live by 6 AM. Pull down to refresh.';
+
+  @override
+  String get dcaHomeTryYesterday => 'Try yesterday\'s CA';
+
+  @override
+  String get dcaHomePastPapers => 'Practice past papers';
+
+  @override
+  String get dcaHomeLeaderboardLink => 'Leaderboard & past days';
+
+  @override
+  String dcaHomeStreak(int days) {
+    return '$days-day streak';
+  }
+
+  @override
+  String get homeContinueTitle => 'Continue where you left off';
+
+  @override
+  String homeContinueProgress(int done, int total) {
+    return '$done/$total answered';
+  }
+
+  @override
+  String homePracticeSubtitle(int year) {
+    return '10-question tests for Prelims $year. Tap a topic to start its next test.';
+  }
+
+  @override
+  String get homeSeeAllTopics => 'All topics';
+
+  @override
+  String homeSubjectAllTests(String subject) {
+    return 'All $subject tests';
+  }
+
+  @override
+  String homeTopicNextTest(int n) {
+    return 'Start Test $n';
+  }
+
+  @override
+  String homeTopicResume(int n) {
+    return 'Resume Test $n';
+  }
+
+  @override
+  String get homeTopicAllDone => 'All tests done';
 }

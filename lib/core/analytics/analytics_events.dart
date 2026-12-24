@@ -920,16 +920,35 @@ final class DailyWarSubmittedEvent extends AnalyticsEvent {
 /// taking the Daily CA test”. App-wide users remain [AppOpenedEvent] / GA4
 /// Active users.
 ///
-/// **GA4:** `daily_ca_attempted` with `date_id`, `mode` (`first`|`revise`).
+/// **GA4:** `daily_ca_attempted` with `date_id`, `mode` (`first`|`revise`),
+/// optional `source` (`home_card`, `hub`).
 /// Also sets user property `daily_ca_player` = `yes`.
 /// Also logs alias `daily_current_affairs_started` with the same parameters.
 final class DailyCaAttemptedEvent extends AnalyticsEvent {
-  const DailyCaAttemptedEvent({required this.dateId, required this.mode});
+  const DailyCaAttemptedEvent({
+    required this.dateId,
+    required this.mode,
+    this.source,
+  });
 
   final String dateId;
 
   /// `first` or `revise`.
   final String mode;
+
+  /// Where the start was tapped. Null for the hub flow's config sheet.
+  final String? source;
+}
+
+/// **The Daily CA card on Home was shown** — once per state per app run.
+///
+/// Pair with [DailyCaAttemptedEvent] `source=home_card` for saw → started.
+///
+/// **GA4:** `daily_ca_home_card_shown` with `state` (`live`|`done`|`closed`).
+final class DailyCaHomeCardShownEvent extends AnalyticsEvent {
+  const DailyCaHomeCardShownEvent({required this.state});
+
+  final String state;
 }
 
 /// **A Daily Current Affairs session was submitted** (completed, not abandoned).

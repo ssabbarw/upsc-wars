@@ -11202,6 +11202,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{A random test of 1 MCQ will start.} other{A random test of {count} MCQs will start.}}'**
   String homeRevisionRandomWillStart(int count);
+
+  /// No description provided for @practiceReviewCarriedOverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From your earlier 25-question test — opens that whole test.'**
+  String get practiceReviewCarriedOverBody;
+
+  /// No description provided for @testHowSureInlineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap one to check your answer — this builds your Danger Zone map.'**
+  String get testHowSureInlineBody;
+
+  /// No description provided for @dcaHomeEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'TODAY\'S CURRENT AFFAIRS'**
+  String get dcaHomeEyebrow;
+
+  /// No description provided for @dcaHomeLiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s paper is live'**
+  String get dcaHomeLiveTitle;
+
+  /// No description provided for @dcaHomeMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'5–10 MCQs · ~5 min'**
+  String get dcaHomeMeta;
+
+  /// No description provided for @dcaHomeLiveFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Live for {time}'**
+  String dcaHomeLiveFor(String time);
+
+  /// No description provided for @dcaHomeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Today\'s CA'**
+  String get dcaHomeStart;
+
+  /// No description provided for @dcaHomeDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · Score {score}/{total}'**
+  String dcaHomeDoneTitle(int score, int total);
+
+  /// No description provided for @dcaHomeDoneTitleNoScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Done for today'**
+  String get dcaHomeDoneTitleNoScore;
+
+  /// No description provided for @dcaHomeNextIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Next paper in {time}'**
+  String dcaHomeNextIn(String time);
+
+  /// No description provided for @dcaHomeSeeRank.
+  ///
+  /// In en, this message translates to:
+  /// **'See rank & answers'**
+  String get dcaHomeSeeRank;
+
+  /// No description provided for @dcaHomeNextOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Next paper opens at 6 AM'**
+  String get dcaHomeNextOpens;
+
+  /// No description provided for @dcaHomeOpensIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens in {time}'**
+  String dcaHomeOpensIn(String time);
+
+  /// No description provided for @dcaHomeSundayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No paper on Sundays — back Monday at 6 AM.'**
+  String get dcaHomeSundayBody;
+
+  /// No description provided for @dcaHomePreparingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s paper is on its way'**
+  String get dcaHomePreparingTitle;
+
+  /// No description provided for @dcaHomePreparingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It usually goes live by 6 AM. Pull down to refresh.'**
+  String get dcaHomePreparingBody;
+
+  /// No description provided for @dcaHomeTryYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Try yesterday\'s CA'**
+  String get dcaHomeTryYesterday;
+
+  /// No description provided for @dcaHomePastPapers.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice past papers'**
+  String get dcaHomePastPapers;
+
+  /// No description provided for @dcaHomeLeaderboardLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaderboard & past days'**
+  String get dcaHomeLeaderboardLink;
+
+  /// No description provided for @dcaHomeStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}-day streak'**
+  String dcaHomeStreak(int days);
+
+  /// No description provided for @homeContinueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue where you left off'**
+  String get homeContinueTitle;
+
+  /// No description provided for @homeContinueProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} answered'**
+  String homeContinueProgress(int done, int total);
+
+  /// No description provided for @homePracticeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'10-question tests for Prelims {year}. Tap a topic to start its next test.'**
+  String homePracticeSubtitle(int year);
+
+  /// No description provided for @homeSeeAllTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'All topics'**
+  String get homeSeeAllTopics;
+
+  /// No description provided for @homeSubjectAllTests.
+  ///
+  /// In en, this message translates to:
+  /// **'All {subject} tests'**
+  String homeSubjectAllTests(String subject);
+
+  /// No description provided for @homeTopicNextTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Test {n}'**
+  String homeTopicNextTest(int n);
+
+  /// No description provided for @homeTopicResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume Test {n}'**
+  String homeTopicResume(int n);
+
+  /// No description provided for @homeTopicAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All tests done'**
+  String get homeTopicAllDone;
 }
 
 class _AppLocalizationsDelegate

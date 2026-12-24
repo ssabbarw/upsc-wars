@@ -3,19 +3,25 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 /// Questions in one numbered practice test.
-const practiceTestSize = 25;
+const practiceTestSize = 10;
 
 /// Subject tests kept for one prelims season. Later questions wait for the
-/// next season's reshuffle.
-const maxSubjectPracticeTests = 25;
+/// next season's reshuffle. Covers at least the 25 × 25 questions the legacy
+/// tests did, so nothing a user already practised falls off the end.
+const maxSubjectPracticeTests = 63;
 
-/// Topic tests kept for one prelims season.
-const maxTopicPracticeTests = 10;
+/// Topic tests kept for one prelims season (the legacy 10 × 25 questions).
+const maxTopicPracticeTests = 25;
 
-/// `2027/subject:Polity/03`
+/// Marks ids of [practiceTestSize] tests. Sessions from the earlier 25-question
+/// tests carry `2027/subject:Polity/03`, and the same number must not read as
+/// the same test.
+const practiceTestIdTag = 't10-';
+
+/// `2027/subject:Polity/t10-03`
 String practiceTestId(int season, String scope, int number) {
   final n = number.toString().padLeft(2, '0');
-  return '$season/$scope/$n';
+  return '$season/$scope/$practiceTestIdTag$n';
 }
 
 /// Sort [uuids] by `sha1("$season|$scope|$uuid")` and cut into groups of [size].

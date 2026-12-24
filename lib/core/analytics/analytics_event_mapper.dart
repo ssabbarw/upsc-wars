@@ -637,8 +637,18 @@ AnalyticsEventMapping mapAnalyticsEvent(AnalyticsEvent event) {
           ),
         ],
       );
-    case DailyCaAttemptedEvent(:final dateId, :final mode):
-      final caStartedParams = <String, Object>{'date_id': dateId, 'mode': mode};
+    case DailyCaHomeCardShownEvent(:final state):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('daily_ca_home_card_shown', {'state': state}),
+        ],
+      );
+    case DailyCaAttemptedEvent(:final dateId, :final mode, :final source):
+      final caStartedParams = <String, Object>{
+        'date_id': dateId,
+        'mode': mode,
+        if (source case final s?) 'source': s,
+      };
       return AnalyticsEventMapping(
         events: [
           AnalyticsMappedEvent('daily_ca_attempted', caStartedParams),

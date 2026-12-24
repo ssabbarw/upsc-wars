@@ -20,11 +20,7 @@ import '../../../l10n/l10n.dart';
 
 /// START HERE — cold-start card until the demo test is done.
 class ActivationJourneyCard extends HookConsumerWidget {
-  const ActivationJourneyCard({
-    super.key,
-    required this.state,
-    this.onDismiss,
-  });
+  const ActivationJourneyCard({super.key, required this.state, this.onDismiss});
 
   final HomeActivationJourneyState state;
 
@@ -203,8 +199,7 @@ Future<void> showDemoDismissPitchSheet(
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) =>
-        const DismissOnScrimTap(child: _DemoDismissPitchSheet()),
+    builder: (ctx) => const DismissOnScrimTap(child: _DemoDismissPitchSheet()),
   );
 }
 
@@ -260,10 +255,7 @@ class _DemoDismissPitchSheet extends ConsumerWidget {
         UnderstandHomeDismissKeys.demo,
         afterPersist: (prefs, newCount) {
           unawaited(
-            Analytics.track(
-              ref,
-              DemoTestDismissedEvent(strike: newCount),
-            ),
+            Analytics.track(ref, DemoTestDismissedEvent(strike: newCount)),
           );
         },
       );

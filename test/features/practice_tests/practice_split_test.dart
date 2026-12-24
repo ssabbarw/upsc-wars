@@ -5,7 +5,7 @@ import 'package:upsc_wars/features/stats/domain/focus_recommendations.dart';
 
 void main() {
   test('split is deterministic and covers every question once', () {
-    final uuids = [for (var i = 0; i < 60; i++) 'q$i'];
+    final uuids = [for (var i = 0; i < 24; i++) 'q$i'];
     final a = splitIntoTests(
       season: 2027,
       scope: 'subject:Polity',
@@ -18,9 +18,9 @@ void main() {
     );
     expect(a, b);
     expect(a.length, 3);
-    expect(a[0], hasLength(25));
-    expect(a[1], hasLength(25));
-    expect(a[2], hasLength(10));
+    expect(a[0], hasLength(10));
+    expect(a[1], hasLength(10));
+    expect(a[2], hasLength(4));
     expect(a.expand((t) => t).toSet(), uuids.toSet());
   });
 

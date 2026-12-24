@@ -6,7 +6,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../community/providers/open_challenge_providers.dart';
 import '../providers/today_hub_provider.dart';
 import '../../../l10n/l10n.dart';
 
@@ -26,17 +25,17 @@ class _TodayItem {
   final VoidCallback onTap;
 }
 
-/// Today's CA / war / challenge entries as side-by-side cards.
+/// Daily War (and CA Shots when Daily CA is off) as side-by-side cards. Hidden
+/// when neither applies, which is the usual case.
 class TodayQueueStrip extends ConsumerWidget {
   const TodayQueueStrip({super.key});
 
   List<_TodayItem> _items(BuildContext context, WidgetRef ref) {
     final data = ref.watch(todayHubProvider);
-    final challenges =
-        ref.watch(homeOpenChallengesProvider).asData?.value ?? const [];
     final items = <_TodayItem>[];
 
-    if (data.caShotsEnabled) {
+    // CA Shots is linked from the Daily CA card while that card is showing.
+    if (data.caShotsEnabled && !data.caEnabled) {
       items.add(
         _TodayItem(
           icon: Icons.bolt_rounded,
@@ -47,22 +46,7 @@ class TodayQueueStrip extends ConsumerWidget {
         ),
       );
     }
-    if (data.caEnabled) {
-      final subtitle = !data.paperCompleted
-          ? context.l10n.todayQueueCaTestSubtitle
-          : data.paperResultsOpened
-          ? context.l10n.todayDone
-          : context.l10n.todayQuizDoneOpenAnswers;
-      items.add(
-        _TodayItem(
-          icon: Icons.article_outlined,
-          accent: AppColors.info,
-          title: context.l10n.todayQueueCaTest,
-          subtitle: subtitle,
-          onTap: () => context.push('/daily-ca'),
-        ),
-      );
-    }
+    // Daily CA has its own card at the top of Home.
     if (data.warEnabled && !data.warSubmitted) {
       items.add(
         _TodayItem(
@@ -71,24 +55,6 @@ class TodayQueueStrip extends ConsumerWidget {
           title: context.l10n.todayQueueDailyWar,
           subtitle: context.l10n.todayQueueDailyWarSubtitle,
           onTap: () => context.push('/daily-war'),
-        ),
-      );
-    }
-    final live = [
-      for (final c in challenges)
-        if (c.liveUntil == null || c.liveUntil!.isAfter(DateTime.now())) c,
-    ];
-    if (live.isNotEmpty) {
-      final challenge = live.first;
-      items.add(
-        _TodayItem(
-          icon: Icons.emoji_events_outlined,
-          accent: AppColors.warning,
-          title: context.l10n.todayQueueOpenChallenge,
-          subtitle: context.l10n.todayQueueOpenChallengeSubtitle,
-          onTap: () => context.go(
-            '/community?tab=open_challenge&highlight=${challenge.id}',
-          ),
         ),
       );
     }
@@ -155,54 +121,57 @@ class TodayQueueStrip extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final preview = items.take(2).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                context.l10n.todayQueueTitle,
-                style: AppTextStyles.h2().copyWith(color: scheme.onSurface),
-              ),
-            ),
-            TextButton(
-              onPressed: () => _showAll(context, items),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.l10n.commonViewAll,
-                    style: AppTextStyles.labelSm().copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, size: 18),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              for (var i = 0; i < preview.length; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpacing.sm),
-                Expanded(child: _TodayCard(item: preview[i])),
-              ],
+              Expanded(
+                child: Text(
+                  context.l10n.todayQueueTitle,
+                  style: AppTextStyles.h2().copyWith(color: scheme.onSurface),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _showAll(context, items),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.l10n.commonViewAll,
+                      style: AppTextStyles.labelSm().copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, size: 18),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.md),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < preview.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: _TodayCard(item: preview[i])),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

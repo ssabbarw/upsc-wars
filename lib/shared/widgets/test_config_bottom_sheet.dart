@@ -94,7 +94,7 @@ class TestConfigBottomSheet extends HookConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
-    final isExam = useState(args.forceExamMode ? true : true);
+    final isExam = useState(args.forceExamMode);
     final selectedPreset = useState(args.lockedQuestionCount ?? 10);
     final examTimed = useState(args.forceExamMode ? true : true);
     // null = no limit
@@ -861,13 +861,16 @@ class _TestConfigCoachMarkOverlayState
         ),
       );
     }
-    _steps.add(
-      _CoachStep(
-        key: widget.timedCardKey,
-        title: 'Timed test',
-        body: appL10n.tcCoach3B(kDebugSecondsPerQuestion),
-      ),
-    );
+    // Only on screen when the sheet opens in Exam mode.
+    if (widget.timedCardKey.currentContext != null) {
+      _steps.add(
+        _CoachStep(
+          key: widget.timedCardKey,
+          title: 'Timed test',
+          body: appL10n.tcCoach3B(kDebugSecondsPerQuestion),
+        ),
+      );
+    }
   }
 
   void _next() {

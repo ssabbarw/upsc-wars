@@ -153,7 +153,15 @@ class TestSessionNotifier extends _$TestSessionNotifier {
 
     if (s.mode == 'learning' && current.explanationVisible) return;
 
-    if (current.confidencePromptVisible) return;
+    // Inline confidence is showing: the pick is still open, so switch it.
+    if (current.confidencePromptVisible) {
+      if (current.pendingSelectedOption != option) {
+        state = AsyncData(current.copyWith(pendingSelectedOption: option));
+      }
+      return;
+    }
+    // The pending pick is being saved.
+    if (current.pendingSelectedOption != null) return;
 
     // Special-case: shared single-question tutorial flow always prompts
     // confidence before reveal, regardless of user settings/policy.
@@ -264,27 +272,25 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
   }
 
-  Future<void> submitConfidenceForPending(String confidence) async {
+  Future<void> submitConfidenceForPending(String confidence) =>
+      _commitPending(confidence);
+
+  /// Saves the pending pick without a confidence tier and reveals the answer.
+  /// Every path that leaves the question goes through here, so a picked option
+  /// is never dropped.
+  Future<void> commitPendingOption() => _commitPending(null);
+
+  Future<void> _commitPending(String? confidence) async {
     final before = state.asData?.value;
     final pending = before?.pendingSelectedOption;
-    if (before == null || pending == null) return;
+    // The flag drops as soon as a commit starts; a second tap finds it false.
+    if (before == null || pending == null || !before.confidencePromptVisible) {
+      return;
+    }
     await _commitSelectedOption(pending, confidence: confidence);
     final after = state.asData?.value;
-    if (after == null) return;
-    state = AsyncData(
-      after.copyWith(clearPendingOption: true, confidencePromptVisible: false),
-    );
-  }
-
-  void cancelConfidencePrompt() {
-    final current = state.asData?.value;
-    if (current == null) return;
-    state = AsyncData(
-      current.copyWith(
-        clearPendingOption: true,
-        confidencePromptVisible: false,
-      ),
-    );
+    if (after == null || after.confidencePromptVisible) return;
+    state = AsyncData(after.copyWith(clearPendingOption: true));
   }
 
   Future<void> _commitSelectedOption(
@@ -294,10 +300,8 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     var current = state.asData?.value;
     if (current == null || current.session == null) return;
 
-    // Clear the flag synchronously before any await. Otherwise the modal
-    // finishes, `_showConfidenceBottomSheet` sees `confidencePromptVisible` still
-    // true, calls `cancelConfidencePrompt`, and the subsequent commit state write
-    // can briefly flip the flag true again — `ref.listen` fires twice.
+    // Clear the flag synchronously before any await so a second tap on a chip
+    // or the reveal button cannot commit the same pick twice.
     if (current.confidencePromptVisible) {
       state = AsyncData(current.copyWith(confidencePromptVisible: false));
       current = state.asData?.value;
@@ -360,13 +364,9 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     } catch (_) {
       _showStorageSnack();
       final failed = state.asData?.value;
-      if (failed != null) {
-        state = AsyncData(
-          failed.copyWith(
-            clearPendingOption: true,
-            confidencePromptVisible: false,
-          ),
-        );
+      if (failed != null && failed.pendingSelectedOption != null) {
+        // Keep the pick on screen so the user can try again.
+        state = AsyncData(failed.copyWith(confidencePromptVisible: true));
       }
     }
   }
@@ -377,6 +377,10 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     if (current == null || s == null || s.mode != 'learning') return;
     final q = s.questions[current.currentIndex];
     if (current.explanationVisible) return;
+    if (current.pendingSelectedOption != null) {
+      await commitPendingOption();
+      return;
+    }
 
     try {
       final uc = await ref.read(handleTimedOutQuestionUseCaseProvider.future);
@@ -423,6 +427,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
   }
 
   Future<void> moveNext() async {
+    await commitPendingOption();
     final current = state.asData?.value;
     final s = current?.session;
     if (current == null || s == null) return;
@@ -460,6 +465,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
   }
 
   Future<void> movePrev() async {
+    await commitPendingOption();
     final current = state.asData?.value;
     final s = current?.session;
     if (current == null || s == null) return;
@@ -489,6 +495,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
   }
 
   Future<String> submit() async {
+    await commitPendingOption();
     final current = state.asData?.value;
     final s = current?.session;
     if (current == null || s == null) throw StateError('No active session');
@@ -599,6 +606,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
   }
 
   Future<void> jumpToIndex(int index) async {
+    await commitPendingOption();
     final current = state.asData?.value;
     final s = current?.session;
     if (current == null || s == null) return;

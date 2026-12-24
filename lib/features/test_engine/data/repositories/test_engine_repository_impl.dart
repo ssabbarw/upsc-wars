@@ -467,7 +467,6 @@ class TestEngineRepositoryImpl implements TestEngineRepository {
     String sessionId,
     Session? sessionMeta,
   ) async {
-
     final rows = await _userDb.sessionQuestionsDao.getSessionQuestionsOrdered(
       sessionId,
     );

@@ -7,12 +7,9 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/prelims_countdown.dart';
-import '../../../core/constants/subject_constants.dart';
-import '../../../core/domain/entities/subject_info.dart';
 import '../../../core/notifications/notification_prompt_policy.dart';
 import '../../../core/providers/app_language_helpers.dart';
 import '../../../core/providers/catalog_providers.dart';
@@ -54,6 +51,9 @@ import '../../../shared/widgets/home_page_video_banner.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../widgets/activation_journey_card.dart';
+import '../widgets/daily_ca_home_card.dart';
+import '../widgets/home_practice_section.dart';
+import '../providers/home_practice_providers.dart';
 import '../widgets/data_restore_banner.dart';
 import '../../../l10n/l10n.dart';
 
@@ -127,6 +127,8 @@ class HomeScreen extends HookConsumerWidget {
       leftHomeRoute.value = false;
       Future(() {
         ref.invalidate(dailyDrillProvider);
+        ref.invalidate(homeContinueSessionProvider);
+        ref.invalidate(homeActivationJourneyProvider);
       });
       return null;
     }, [onHomeRoute]);
@@ -207,6 +209,8 @@ class HomeScreen extends HookConsumerWidget {
                 ref.invalidate(dailyDrillProvider);
                 ref.invalidate(dailyCaScheduledPaperIsLiveProvider);
                 ref.invalidate(todayHubProvider);
+                ref.invalidate(homeContinueSessionProvider);
+                ref.invalidate(practiceCatalogProvider);
                 final warOn = await ref.read(
                   dailyWarRemoteEnabledProvider.future,
                 );
@@ -426,14 +430,18 @@ class HomeScreen extends HookConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  const SoftUpdateBanner(),
-                  const DataRestoreBanner(),
                   const PrelimsCountdownCard(),
                   const SizedBox(height: AppSpacing.md),
+                  const SoftUpdateBanner(),
+                  const DataRestoreBanner(),
+                  const DailyCaHomeCard(),
+                  HomeContinueCard(borderColor: borderColor),
+                  const SizedBox(height: AppSpacing.md),
                   _RightNowSection(borderColor: borderColor),
-                  const TodayQueueStrip(),
+                  HomePracticeSection(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.lg),
-                  _PracticeUnit(borderColor: borderColor),
+                  const TodayQueueStrip(),
+                  _PyqYearCarousel(borderColor: borderColor, years: _pyqYears),
                   const SizedBox(height: AppSpacing.lg),
                   const RevisionTestCards(),
                   const PracticeSeasonNotice(),
@@ -574,7 +582,7 @@ class _RightNowSection extends ConsumerWidget {
   }
 }
 
-// ── Practice Section (PYQ by Year above Subjects) ────────────────────────────
+// ── PYQ by year ───────────────────────────────────────────────────────────────
 
 class _SectionTitleRow extends StatelessWidget {
   const _SectionTitleRow({required this.title, this.onViewAll});
@@ -621,155 +629,7 @@ class _SectionTitleRow extends StatelessWidget {
   }
 }
 
-/// Practice header + topic CTA + PYQ + subjects as one visual block.
-class _PracticeUnit extends ConsumerWidget {
-  const _PracticeUnit({required this.borderColor});
-
-  final Color borderColor;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final prelims =
-        ref.watch(prelimsDateProvider).value ?? PrelimsCountdown.prelimsDate;
-    final fill = isDark
-        ? scheme.surfaceContainerLow
-        : Color.lerp(scheme.surface, AppColors.primary, 0.04)!;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: borderColor, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.practiceSectionTitle,
-            style: AppTextStyles.h2().copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            context.l10n.practiceSectionSubtitle(prelims.year),
-            style: AppTextStyles.bodySm().copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const _BrowseTopicsCta(),
-          const SizedBox(height: AppSpacing.lg),
-          _PracticeSection(borderColor: borderColor),
-        ],
-      ),
-    );
-  }
-}
-
-class _BrowseTopicsCta extends StatelessWidget {
-  const _BrowseTopicsCta();
-
-  @override
-  Widget build(BuildContext context) {
-    final subject = SubjectConstants.ordered.first.slug;
-    return Material(
-      color: AppColors.transparent,
-      child: InkWell(
-        onTap: () =>
-            context.push('/subject/${Uri.encodeComponent(subject)}/topics'),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Ink(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.onPrimary,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.search,
-                  color: AppColors.primary,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.practiceBrowseTopics,
-                      style: AppTextStyles.label().copyWith(
-                        color: AppColors.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.l10n.practiceBrowseTopicsSubtitle,
-                      style: AppTextStyles.caption().copyWith(
-                        color: AppColors.onPrimary.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.onPrimary.withValues(alpha: 0.18),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.arrow_forward,
-                  color: AppColors.onPrimary,
-                  size: 18,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PracticeSection extends StatelessWidget {
-  const _PracticeSection({required this.borderColor});
-
-  final Color borderColor;
-
-  static const _pyqYears = ['2025', '2024', '2023', '2022', '2021', '2020'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _PyqYearCarousel(borderColor: borderColor, years: _pyqYears),
-        const SizedBox(height: AppSpacing.lg),
-        _SubjectList(borderColor: borderColor),
-      ],
-    );
-  }
-}
+const _pyqYears = ['2025', '2024', '2023', '2022', '2021', '2020'];
 
 class _PyqYearCarousel extends StatelessWidget {
   const _PyqYearCarousel({required this.borderColor, required this.years});
@@ -925,253 +785,6 @@ class _PyqYearCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Title (12) and progress (11) sit beside a 36px icon. A fixed 2.35 cell is
-/// a couple of pixels short of that stack on a narrow phone. Grow the cell
-/// only when 2.35 would clip.
-@visibleForTesting
-int subjectGridColumns(double gridWidth) {
-  if (gridWidth >= 900) return 4;
-  if (gridWidth >= 560) return 3;
-  return 2;
-}
-
-double subjectCardAspectRatio(double gridWidth, TextScaler textScaler) {
-  const preferred = 2.35;
-  // Wide grids would otherwise make tall, mostly empty cards.
-  const maxHeight = 84.0;
-  final columns = subjectGridColumns(gridWidth);
-  final cardWidth = (gridWidth - AppSpacing.sm * (columns - 1)) / columns;
-  if (cardWidth <= 0) return preferred;
-
-  const lineHeight = 1.25;
-  final textBlock =
-      textScaler.scale(12) * lineHeight + 2 + textScaler.scale(11) * lineHeight;
-  const iconExtent = 36.0;
-  final content = textBlock > iconExtent ? textBlock : iconExtent;
-  final minHeight = content + AppSpacing.md * 2 + 4;
-  final preferredHeight = cardWidth / preferred;
-  var height = preferredHeight > minHeight ? preferredHeight : minHeight;
-  if (height > maxHeight && minHeight <= maxHeight) height = maxHeight;
-  return cardWidth / height;
-}
-
-class _SubjectList extends ConsumerWidget {
-  const _SubjectList({required this.borderColor});
-
-  final Color borderColor;
-
-  static const _accentColors = <Color>[
-    AppColors.info,
-    AppColors.warning,
-    AppColors.gold,
-    AppColors.primary,
-    AppColors.correct,
-    AppColors.wrong,
-    AppColors.purple,
-    AppColors.info,
-  ];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final subjectsAsync = ref.watch(subjectTestListProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitleRow(title: context.l10n.homeSubjects),
-        const SizedBox(height: AppSpacing.md),
-        subjectsAsync.when(
-          loading: () => const _SubjectListSkeleton(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (subjects) => LayoutBuilder(
-            builder: (context, constraints) {
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: subjectGridColumns(constraints.maxWidth),
-                  mainAxisSpacing: AppSpacing.sm,
-                  crossAxisSpacing: AppSpacing.sm,
-                  childAspectRatio: subjectCardAspectRatio(
-                    constraints.maxWidth,
-                    MediaQuery.textScalerOf(context),
-                  ),
-                ),
-                itemCount: subjects.length,
-                itemBuilder: (context, i) => _SubjectCard(
-                  info: subjects[i],
-                  icon:
-                      SubjectConstants.bySlug(
-                        subjects[i].subject,
-                      )?.materialIcon ??
-                      Icons.school_outlined,
-                  accent: _accentColors[i % _accentColors.length],
-                  borderColor: borderColor,
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SubjectCard extends ConsumerWidget {
-  const _SubjectCard({
-    required this.info,
-    required this.icon,
-    required this.accent,
-    required this.borderColor,
-  });
-
-  final SubjectInfo info;
-  final IconData icon;
-  final Color accent;
-  final Color borderColor;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final progress = ref
-        .watch(practiceCatalogProvider)
-        .asData
-        ?.value
-        .subjectProgress[info.subject];
-
-    return Material(
-      color: AppColors.transparent,
-      child: InkWell(
-        onTap: () {
-          unawaited(maybeLogPostDemoExplore(ref, surface: 'subject'));
-          context.push('/subject/${Uri.encodeComponent(info.subject)}/tests');
-        },
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Ink(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: borderColor, width: 0.5),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: AppColors.gray900.withValues(alpha: 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: isDark ? 0.25 : 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 20, color: accent),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      info.displayName,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                      style: AppTextStyles.labelSm().copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (progress != null && progress.testsTotal > 0) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        context.l10n.practiceTestsProgress(
-                          progress.testsDone,
-                          progress.testsTotal,
-                        ),
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.fade,
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SubjectListSkeleton extends HookWidget {
-  const _SubjectListSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final ctrl = useAnimationController(
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    final opacity = useAnimation(
-      Tween<double>(
-        begin: 0.4,
-        end: 1.0,
-      ).animate(CurvedAnimation(parent: ctrl, curve: Curves.easeInOut)),
-    );
-    final scheme = Theme.of(context).colorScheme;
-
-    return AnimatedBuilder(
-      animation: ctrl,
-      builder: (_, _) => Opacity(
-        opacity: opacity,
-        child: LayoutBuilder(
-          builder: (context, constraints) => GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: subjectGridColumns(constraints.maxWidth),
-            mainAxisSpacing: AppSpacing.sm,
-            crossAxisSpacing: AppSpacing.sm,
-            childAspectRatio: subjectCardAspectRatio(
-              constraints.maxWidth,
-              MediaQuery.textScalerOf(context),
-            ),
-            children: List.generate(
-              6,
-              (_) => Container(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-              ),
-            ),
           ),
         ),
       ),

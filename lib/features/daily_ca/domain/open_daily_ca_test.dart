@@ -9,6 +9,9 @@ import 'package:intl/intl.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/constants/question_source_constants.dart';
+import '../../../core/constants/timed_exam_debug_constants.dart';
+import '../../../core/domain/entities/session_config.dart';
+import '../../../core/providers/catalog_providers.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/widgets/test_config_bottom_sheet.dart';
 import '../data/daily_ca_firestore.dart';
@@ -78,21 +81,92 @@ Future<void> openDailyCaTest({
       ),
     );
   } catch (e, st) {
-    final message = dailyCaLoadErrorMessage(e);
-    developer.log(
-      'Daily CA load failed for $isoDate ($firestorePath): $message',
-      name: 'openDailyCaTest',
-      stackTrace: st,
-    );
-
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          dailyCaUserFacingErrorMessage(e),
-          style: AppTextStyles.bodySm(),
+    _reportLoadFailure(context, isoDate, firestorePath, e, st);
+  }
+}
+
+/// Opens one day's paper straight at question 1 — no hub, no config sheet.
+///
+/// The count is fixed by the paper, so there is nothing to choose. A first
+/// attempt is a timed exam so ranks compare like with like; a reattempt is
+/// untimed learning, since it never ranks.
+Future<void> startDailyCaTest({
+  required BuildContext context,
+  required WidgetRef ref,
+  required String isoDate,
+  required bool isRevise,
+  required String source,
+  VoidCallback? onFinished,
+}) async {
+  final firestorePath = DailyCaFirestore.pathForDate(isoDate);
+  try {
+    final repo = ref.read(dailyCaRepositoryProvider);
+    final uuids = await repo.ensureCachedForDate(isoDate);
+    if (uuids.isEmpty) {
+      throw DailyCaNotAvailableException(isoDate, firestorePath: firestorePath);
+    }
+    final uc = await ref.read(createSessionUseCaseProvider.future);
+    final lang = await ref.read(appLanguageProvider.future);
+    final sessionId = await uc.execute(
+      SessionConfig(
+        subject: QuestionSourceConstants.dailyCaSessionSubject,
+        topic: isoDate,
+        mode: isRevise ? 'learning' : 'exam',
+        questionCount: uuids.length,
+        isTimed: !isRevise,
+        timeLimitSecs: isRevise
+            ? null
+            : uuids.length * kDebugSecondsPerQuestion,
+        language: lang,
+        specificQuestionUuids: uuids,
+        analyticsFeatureKey: isRevise
+            ? QuestionSourceConstants.analyticsDailyCurrentAffairsRevise
+            : QuestionSourceConstants.analyticsDailyCurrentAffairs,
+      ),
+    );
+    unawaited(
+      Analytics.track(
+        ref,
+        DailyCaAttemptedEvent(
+          dateId: isoDate,
+          mode: isRevise ? 'revise' : 'first',
+          source: source,
         ),
       ),
     );
+    if (!context.mounted) return;
+    await context.push('/test/$sessionId');
+    if (!context.mounted) return;
+    ref.invalidate(dailyCaDayCompletedProvider(isoDate));
+    onFinished?.call();
+  } catch (e, st) {
+    if (!context.mounted) return;
+    _reportLoadFailure(context, isoDate, firestorePath, e, st);
   }
+}
+
+void _reportLoadFailure(
+  BuildContext context,
+  String isoDate,
+  String firestorePath,
+  Object e,
+  StackTrace st,
+) {
+  final message = dailyCaLoadErrorMessage(e);
+  developer.log(
+    'Daily CA load failed for $isoDate ($firestorePath): $message',
+    name: 'openDailyCaTest',
+    stackTrace: st,
+  );
+
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        dailyCaUserFacingErrorMessage(e),
+        style: AppTextStyles.bodySm(),
+      ),
+    ),
+  );
 }

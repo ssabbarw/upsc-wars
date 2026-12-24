@@ -70,7 +70,7 @@ class SessionConfig {
   /// Test id within [seriesId] (e.g. `static_polity_01`).
   final String? seriesTestId;
 
-  /// Numbered practice test id (e.g. `2027/subject:Polity/03`).
+  /// Numbered practice test id (e.g. `2027/subject:Polity/t10-03`).
   final String? practiceTestId;
 
   SessionConfig copyWith({

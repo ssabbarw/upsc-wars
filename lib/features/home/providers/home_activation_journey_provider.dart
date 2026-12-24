@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/constants/question_source_constants.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/providers/user_database_provider.dart';
 import '../domain/activation_journey_constants.dart';
@@ -19,7 +20,8 @@ String _tomorrowYyyyMmDd() {
       '${t.day.toString().padLeft(2, '0')}';
 }
 
-/// Home activation: START HERE until the demo (or any test) is done.
+/// Home activation: START HERE until the demo (or any test) is done, or the
+/// user has opened a Daily CA paper.
 class HomeActivationJourneyState {
   const HomeActivationJourneyState({
     required this.demoOrFirstTestDone,
@@ -80,9 +82,26 @@ final homeActivationJourneyProvider =
           snoozedUntil.isNotEmpty &&
           _todayYyyyMmDd().compareTo(snoozedUntil) < 0;
 
+      final demoProgress = await db.sessionsDao
+          .getInProgressSessionProgressByFeatureKey(
+            CreateGetStartedSessionUseCase.analyticsKey,
+          );
+      final demoStarted = (demoProgress?.done ?? 0) > 0;
+      // Someone who has opened a Daily CA paper already knows how a test works;
+      // only a half-done demo is worth pulling them back to.
+      final dailyCaStarted =
+          !demoStarted &&
+          await db.sessionsDao.hasSessionWithFeatureKeys(const [
+            QuestionSourceConstants.analyticsDailyCurrentAffairs,
+            QuestionSourceConstants.analyticsDailyCurrentAffairsRevise,
+          ]);
+
       final stillActive = !prefs.activationJourneyDismissed;
       final shouldShowChecklist =
-          stillActive && !demoOrFirstTestDone && !checklistSnoozed;
+          stillActive &&
+          !demoOrFirstTestDone &&
+          !dailyCaStarted &&
+          !checklistSnoozed;
 
       var firstShownOn = prefs.activationJourneyFirstShownOn;
       if (shouldShowChecklist && firstShownOn.isEmpty) {
@@ -93,11 +112,6 @@ final homeActivationJourneyProvider =
           shouldShowChecklist &&
           firstShownOn.isNotEmpty &&
           _todayYyyyMmDd().compareTo(firstShownOn) > 0;
-
-      final demoProgress = await db.sessionsDao
-          .getInProgressSessionProgressByFeatureKey(
-            CreateGetStartedSessionUseCase.analyticsKey,
-          );
 
       return HomeActivationJourneyState(
         demoOrFirstTestDone: demoOrFirstTestDone,

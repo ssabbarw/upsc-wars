@@ -13,6 +13,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/widgets/contact_us_entry.dart';
 import '../../../shared/widgets/natural_height_card_grid.dart';
+import '../../../shared/widgets/reveal_selected_in_row.dart';
 import '../../practice_tests/domain/practice_scope.dart';
 import '../../practice_tests/providers/practice_catalog_provider.dart';
 import '../providers/subject_detail_providers.dart';
@@ -263,7 +264,7 @@ class TopicsListScreen extends HookConsumerWidget {
   }
 }
 
-class _SubjectPills extends StatelessWidget {
+class _SubjectPills extends HookWidget {
   const _SubjectPills({
     required this.selected,
     required this.borderColor,
@@ -277,45 +278,57 @@ class _SubjectPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final reveal = useRevealSelectedInRow(selected);
     return SizedBox(
       height: 44,
-      child: ListView.separated(
+      child: SingleChildScrollView(
+        controller: reveal.controller,
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        itemCount: SubjectConstants.ordered.length,
-        separatorBuilder: (context, index) =>
-            const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (context, i) {
-          final def = SubjectConstants.ordered[i];
-          final isSelected = def.slug == selected;
-          return GestureDetector(
-            onTap: () => onSelected(def.slug),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : scheme.surface,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(
-                  color: isSelected ? AppColors.primary : borderColor,
-                  width: 0.5,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                def.displayName,
-                style: AppTextStyles.labelSm().copyWith(
-                  color: isSelected
-                      ? AppColors.onPrimary
-                      : scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          );
-        },
+        child: Row(
+          children: [
+            for (final def in SubjectConstants.ordered) ...[
+              if (def != SubjectConstants.ordered.first)
+                const SizedBox(width: AppSpacing.sm),
+              _pill(context, scheme, def, reveal.keyFor(def.slug)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(
+    BuildContext context,
+    ColorScheme scheme,
+    SubjectDefinition def,
+    GlobalKey key,
+  ) {
+    final isSelected = def.slug == selected;
+    return GestureDetector(
+      key: key,
+      onTap: () => onSelected(def.slug),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : scheme.surface,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : borderColor,
+            width: 0.5,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          def.displayName,
+          style: AppTextStyles.labelSm().copyWith(
+            color: isSelected ? AppColors.onPrimary : scheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }

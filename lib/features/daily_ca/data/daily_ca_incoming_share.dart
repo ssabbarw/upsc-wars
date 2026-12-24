@@ -43,10 +43,7 @@ Future<bool> openDailyCaFromIncomingLink({
   final segment = parseDailyCaDateSegmentFromUri(uri);
   if (segment == null) return false;
 
-  SessionEntrySource.capture(
-    SessionEntrySource.deepLink,
-    detail: 'daily_ca',
-  );
+  SessionEntrySource.capture(SessionEntrySource.deepLink, detail: 'daily_ca');
 
   final target = DailyCaShareConstants.dateLocation(
     segment,
