@@ -141,6 +141,21 @@ class BookmarksDaoManager {
       $$BookmarksTableTableManager(_db.attachedDatabase, _db.bookmarks);
 }
 
+mixin _$TextHighlightsDaoMixin on DatabaseAccessor<UserDatabase> {
+  $TextHighlightsTable get textHighlights => attachedDatabase.textHighlights;
+  TextHighlightsDaoManager get managers => TextHighlightsDaoManager(this);
+}
+
+class TextHighlightsDaoManager {
+  final _$TextHighlightsDaoMixin _db;
+  TextHighlightsDaoManager(this._db);
+  $$TextHighlightsTableTableManager get textHighlights =>
+      $$TextHighlightsTableTableManager(
+        _db.attachedDatabase,
+        _db.textHighlights,
+      );
+}
+
 mixin _$RevisionQueueDaoMixin on DatabaseAccessor<UserDatabase> {
   $QuestionsTable get questions => attachedDatabase.questions;
   $RevisionQueueTable get revisionQueue => attachedDatabase.revisionQueue;
@@ -3199,7 +3214,8 @@ class Session extends DataClass implements Insertable<Session> {
   final String? seriesTestId;
 
   /// Numbered practice test this session belongs to
-  /// (`2027/subject:Polity/03`). Null for drills, battles, and series tests.
+  /// (`2027/subject:Polity/t10-03`; `2027/subject:Polity/03` for the earlier
+  /// 25-question tests). Null for drills, battles, and series tests.
   final String? practiceTestId;
 
   /// When this completed session's answers were last written to the cloud
@@ -5430,6 +5446,625 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
   }
 }
 
+class $TextHighlightsTable extends TextHighlights
+    with TableInfo<$TextHighlightsTable, TextHighlight> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TextHighlightsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _questionUuidMeta = const VerificationMeta(
+    'questionUuid',
+  );
+  @override
+  late final GeneratedColumn<String> questionUuid = GeneratedColumn<String>(
+    'question_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _languageMeta = const VerificationMeta(
+    'language',
+  );
+  @override
+  late final GeneratedColumn<String> language = GeneratedColumn<String>(
+    'language',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sectionMeta = const VerificationMeta(
+    'section',
+  );
+  @override
+  late final GeneratedColumn<String> section = GeneratedColumn<String>(
+    'section',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startOffsetMeta = const VerificationMeta(
+    'startOffset',
+  );
+  @override
+  late final GeneratedColumn<int> startOffset = GeneratedColumn<int>(
+    'start_offset',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endOffsetMeta = const VerificationMeta(
+    'endOffset',
+  );
+  @override
+  late final GeneratedColumn<int> endOffset = GeneratedColumn<int>(
+    'end_offset',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _highlightedTextMeta = const VerificationMeta(
+    'highlightedText',
+  );
+  @override
+  late final GeneratedColumn<String> highlightedText = GeneratedColumn<String>(
+    'highlighted_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _prefixTextMeta = const VerificationMeta(
+    'prefixText',
+  );
+  @override
+  late final GeneratedColumn<String> prefixText = GeneratedColumn<String>(
+    'prefix_text',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _suffixTextMeta = const VerificationMeta(
+    'suffixText',
+  );
+  @override
+  late final GeneratedColumn<String> suffixText = GeneratedColumn<String>(
+    'suffix_text',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    questionUuid,
+    language,
+    section,
+    startOffset,
+    endOffset,
+    highlightedText,
+    prefixText,
+    suffixText,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'text_highlights';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TextHighlight> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('question_uuid')) {
+      context.handle(
+        _questionUuidMeta,
+        questionUuid.isAcceptableOrUnknown(
+          data['question_uuid']!,
+          _questionUuidMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_questionUuidMeta);
+    }
+    if (data.containsKey('language')) {
+      context.handle(
+        _languageMeta,
+        language.isAcceptableOrUnknown(data['language']!, _languageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_languageMeta);
+    }
+    if (data.containsKey('section')) {
+      context.handle(
+        _sectionMeta,
+        section.isAcceptableOrUnknown(data['section']!, _sectionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sectionMeta);
+    }
+    if (data.containsKey('start_offset')) {
+      context.handle(
+        _startOffsetMeta,
+        startOffset.isAcceptableOrUnknown(
+          data['start_offset']!,
+          _startOffsetMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startOffsetMeta);
+    }
+    if (data.containsKey('end_offset')) {
+      context.handle(
+        _endOffsetMeta,
+        endOffset.isAcceptableOrUnknown(data['end_offset']!, _endOffsetMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endOffsetMeta);
+    }
+    if (data.containsKey('highlighted_text')) {
+      context.handle(
+        _highlightedTextMeta,
+        highlightedText.isAcceptableOrUnknown(
+          data['highlighted_text']!,
+          _highlightedTextMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_highlightedTextMeta);
+    }
+    if (data.containsKey('prefix_text')) {
+      context.handle(
+        _prefixTextMeta,
+        prefixText.isAcceptableOrUnknown(data['prefix_text']!, _prefixTextMeta),
+      );
+    }
+    if (data.containsKey('suffix_text')) {
+      context.handle(
+        _suffixTextMeta,
+        suffixText.isAcceptableOrUnknown(data['suffix_text']!, _suffixTextMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TextHighlight map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TextHighlight(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      questionUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_uuid'],
+      )!,
+      language: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language'],
+      )!,
+      section: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section'],
+      )!,
+      startOffset: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_offset'],
+      )!,
+      endOffset: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_offset'],
+      )!,
+      highlightedText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}highlighted_text'],
+      )!,
+      prefixText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prefix_text'],
+      ),
+      suffixText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}suffix_text'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TextHighlightsTable createAlias(String alias) {
+    return $TextHighlightsTable(attachedDatabase, alias);
+  }
+}
+
+class TextHighlight extends DataClass implements Insertable<TextHighlight> {
+  final int id;
+  final String questionUuid;
+  final String language;
+  final String section;
+  final int startOffset;
+  final int endOffset;
+  final String highlightedText;
+  final String? prefixText;
+  final String? suffixText;
+  final DateTime createdAt;
+  const TextHighlight({
+    required this.id,
+    required this.questionUuid,
+    required this.language,
+    required this.section,
+    required this.startOffset,
+    required this.endOffset,
+    required this.highlightedText,
+    this.prefixText,
+    this.suffixText,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['question_uuid'] = Variable<String>(questionUuid);
+    map['language'] = Variable<String>(language);
+    map['section'] = Variable<String>(section);
+    map['start_offset'] = Variable<int>(startOffset);
+    map['end_offset'] = Variable<int>(endOffset);
+    map['highlighted_text'] = Variable<String>(highlightedText);
+    if (!nullToAbsent || prefixText != null) {
+      map['prefix_text'] = Variable<String>(prefixText);
+    }
+    if (!nullToAbsent || suffixText != null) {
+      map['suffix_text'] = Variable<String>(suffixText);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  TextHighlightsCompanion toCompanion(bool nullToAbsent) {
+    return TextHighlightsCompanion(
+      id: Value(id),
+      questionUuid: Value(questionUuid),
+      language: Value(language),
+      section: Value(section),
+      startOffset: Value(startOffset),
+      endOffset: Value(endOffset),
+      highlightedText: Value(highlightedText),
+      prefixText: prefixText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(prefixText),
+      suffixText: suffixText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(suffixText),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory TextHighlight.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TextHighlight(
+      id: serializer.fromJson<int>(json['id']),
+      questionUuid: serializer.fromJson<String>(json['questionUuid']),
+      language: serializer.fromJson<String>(json['language']),
+      section: serializer.fromJson<String>(json['section']),
+      startOffset: serializer.fromJson<int>(json['startOffset']),
+      endOffset: serializer.fromJson<int>(json['endOffset']),
+      highlightedText: serializer.fromJson<String>(json['highlightedText']),
+      prefixText: serializer.fromJson<String?>(json['prefixText']),
+      suffixText: serializer.fromJson<String?>(json['suffixText']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'questionUuid': serializer.toJson<String>(questionUuid),
+      'language': serializer.toJson<String>(language),
+      'section': serializer.toJson<String>(section),
+      'startOffset': serializer.toJson<int>(startOffset),
+      'endOffset': serializer.toJson<int>(endOffset),
+      'highlightedText': serializer.toJson<String>(highlightedText),
+      'prefixText': serializer.toJson<String?>(prefixText),
+      'suffixText': serializer.toJson<String?>(suffixText),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  TextHighlight copyWith({
+    int? id,
+    String? questionUuid,
+    String? language,
+    String? section,
+    int? startOffset,
+    int? endOffset,
+    String? highlightedText,
+    Value<String?> prefixText = const Value.absent(),
+    Value<String?> suffixText = const Value.absent(),
+    DateTime? createdAt,
+  }) => TextHighlight(
+    id: id ?? this.id,
+    questionUuid: questionUuid ?? this.questionUuid,
+    language: language ?? this.language,
+    section: section ?? this.section,
+    startOffset: startOffset ?? this.startOffset,
+    endOffset: endOffset ?? this.endOffset,
+    highlightedText: highlightedText ?? this.highlightedText,
+    prefixText: prefixText.present ? prefixText.value : this.prefixText,
+    suffixText: suffixText.present ? suffixText.value : this.suffixText,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  TextHighlight copyWithCompanion(TextHighlightsCompanion data) {
+    return TextHighlight(
+      id: data.id.present ? data.id.value : this.id,
+      questionUuid: data.questionUuid.present
+          ? data.questionUuid.value
+          : this.questionUuid,
+      language: data.language.present ? data.language.value : this.language,
+      section: data.section.present ? data.section.value : this.section,
+      startOffset: data.startOffset.present
+          ? data.startOffset.value
+          : this.startOffset,
+      endOffset: data.endOffset.present ? data.endOffset.value : this.endOffset,
+      highlightedText: data.highlightedText.present
+          ? data.highlightedText.value
+          : this.highlightedText,
+      prefixText: data.prefixText.present
+          ? data.prefixText.value
+          : this.prefixText,
+      suffixText: data.suffixText.present
+          ? data.suffixText.value
+          : this.suffixText,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TextHighlight(')
+          ..write('id: $id, ')
+          ..write('questionUuid: $questionUuid, ')
+          ..write('language: $language, ')
+          ..write('section: $section, ')
+          ..write('startOffset: $startOffset, ')
+          ..write('endOffset: $endOffset, ')
+          ..write('highlightedText: $highlightedText, ')
+          ..write('prefixText: $prefixText, ')
+          ..write('suffixText: $suffixText, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    questionUuid,
+    language,
+    section,
+    startOffset,
+    endOffset,
+    highlightedText,
+    prefixText,
+    suffixText,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TextHighlight &&
+          other.id == this.id &&
+          other.questionUuid == this.questionUuid &&
+          other.language == this.language &&
+          other.section == this.section &&
+          other.startOffset == this.startOffset &&
+          other.endOffset == this.endOffset &&
+          other.highlightedText == this.highlightedText &&
+          other.prefixText == this.prefixText &&
+          other.suffixText == this.suffixText &&
+          other.createdAt == this.createdAt);
+}
+
+class TextHighlightsCompanion extends UpdateCompanion<TextHighlight> {
+  final Value<int> id;
+  final Value<String> questionUuid;
+  final Value<String> language;
+  final Value<String> section;
+  final Value<int> startOffset;
+  final Value<int> endOffset;
+  final Value<String> highlightedText;
+  final Value<String?> prefixText;
+  final Value<String?> suffixText;
+  final Value<DateTime> createdAt;
+  const TextHighlightsCompanion({
+    this.id = const Value.absent(),
+    this.questionUuid = const Value.absent(),
+    this.language = const Value.absent(),
+    this.section = const Value.absent(),
+    this.startOffset = const Value.absent(),
+    this.endOffset = const Value.absent(),
+    this.highlightedText = const Value.absent(),
+    this.prefixText = const Value.absent(),
+    this.suffixText = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  TextHighlightsCompanion.insert({
+    this.id = const Value.absent(),
+    required String questionUuid,
+    required String language,
+    required String section,
+    required int startOffset,
+    required int endOffset,
+    required String highlightedText,
+    this.prefixText = const Value.absent(),
+    this.suffixText = const Value.absent(),
+    required DateTime createdAt,
+  }) : questionUuid = Value(questionUuid),
+       language = Value(language),
+       section = Value(section),
+       startOffset = Value(startOffset),
+       endOffset = Value(endOffset),
+       highlightedText = Value(highlightedText),
+       createdAt = Value(createdAt);
+  static Insertable<TextHighlight> custom({
+    Expression<int>? id,
+    Expression<String>? questionUuid,
+    Expression<String>? language,
+    Expression<String>? section,
+    Expression<int>? startOffset,
+    Expression<int>? endOffset,
+    Expression<String>? highlightedText,
+    Expression<String>? prefixText,
+    Expression<String>? suffixText,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (questionUuid != null) 'question_uuid': questionUuid,
+      if (language != null) 'language': language,
+      if (section != null) 'section': section,
+      if (startOffset != null) 'start_offset': startOffset,
+      if (endOffset != null) 'end_offset': endOffset,
+      if (highlightedText != null) 'highlighted_text': highlightedText,
+      if (prefixText != null) 'prefix_text': prefixText,
+      if (suffixText != null) 'suffix_text': suffixText,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  TextHighlightsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? questionUuid,
+    Value<String>? language,
+    Value<String>? section,
+    Value<int>? startOffset,
+    Value<int>? endOffset,
+    Value<String>? highlightedText,
+    Value<String?>? prefixText,
+    Value<String?>? suffixText,
+    Value<DateTime>? createdAt,
+  }) {
+    return TextHighlightsCompanion(
+      id: id ?? this.id,
+      questionUuid: questionUuid ?? this.questionUuid,
+      language: language ?? this.language,
+      section: section ?? this.section,
+      startOffset: startOffset ?? this.startOffset,
+      endOffset: endOffset ?? this.endOffset,
+      highlightedText: highlightedText ?? this.highlightedText,
+      prefixText: prefixText ?? this.prefixText,
+      suffixText: suffixText ?? this.suffixText,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (questionUuid.present) {
+      map['question_uuid'] = Variable<String>(questionUuid.value);
+    }
+    if (language.present) {
+      map['language'] = Variable<String>(language.value);
+    }
+    if (section.present) {
+      map['section'] = Variable<String>(section.value);
+    }
+    if (startOffset.present) {
+      map['start_offset'] = Variable<int>(startOffset.value);
+    }
+    if (endOffset.present) {
+      map['end_offset'] = Variable<int>(endOffset.value);
+    }
+    if (highlightedText.present) {
+      map['highlighted_text'] = Variable<String>(highlightedText.value);
+    }
+    if (prefixText.present) {
+      map['prefix_text'] = Variable<String>(prefixText.value);
+    }
+    if (suffixText.present) {
+      map['suffix_text'] = Variable<String>(suffixText.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TextHighlightsCompanion(')
+          ..write('id: $id, ')
+          ..write('questionUuid: $questionUuid, ')
+          ..write('language: $language, ')
+          ..write('section: $section, ')
+          ..write('startOffset: $startOffset, ')
+          ..write('endOffset: $endOffset, ')
+          ..write('highlightedText: $highlightedText, ')
+          ..write('prefixText: $prefixText, ')
+          ..write('suffixText: $suffixText, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $RevisionQueueTable extends RevisionQueue
     with TableInfo<$RevisionQueueTable, RevisionQueueData> {
   @override
@@ -7239,6 +7874,7 @@ abstract class _$UserDatabase extends GeneratedDatabase {
   late final $QuestionAttemptRecordsTable questionAttemptRecords =
       $QuestionAttemptRecordsTable(this);
   late final $BookmarksTable bookmarks = $BookmarksTable(this);
+  late final $TextHighlightsTable textHighlights = $TextHighlightsTable(this);
   late final $RevisionQueueTable revisionQueue = $RevisionQueueTable(this);
   late final $UserTopicStatsTable userTopicStats = $UserTopicStatsTable(this);
   late final $UserFeatureStatsTable userFeatureStats = $UserFeatureStatsTable(
@@ -7261,6 +7897,9 @@ abstract class _$UserDatabase extends GeneratedDatabase {
   late final QuestionAttemptRecordsDao questionAttemptRecordsDao =
       QuestionAttemptRecordsDao(this as UserDatabase);
   late final BookmarksDao bookmarksDao = BookmarksDao(this as UserDatabase);
+  late final TextHighlightsDao textHighlightsDao = TextHighlightsDao(
+    this as UserDatabase,
+  );
   late final RevisionQueueDao revisionQueueDao = RevisionQueueDao(
     this as UserDatabase,
   );
@@ -7286,6 +7925,7 @@ abstract class _$UserDatabase extends GeneratedDatabase {
     sessionQuestions,
     questionAttemptRecords,
     bookmarks,
+    textHighlights,
     revisionQueue,
     userTopicStats,
     userFeatureStats,
@@ -11453,6 +12093,307 @@ typedef $$BookmarksTableProcessedTableManager =
       Bookmark,
       PrefetchHooks Function({bool questionUuid})
     >;
+typedef $$TextHighlightsTableCreateCompanionBuilder =
+    TextHighlightsCompanion Function({
+      Value<int> id,
+      required String questionUuid,
+      required String language,
+      required String section,
+      required int startOffset,
+      required int endOffset,
+      required String highlightedText,
+      Value<String?> prefixText,
+      Value<String?> suffixText,
+      required DateTime createdAt,
+    });
+typedef $$TextHighlightsTableUpdateCompanionBuilder =
+    TextHighlightsCompanion Function({
+      Value<int> id,
+      Value<String> questionUuid,
+      Value<String> language,
+      Value<String> section,
+      Value<int> startOffset,
+      Value<int> endOffset,
+      Value<String> highlightedText,
+      Value<String?> prefixText,
+      Value<String?> suffixText,
+      Value<DateTime> createdAt,
+    });
+
+class $$TextHighlightsTableFilterComposer
+    extends Composer<_$UserDatabase, $TextHighlightsTable> {
+  $$TextHighlightsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionUuid => $composableBuilder(
+    column: $table.questionUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get language => $composableBuilder(
+    column: $table.language,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get section => $composableBuilder(
+    column: $table.section,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startOffset => $composableBuilder(
+    column: $table.startOffset,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endOffset => $composableBuilder(
+    column: $table.endOffset,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get highlightedText => $composableBuilder(
+    column: $table.highlightedText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get prefixText => $composableBuilder(
+    column: $table.prefixText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get suffixText => $composableBuilder(
+    column: $table.suffixText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TextHighlightsTableOrderingComposer
+    extends Composer<_$UserDatabase, $TextHighlightsTable> {
+  $$TextHighlightsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get questionUuid => $composableBuilder(
+    column: $table.questionUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get language => $composableBuilder(
+    column: $table.language,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get section => $composableBuilder(
+    column: $table.section,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startOffset => $composableBuilder(
+    column: $table.startOffset,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endOffset => $composableBuilder(
+    column: $table.endOffset,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get highlightedText => $composableBuilder(
+    column: $table.highlightedText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get prefixText => $composableBuilder(
+    column: $table.prefixText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get suffixText => $composableBuilder(
+    column: $table.suffixText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TextHighlightsTableAnnotationComposer
+    extends Composer<_$UserDatabase, $TextHighlightsTable> {
+  $$TextHighlightsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get questionUuid => $composableBuilder(
+    column: $table.questionUuid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get language =>
+      $composableBuilder(column: $table.language, builder: (column) => column);
+
+  GeneratedColumn<String> get section =>
+      $composableBuilder(column: $table.section, builder: (column) => column);
+
+  GeneratedColumn<int> get startOffset => $composableBuilder(
+    column: $table.startOffset,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get endOffset =>
+      $composableBuilder(column: $table.endOffset, builder: (column) => column);
+
+  GeneratedColumn<String> get highlightedText => $composableBuilder(
+    column: $table.highlightedText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get prefixText => $composableBuilder(
+    column: $table.prefixText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get suffixText => $composableBuilder(
+    column: $table.suffixText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$TextHighlightsTableTableManager
+    extends
+        RootTableManager<
+          _$UserDatabase,
+          $TextHighlightsTable,
+          TextHighlight,
+          $$TextHighlightsTableFilterComposer,
+          $$TextHighlightsTableOrderingComposer,
+          $$TextHighlightsTableAnnotationComposer,
+          $$TextHighlightsTableCreateCompanionBuilder,
+          $$TextHighlightsTableUpdateCompanionBuilder,
+          (
+            TextHighlight,
+            BaseReferences<_$UserDatabase, $TextHighlightsTable, TextHighlight>,
+          ),
+          TextHighlight,
+          PrefetchHooks Function()
+        > {
+  $$TextHighlightsTableTableManager(
+    _$UserDatabase db,
+    $TextHighlightsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TextHighlightsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TextHighlightsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TextHighlightsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> questionUuid = const Value.absent(),
+                Value<String> language = const Value.absent(),
+                Value<String> section = const Value.absent(),
+                Value<int> startOffset = const Value.absent(),
+                Value<int> endOffset = const Value.absent(),
+                Value<String> highlightedText = const Value.absent(),
+                Value<String?> prefixText = const Value.absent(),
+                Value<String?> suffixText = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => TextHighlightsCompanion(
+                id: id,
+                questionUuid: questionUuid,
+                language: language,
+                section: section,
+                startOffset: startOffset,
+                endOffset: endOffset,
+                highlightedText: highlightedText,
+                prefixText: prefixText,
+                suffixText: suffixText,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String questionUuid,
+                required String language,
+                required String section,
+                required int startOffset,
+                required int endOffset,
+                required String highlightedText,
+                Value<String?> prefixText = const Value.absent(),
+                Value<String?> suffixText = const Value.absent(),
+                required DateTime createdAt,
+              }) => TextHighlightsCompanion.insert(
+                id: id,
+                questionUuid: questionUuid,
+                language: language,
+                section: section,
+                startOffset: startOffset,
+                endOffset: endOffset,
+                highlightedText: highlightedText,
+                prefixText: prefixText,
+                suffixText: suffixText,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TextHighlightsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UserDatabase,
+      $TextHighlightsTable,
+      TextHighlight,
+      $$TextHighlightsTableFilterComposer,
+      $$TextHighlightsTableOrderingComposer,
+      $$TextHighlightsTableAnnotationComposer,
+      $$TextHighlightsTableCreateCompanionBuilder,
+      $$TextHighlightsTableUpdateCompanionBuilder,
+      (
+        TextHighlight,
+        BaseReferences<_$UserDatabase, $TextHighlightsTable, TextHighlight>,
+      ),
+      TextHighlight,
+      PrefetchHooks Function()
+    >;
 typedef $$RevisionQueueTableCreateCompanionBuilder =
     RevisionQueueCompanion Function({
       required String id,
@@ -12528,6 +13469,8 @@ class $UserDatabaseManager {
       );
   $$BookmarksTableTableManager get bookmarks =>
       $$BookmarksTableTableManager(_db, _db.bookmarks);
+  $$TextHighlightsTableTableManager get textHighlights =>
+      $$TextHighlightsTableTableManager(_db, _db.textHighlights);
   $$RevisionQueueTableTableManager get revisionQueue =>
       $$RevisionQueueTableTableManager(_db, _db.revisionQueue);
   $$UserTopicStatsTableTableManager get userTopicStats =>

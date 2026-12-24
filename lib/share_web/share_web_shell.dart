@@ -971,6 +971,8 @@ class _ShareWebShellState extends State<ShareWebShell>
                           child: Padding(
                             padding: const EdgeInsets.all(AppSpacing.lg),
                             child: ExplanationCard(
+                              questionUuid: q.uuid,
+                              language: _uiLang,
                               translation: _translationFor(q),
                               showStatements:
                                   (isHi

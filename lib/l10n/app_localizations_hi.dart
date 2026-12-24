@@ -1394,6 +1394,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get commonCopy => 'Copy करें';
 
   @override
+  String get highlightTextAction => 'हाइलाइट करें';
+
+  @override
+  String get removeHighlightAction => 'हाइलाइट हटाएँ';
+
+  @override
   String get shareContactUs => 'हमसे संपर्क करें';
 
   @override

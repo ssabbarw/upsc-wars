@@ -158,6 +158,29 @@ Physical tables created from the **asset builder** include a surrogate key. Drif
 
 ---
 
+### `text_highlights` (Drift: `TextHighlights`)
+
+Device-local (added in schema v11 by migration; not part of the shipped question-bank asset). One row per user-saved highlight span inside an explanation block. `question_uuid` is the question uuid, or `fomo:<pulseId>` for Fomo Pulse shots (which have no bank uuid). Offsets are into the displayed plain text (`**bold**` markers stripped); `highlighted_text` plus prefix/suffix context re-anchor the span if explanation text changes between bank updates.
+
+| Column | SQLite type | Null | Default | Notes |
+|--------|-------------|------|---------|--------|
+| `id` | INTEGER | NOT NULL | AUTOINCREMENT | PRIMARY KEY |
+| `question_uuid` | TEXT | NOT NULL | — | Question / pulse id |
+| `language` | TEXT | NOT NULL | — | `en` \| `hi` (content language) |
+| `section` | TEXT | NOT NULL | — | Block id, e.g. `final_explanation`, `statement_0_reason`, `elimination_1`, `trap_explanation` |
+| `start_offset` | INTEGER | NOT NULL | — | Inclusive start in plain text |
+| `end_offset` | INTEGER | NOT NULL | — | Exclusive end in plain text |
+| `highlighted_text` | TEXT | NOT NULL | — | Selected substring (anchor) |
+| `prefix_text` | TEXT | YES | — | Up to 40 chars before the span at save time |
+| `suffix_text` | TEXT | YES | — | Up to 40 chars after the span at save time |
+| `created_at` | INTEGER | NOT NULL | — | Epoch seconds / Drift `DateTime` |
+
+**Indexes**
+
+- `idx_text_highlights_question` ON (`question_uuid`, `language`)
+
+---
+
 ### `revision_queue` (Drift: `RevisionQueue`)
 
 | Column | SQLite type | Null | Default | Notes |

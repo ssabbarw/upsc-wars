@@ -5,7 +5,9 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:upsc_wars/core/analytics/activation_milestones.dart';
+import 'package:upsc_wars/core/providers/app_language_helpers.dart';
 import 'package:upsc_wars/core/theme/reading_font_scale.dart';
+import 'package:upsc_wars/features/highlights/text_highlights.dart';
 import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
 import '../../../l10n/l10n.dart';
 
@@ -57,6 +59,57 @@ bool _hasTrapContent(QuestionTranslation t) {
   return t.conceptsUsed.any((c) => c.trim().isNotEmpty);
 }
 
+/// Wires persisted highlights into one explanation block: paints the saved
+/// ranges for [section] and turns the selection toolbar's
+/// Highlight/Remove actions into repository writes. A card built without a
+/// question identity gets [_HighlightBinding.disabled] and behaves exactly
+/// like plain selectable text (demo/marketing surfaces).
+class _HighlightBinding {
+  const _HighlightBinding({
+    required this.enabled,
+    required this.saved,
+    this.onAdd,
+    this.onRemove,
+  });
+
+  const _HighlightBinding.disabled()
+    : enabled = false,
+      saved = const [],
+      onAdd = null,
+      onRemove = null;
+
+  final bool enabled;
+  final List<SavedHighlight> saved;
+  final void Function(String section, TextHighlightRange range, String plain)?
+  onAdd;
+  final void Function(String section, TextHighlightRange range, String plain)?
+  onRemove;
+
+  List<TextHighlightRange> rangesFor(String section, String data) {
+    if (!enabled || saved.isEmpty) return const [];
+    return resolveHighlightRanges(
+      saved.where((h) => h.section == section),
+      displayPlainText(data),
+    );
+  }
+
+  Widget text(String data, {required String section, TextStyle? style}) {
+    final plain = displayPlainText(data);
+    return SelectableCopySearchText(
+      data,
+      style: style,
+      highlightRanges: rangesFor(section, data),
+      onHighlightSelected: (enabled && onAdd != null)
+          ? (sel, _) => onAdd!(section, (start: sel.start, end: sel.end), plain)
+          : null,
+      onRemoveHighlightSelected: (enabled && onRemove != null)
+          ? (sel, _) =>
+                onRemove!(section, (start: sel.start, end: sel.end), plain)
+          : null,
+    );
+  }
+}
+
 class ExplanationCard extends HookConsumerWidget {
   const ExplanationCard({
     required this.translation,
@@ -67,8 +120,18 @@ class ExplanationCard extends HookConsumerWidget {
     this.demoHighlightTrap = false,
     this.analyticsSource,
     this.trackViews = true,
+    this.questionUuid,
+    this.language = 'en',
     super.key,
   });
+
+  /// Question (or Fomo Pulse) id owning this explanation. When null,
+  /// persistent highlighting is disabled for this card.
+  final String? questionUuid;
+
+  /// Content language of [translation] (`en`/`hi`); highlights are stored
+  /// per language because the texts differ.
+  final String language;
 
   final QuestionTranslation translation;
   final bool showStatements;
@@ -175,11 +238,54 @@ class ExplanationCard extends HookConsumerWidget {
       ],
     );
 
+    final highlightUuid = questionUuid;
+    final highlightLanguage = normalizeAppLanguage(language);
+    final savedHighlights = highlightUuid == null
+        ? const <SavedHighlight>[]
+        : ref
+                  .watch(
+                    explanationHighlightsProvider((
+                      questionUuid: highlightUuid,
+                      language: highlightLanguage,
+                    )),
+                  )
+                  .value ??
+              const <SavedHighlight>[];
+    final highlightBinding = highlightUuid == null
+        ? const _HighlightBinding.disabled()
+        : _HighlightBinding(
+            enabled: true,
+            saved: savedHighlights,
+            onAdd: (section, range, plain) => unawaited(
+              ref
+                  .read(textHighlightsRepositoryProvider)
+                  .addHighlight(
+                    questionUuid: highlightUuid,
+                    language: highlightLanguage,
+                    section: section,
+                    range: range,
+                    plainText: plain,
+                  ),
+            ),
+            onRemove: (section, range, plain) => unawaited(
+              ref
+                  .read(textHighlightsRepositoryProvider)
+                  .removeHighlight(
+                    questionUuid: highlightUuid,
+                    language: highlightLanguage,
+                    section: section,
+                    range: range,
+                    plainText: plain,
+                  ),
+            ),
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectableCopySearchText(
+        highlightBinding.text(
           body,
+          section: 'final_explanation',
           style: context.readingFont(
             TextStyle(fontSize: 13, height: 1.65, color: scheme.onSurface),
           ),
@@ -206,8 +312,9 @@ class ExplanationCard extends HookConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                SelectableCopySearchText(
+                highlightBinding.text(
                   valueAdd,
+                  section: 'value_addition',
                   style: context.readingFont(
                     TextStyle(
                       fontSize: 12,
@@ -311,6 +418,7 @@ class ExplanationCard extends HookConsumerWidget {
                 isDark: isDark,
                 highlightWatchOut: demoHighlightWatchOut,
                 highlightTrap: demoHighlightTrap,
+                highlightBinding: highlightBinding,
               ),
             ),
           ],
@@ -326,6 +434,7 @@ class _TabBody extends StatelessWidget {
     required this.translation,
     required this.watchOut,
     required this.isDark,
+    required this.highlightBinding,
     this.highlightWatchOut = false,
     this.highlightTrap = false,
   });
@@ -336,6 +445,7 @@ class _TabBody extends StatelessWidget {
   final bool isDark;
   final bool highlightWatchOut;
   final bool highlightTrap;
+  final _HighlightBinding highlightBinding;
 
   @override
   Widget build(BuildContext context) {
@@ -348,6 +458,8 @@ class _TabBody extends StatelessWidget {
               _StatementRow(
                 index: i + 1,
                 item: translation.statementAnalysis[i],
+                sectionBase: 'statement_$i',
+                highlightBinding: highlightBinding,
               ),
           ],
         );
@@ -364,6 +476,7 @@ class _TabBody extends StatelessWidget {
                 reason: watchOut!.reason,
                 isDark: isDark,
                 highlight: highlightWatchOut,
+                highlightBinding: highlightBinding,
               ),
               const SizedBox(height: 12),
             ],
@@ -383,8 +496,9 @@ class _TabBody extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: SelectableCopySearchText(
+                      child: highlightBinding.text(
                         eliminationSteps[i],
+                        section: 'elimination_$i',
                         style: context.readingFont(
                           TextStyle(
                             fontSize: 12,
@@ -407,8 +521,9 @@ class _TabBody extends StatelessWidget {
             if (trapText.isNotEmpty)
               highlightTrap
                   ? _TrapHighlightCard(text: trapText, isDark: isDark)
-                  : SelectableCopySearchText(
+                  : highlightBinding.text(
                       trapText,
+                      section: 'trap_explanation',
                       style: context.readingFont(
                         TextStyle(
                           fontSize: 12,
@@ -423,11 +538,15 @@ class _TabBody extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final tag in translation.conceptsUsed)
-                    if (tag.trim().isNotEmpty)
+                  for (var ci = 0; ci < translation.conceptsUsed.length; ci++)
+                    if (translation.conceptsUsed[ci].trim().isNotEmpty)
                       _TrapConceptChip(
-                        tag: tag,
-                        emphasize: highlightTrap && _isFeaturedTrapName(tag),
+                        tag: translation.conceptsUsed[ci],
+                        section: 'concept_$ci',
+                        highlightBinding: highlightBinding,
+                        emphasize:
+                            highlightTrap &&
+                            _isFeaturedTrapName(translation.conceptsUsed[ci]),
                       ),
                 ],
               ),
@@ -444,10 +563,17 @@ bool _isFeaturedTrapName(String tag) {
 }
 
 class _TrapConceptChip extends StatelessWidget {
-  const _TrapConceptChip({required this.tag, required this.emphasize});
+  const _TrapConceptChip({
+    required this.tag,
+    required this.emphasize,
+    required this.section,
+    required this.highlightBinding,
+  });
 
   final String tag;
   final bool emphasize;
+  final String section;
+  final _HighlightBinding highlightBinding;
 
   @override
   Widget build(BuildContext context) {
@@ -463,8 +589,9 @@ class _TrapConceptChip extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: SelectableCopySearchText(
+        child: highlightBinding.text(
           tag,
+          section: section,
           style: context.readingFont(
             TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
@@ -628,9 +755,18 @@ class _TrapHighlightCard extends HookWidget {
 }
 
 class _StatementRow extends StatelessWidget {
-  const _StatementRow({required this.index, required this.item});
+  const _StatementRow({
+    required this.index,
+    required this.item,
+    required this.sectionBase,
+    required this.highlightBinding,
+  });
   final int index;
   final StatementAnalysisVm item;
+
+  /// e.g. `statement_0`; blocks are `<base>_statement` / `<base>_reason`.
+  final String sectionBase;
+  final _HighlightBinding highlightBinding;
 
   @override
   Widget build(BuildContext context) {
@@ -671,8 +807,9 @@ class _StatementRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: SelectableCopySearchText(
+                child: highlightBinding.text(
                   item.statement,
+                  section: '${sectionBase}_statement',
                   style: context.readingFont(
                     TextStyle(
                       fontSize: 12,
@@ -705,8 +842,9 @@ class _StatementRow extends StatelessWidget {
           const SizedBox(height: 5),
           Padding(
             padding: const EdgeInsets.only(left: 26),
-            child: SelectableCopySearchText(
+            child: highlightBinding.text(
               item.reason,
+              section: '${sectionBase}_reason',
               style: context.readingFont(
                 TextStyle(
                   fontSize: 12,
@@ -728,12 +866,14 @@ class _WatchOutCard extends HookWidget {
     required this.reason,
     required this.isDark,
     required this.highlight,
+    required this.highlightBinding,
   });
 
   final String title;
   final String reason;
   final bool isDark;
   final bool highlight;
+  final _HighlightBinding highlightBinding;
 
   @override
   Widget build(BuildContext context) {
@@ -772,8 +912,9 @@ class _WatchOutCard extends HookWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableCopySearchText(
+          highlightBinding.text(
             context.l10n.ecWatchOut(title),
+            section: 'watch_out_title',
             style: context.readingFont(
               TextStyle(
                 fontSize: 10,
@@ -786,8 +927,9 @@ class _WatchOutCard extends HookWidget {
             ),
           ),
           const SizedBox(height: 4),
-          SelectableCopySearchText(
+          highlightBinding.text(
             reason,
+            section: 'watch_out_reason',
             style: context.readingFont(
               TextStyle(
                 fontSize: highlight ? 14 : 12,

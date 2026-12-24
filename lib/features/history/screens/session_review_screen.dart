@@ -801,6 +801,8 @@ class ReviewBody extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               ExplanationCard(
+                questionUuid: question.uuid,
+                language: uiLanguage,
                 analyticsSource: analyticsSource,
                 translation: QuestionTranslation(
                   finalExplanation: isHindi

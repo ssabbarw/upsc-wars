@@ -1977,6 +1977,8 @@ class _ExplanationCard extends HookConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
             ],
             ExplanationCard(
+              questionUuid: question.uuid,
+              language: uiLanguage,
               demoForceDeepDive: expandDeepDive ? true : null,
               analyticsSource: analyticsSource,
               translation: QuestionTranslation(

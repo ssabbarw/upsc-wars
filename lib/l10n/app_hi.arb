@@ -394,6 +394,8 @@
   "shareInfoFriends": "आप यह link अपने दोस्तों के साथ share कर सकते हैं।",
   "shareInfoReport": "इस सवाल में कोई गलती हो तो यही link UPSC Wars team को report करने के लिए इस्तेमाल करें।",
   "commonCopy": "Copy करें",
+  "highlightTextAction": "हाइलाइट करें",
+  "removeHighlightAction": "हाइलाइट हटाएँ",
   "shareContactUs": "हमसे संपर्क करें",
   "shareLink": "Link share करें",
   "shareFailed": "Link नहीं बन सका",

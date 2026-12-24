@@ -674,6 +674,8 @@ class _ExplanationBlock extends StatelessWidget {
         : question.upscTrapExplanation;
 
     return ExplanationCard(
+      questionUuid: question.uuid,
+      language: language,
       translation: QuestionTranslation(
         finalExplanation: finalExplanation,
         statementAnalysis: statementAnalysis

@@ -2462,6 +2462,18 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get commonCopy;
 
+  /// No description provided for @highlightTextAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight'**
+  String get highlightTextAction;
+
+  /// No description provided for @removeHighlightAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove highlight'**
+  String get removeHighlightAction;
+
   /// No description provided for @shareContactUs.
   ///
   /// In en, this message translates to:

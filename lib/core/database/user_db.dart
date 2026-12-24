@@ -194,6 +194,28 @@ class Bookmarks extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// User-saved persistent highlights inside an explanation block.
+///
+/// Keyed by question (or, for Fomo Pulse shots without a question-bank uuid,
+/// the pulse id) + content language + explanation section. [startOffset] /
+/// [endOffset] are offsets in the displayed plain text (bold markers
+/// stripped); [highlightedText] plus the surrounding [prefixText] /
+/// [suffixText] context let a stored range be re-anchored if the underlying
+/// explanation text changes slightly between question-bank updates. No FK to
+/// [Questions] so non-bank content (pulse ids) can be highlighted too.
+class TextHighlights extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get questionUuid => text().named('question_uuid')();
+  TextColumn get language => text()();
+  TextColumn get section => text()();
+  IntColumn get startOffset => integer().named('start_offset')();
+  IntColumn get endOffset => integer().named('end_offset')();
+  TextColumn get highlightedText => text().named('highlighted_text')();
+  TextColumn get prefixText => text().named('prefix_text').nullable()();
+  TextColumn get suffixText => text().named('suffix_text').nullable()();
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+}
+
 class RevisionQueue extends Table {
   TextColumn get id => text()();
   TextColumn get questionUuid =>
@@ -1701,6 +1723,52 @@ class BookmarksDao extends DatabaseAccessor<UserDatabase>
   }
 }
 
+@DriftAccessor(tables: [TextHighlights])
+class TextHighlightsDao extends DatabaseAccessor<UserDatabase>
+    with _$TextHighlightsDaoMixin {
+  TextHighlightsDao(super.db);
+
+  Future<List<TextHighlight>> getByQuestionAndLanguage(
+    String questionUuid,
+    String language,
+  ) =>
+      (select(textHighlights)
+            ..where(
+              (t) =>
+                  t.questionUuid.equals(questionUuid) &
+                  t.language.equals(language),
+            )
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.section),
+              (t) => OrderingTerm.asc(t.startOffset),
+            ]))
+          .get();
+
+  Stream<List<TextHighlight>> watchByQuestionAndLanguage(
+    String questionUuid,
+    String language,
+  ) =>
+      (select(textHighlights)
+            ..where(
+              (t) =>
+                  t.questionUuid.equals(questionUuid) &
+                  t.language.equals(language),
+            )
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.section),
+              (t) => OrderingTerm.asc(t.startOffset),
+            ]))
+          .watch();
+
+  Future<int> insertHighlight(TextHighlightsCompanion row) =>
+      into(textHighlights).insert(row);
+
+  Future<int> deleteByIds(List<int> ids) {
+    if (ids.isEmpty) return Future.value(0);
+    return (delete(textHighlights)..where((t) => t.id.isIn(ids))).go();
+  }
+}
+
 @DriftAccessor(tables: [RevisionQueue])
 class RevisionQueueDao extends DatabaseAccessor<UserDatabase>
     with _$RevisionQueueDaoMixin {
@@ -2043,6 +2111,7 @@ class UserTopicStatsDao extends DatabaseAccessor<UserDatabase>
     SessionQuestions,
     QuestionAttemptRecords,
     Bookmarks,
+    TextHighlights,
     RevisionQueue,
     UserTopicStats,
     UserFeatureStats,
@@ -2057,6 +2126,7 @@ class UserTopicStatsDao extends DatabaseAccessor<UserDatabase>
     SessionQuestionsDao,
     QuestionAttemptRecordsDao,
     BookmarksDao,
+    TextHighlightsDao,
     RevisionQueueDao,
     UserTopicStatsDao,
     UserFeatureStatsDao,
@@ -2067,7 +2137,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase([QueryExecutor? executor]) : super(executor ?? _openUnifiedDb());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// True when [column] already exists on [table] (handles prebuilt DBs whose
   /// `user_version` lags behind the actual schema).
@@ -2101,6 +2171,10 @@ class UserDatabase extends _$UserDatabase {
       await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_sessions_practice_test '
         'ON sessions(practice_test_id)',
+      );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_text_highlights_question '
+        'ON text_highlights(question_uuid, language)',
       );
     },
     onUpgrade: (Migrator m, int from, int to) async {
@@ -2222,6 +2296,15 @@ class UserDatabase extends _$UserDatabase {
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_sessions_practice_test '
           'ON sessions(practice_test_id)',
+        );
+      }
+      if (from < 11) {
+        if (!await _sqliteTableExists('text_highlights')) {
+          await m.createTable(textHighlights);
+        }
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_text_highlights_question '
+          'ON text_highlights(question_uuid, language)',
         );
       }
     },

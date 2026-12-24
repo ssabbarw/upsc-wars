@@ -828,6 +828,8 @@
   "shareInfoFriends": "You can share this link with your friends.",
   "shareInfoReport": "You can use this link to report any error in this question to the upsc wars team.",
   "commonCopy": "Copy",
+  "highlightTextAction": "Highlight",
+  "removeHighlightAction": "Remove highlight",
   "shareContactUs": "Contact Us",
   "shareLink": "Share Link",
   "shareFailed": "Failed to generate link",

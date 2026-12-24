@@ -1286,6 +1286,8 @@ class _WebPlayerShellState extends State<WebPlayerShell>
                           child: Padding(
                             padding: const EdgeInsets.all(AppSpacing.lg),
                             child: ExplanationCard(
+                              questionUuid: q.uuid,
+                              language: _uiLang,
                               translation: _translationFor(q),
                               showStatements:
                                   (isHi

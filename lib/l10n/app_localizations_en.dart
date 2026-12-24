@@ -1417,6 +1417,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCopy => 'Copy';
 
   @override
+  String get highlightTextAction => 'Highlight';
+
+  @override
+  String get removeHighlightAction => 'Remove highlight';
+
+  @override
   String get shareContactUs => 'Contact Us';
 
   @override
