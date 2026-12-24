@@ -13,6 +13,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/prelims_countdown.dart';
 import '../../../core/constants/subject_constants.dart';
 import '../../../core/domain/entities/subject_info.dart';
+import '../../../core/notifications/notification_prompt_policy.dart';
 import '../../../core/providers/app_language_helpers.dart';
 import '../../../core/providers/catalog_providers.dart';
 import '../../../core/providers/app_bootstrap.dart';
@@ -132,20 +133,27 @@ class HomeScreen extends HookConsumerWidget {
     useEffect(() {
       if (!onHomeRoute) return null;
       unawaited(() async {
-        await BattleMessagingService.maybePromptSystemAfterOnboardingHome(
-          context: context,
-          beforeSystemPrompt: () async {
-            // Onboarding already asked; only ask here if that was skipped.
-            final prefs = await ref.read(prefsServiceProvider.future);
-            if (prefs.languageChosen || !context.mounted) return;
+        await Future<void>.delayed(NotificationPromptPolicy.screenSettleDelay);
+        if (!context.mounted || !TickerMode.valuesOf(context).enabled) return;
+        if (GoRouter.of(context).routeInformationProvider.value.uri.path !=
+            '/') {
+          return;
+        }
+        final prefs = await ref.read(prefsServiceProvider.future);
+        if (prefs.postOnboardingHomeStepPending) {
+          prefs.postOnboardingHomeStepPending = false;
+          // Onboarding already asked; only ask here if that was skipped.
+          if (!prefs.languageChosen && context.mounted) {
             await showContentLanguageChoiceSheet(
               context: context,
               ref: ref,
               barrierDismissible: false,
               confirmLabel: context.l10n.commonContinue,
             );
-          },
-        );
+          }
+        }
+        if (!context.mounted) return;
+        await BattleMessagingService.maybeAskPushOnReturnVisit();
       }());
       return null;
     }, [onHomeRoute]);

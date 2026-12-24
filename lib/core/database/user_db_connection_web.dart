@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'question_db_decrypt.dart';
+
 /// No file path on web (IndexedDB/OPFS-backed); background isolates unsupported.
 Future<String?> userDbFilePath() async => null;
 
@@ -17,9 +19,13 @@ LazyDatabase openUserDb() {
         driftWorker: Uri.parse('drift_worker.dart.js'),
         initializeDatabase: () async {
           final data = await rootBundle.load(
-            'assets/db/upsc_wars_questions.db',
+            'assets/db/upsc_wars_questions.db.enc',
           );
-          return data.buffer.asUint8List();
+          final encrypted = data.buffer.asUint8List(
+            data.offsetInBytes,
+            data.lengthInBytes,
+          );
+          return decryptQuestionDbAsset(encrypted);
         },
       ),
     );

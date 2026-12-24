@@ -798,39 +798,86 @@ class BattleMessagingService {
     };
   }
 
-  /// Right after onboarding lands on Home: optional pre-step (e.g. language),
-  /// then OS permission dialog only (no education sheet). Denied users are
-  /// nudged later via [PushDeniedBanner].
-  static Future<void> maybePromptSystemAfterOnboardingHome({
-    required BuildContext context,
-    Future<void> Function()? beforeSystemPrompt,
-  }) async {
-    if (kIsWeb) return;
-    await Future<void>.delayed(NotificationPromptPolicy.screenSettleDelay);
-    if (!context.mounted) return;
-    if (!TickerMode.valuesOf(context).enabled) return;
-    final path = GoRouter.of(context).routeInformationProvider.value.uri.path;
-    if (path != '/') return;
-    final prefs = PrefsService(await SharedPreferences.getInstance());
-    if (!prefs.pushPermissionPromptPendingAfterOnboarding) return;
-    prefs.pushPermissionPromptPendingAfterOnboarding = false;
+  static Future<void>? _returnVisitAsk;
 
-    if (beforeSystemPrompt != null) {
-      await beforeSystemPrompt();
-      if (!context.mounted) return;
-    }
-
-    if (await notificationsAreEnabled()) return;
-    await requestPushAuthorizationAndSync(source: 'post_onboarding');
+  /// Home visit on a later calendar day than the first one, for people the
+  /// post-first-test sheet never reached. Records the first day on day one.
+  ///
+  /// Whichever of this and [maybeAskPushAfterFirstFinishedQuiz] runs first
+  /// wins; neither asks after a deny or once push is allowed.
+  static Future<void> maybeAskPushOnReturnVisit() {
+    final existing = _returnVisitAsk;
+    if (existing != null) return existing;
+    final future = _maybeAskPushOnReturnVisitBody();
+    _returnVisitAsk = future;
+    return future.whenComplete(() => _returnVisitAsk = null);
   }
+
+  static Future<void> _maybeAskPushOnReturnVisitBody() async {
+    try {
+      if (kIsWeb) return;
+      final prefs = PrefsService(await SharedPreferences.getInstance());
+      final today = _localDayKey(DateTime.now());
+      final firstDay = prefs.firstHomeVisitDay;
+      if (firstDay == null) {
+        prefs.firstHomeVisitDay = today;
+        return;
+      }
+      if (firstDay == today) return;
+      if (prefs.returnVisitPushAskShown || prefs.postFirstTestPushAskShown) {
+        return;
+      }
+      if (prefs.pushPermissionExplicitlyDenied) return;
+      if (await notificationsAreEnabled()) {
+        prefs.returnVisitPushAskShown = true;
+        return;
+      }
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final status = await notificationAuthorizationStatus();
+        if (status == AuthorizationStatus.denied ||
+            status == AuthorizationStatus.deniedPermanently) {
+          prefs.pushPermissionExplicitlyDenied = true;
+          prefs.returnVisitPushAskShown = true;
+          return;
+        }
+        if (status != AuthorizationStatus.notDetermined) {
+          prefs.returnVisitPushAskShown = true;
+          return;
+        }
+      }
+      if (!NotificationPromptPolicy.shouldShowAutomatic(
+        automaticShownCount: prefs.deferredPushModalShownCountV2,
+        lastAutomaticShownAt: prefs.deferredPushLastAutomaticShownAt,
+        now: DateTime.now(),
+      )) {
+        return;
+      }
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      prefs.returnVisitPushAskShown = true;
+      await requestPushAuthorizationIfNotDetermined(
+        source: 'return_visit',
+        surface: NotificationPromptSurface.dailyCa,
+        kind: NotificationPromptKind.automatic,
+      );
+    } catch (e, st) {
+      debugPrint('maybeAskPushOnReturnVisit: $e');
+      debugPrintStack(stackTrace: st);
+    }
+  }
+
+  static String _localDayKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   static Future<void>? _postFirstTestAsk;
 
   /// Once, after the first finished quiz, for people who have not denied.
   ///
-  /// The onboarding dialog already asked. This sheet is the second chance for
-  /// someone who skipped it, tied to tomorrow's Daily CA. An explicit deny
-  /// stays on the home banner, which can open system settings.
+  /// This is the main ask, tied to tomorrow's Daily CA. People who never
+  /// finish a test are covered by [maybeAskPushOnReturnVisit]. An explicit
+  /// deny stays on the home banner, which can open system settings.
   static Future<void> maybeAskPushAfterFirstFinishedQuiz() {
     final existing = _postFirstTestAsk;
     if (existing != null) return existing;

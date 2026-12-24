@@ -69,6 +69,10 @@ dependencies:
   wakelock_plus: ^1.6.0
   purchases_flutter: ^10.16.0
   posthog_flutter: ^5.55.0
+  # Question-bank seed decrypt (fallback/web) + zlib inflate. See
+  # lib/core/database/question_db_decrypt.dart.
+  cryptography: ^2.7.0
+  archive: ^4.0.0
 
 dev_dependencies:
   flutter_test:
@@ -91,7 +95,7 @@ flutter:
 
   assets:
     - assets/app_icon.png
-    - assets/db/upsc_wars_questions.db
+    - assets/db/upsc_wars_questions.db.enc
     - assets/data/
     - assets/images/
     - assets/images/onboarding/

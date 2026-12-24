@@ -359,7 +359,8 @@ final class PushPermissionGrantedEvent extends AnalyticsEvent {
 /// (`deferred_push_pre_prompt`), which has no `source`.
 ///
 /// **GA4:** `deferred_push_education_shown` with `source` (e.g. `post_first_test`,
-/// `daily_war_history`, `daily_ca_screen`, `community_screen`, `ca_card_not_live`).
+/// `return_visit`, `daily_war_history`, `daily_ca_screen`, `community_screen`,
+/// `ca_card_not_live`).
 final class DeferredPushEducationModalShownEvent extends AnalyticsEvent {
   const DeferredPushEducationModalShownEvent({required this.source});
 
@@ -371,7 +372,7 @@ final class DeferredPushEducationModalShownEvent extends AnalyticsEvent {
 ///
 /// **GA4:** `deferred_push_education_outcome` with:
 /// * `source` — screen or CTA, e.g. `daily_war_history`, `daily_ca_screen`,
-///   `community_screen`, `ca_card_not_live`, `post_first_test`;
+///   `community_screen`, `ca_card_not_live`, `post_first_test`, `return_visit`;
 /// * `modal_index` — 1 or 2 (max two education modals);
 /// * `tapped_enable` — 1 if the user chose “Turn on notifications”, else 0.
 final class DeferredPushEducationModalOutcomeEvent extends AnalyticsEvent {

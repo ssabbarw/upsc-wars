@@ -8,16 +8,28 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.enableEdgeToEdge
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val TAG = "UpscWarsIntent"
         private const val SHARE_CHANNEL = "upsc_wars/share"
         private const val SHARE_EVENTS = "upsc_wars/share/events"
+        private const val ASSET_COPY_CHANNEL = "upsc_wars/asset_copy"
         private const val CONSUMED_EXTRA = "upsc_wars_share_consumed"
     }
 
@@ -38,6 +50,55 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ASSET_COPY_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "copyAssetToFile") {
+                    val assetPath = call.argument<String>("assetPath")
+                    val targetPath = call.argument<String>("targetPath")
+                    if (assetPath.isNullOrBlank() || targetPath.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "assetPath and targetPath are required", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val lookupKey = FlutterInjector.instance()
+                                .flutterLoader()
+                                .getLookupKeyForAsset(assetPath)
+                            val targetFile = File(targetPath)
+                            targetFile.parentFile?.mkdirs()
+                            val tmpFile = File("$targetPath.tmp")
+                            if (tmpFile.exists()) tmpFile.delete()
+                            if (assetPath.endsWith(".enc")) {
+                                decryptAndInflateAsset(lookupKey, tmpFile)
+                            } else {
+                                assets.open(lookupKey).use { input ->
+                                    FileOutputStream(tmpFile).use { output ->
+                                        val buffer = ByteArray(64 * 1024)
+                                        while (true) {
+                                            val read = input.read(buffer)
+                                            if (read == -1) break
+                                            output.write(buffer, 0, read)
+                                        }
+                                        output.flush()
+                                        output.fd.sync()
+                                    }
+                                }
+                            }
+                            if (targetFile.exists()) targetFile.delete()
+                            if (!tmpFile.renameTo(targetFile)) {
+                                throw IllegalStateException("Failed to rename $tmpFile to $targetFile")
+                            }
+                            runOnUiThread { result.success(null) }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.error("COPY_FAILED", e.message, null)
+                            }
+                        }
+                    }.start()
+                } else {
+                    result.notImplemented()
+                }
+            }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_EVENTS)
             .setStreamHandler(
                 object : EventChannel.StreamHandler {
@@ -53,6 +114,96 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 },
             )
+    }
+
+    /**
+     * Streaming AES-256-GCM decrypt + zlib inflate for `UWQ1` assets
+     * (see tools/prepare_question_db.py). Two passes over temp files keep
+     * peak memory at one 64 KB buffer plus one decrypted chunk.
+     */
+    private fun decryptAndInflateAsset(lookupKey: String, tmpFile: File) {
+        val compressedTmp = File("${tmpFile.path}.zlib")
+        try {
+            val secretKey = SecretKeySpec(QuestionDbKey.keyBytes, "AES")
+            assets.open(lookupKey).use { input ->
+                val header = ByteArray(12)
+                readFully(input, header)
+                if (String(header, 0, 4, Charsets.US_ASCII) != "UWQ1") {
+                    throw IllegalStateException("Bad encrypted DB header")
+                }
+                val baseNonce = header.copyOfRange(4, 12)
+                FileOutputStream(compressedTmp).use { output ->
+                    var index = 0
+                    while (true) {
+                        val lenBytes = ByteArray(4)
+                        val read = readUpTo(input, lenBytes)
+                        if (read == -1) break
+                        if (read != 4) {
+                            throw IllegalStateException("Truncated chunk length")
+                        }
+                        val ctLength = ByteBuffer.wrap(lenBytes).int
+                        if (ctLength < 16) {
+                            throw IllegalStateException("Invalid chunk length $ctLength")
+                        }
+                        val cipherText = ByteArray(ctLength)
+                        readFully(input, cipherText)
+                        val nonce = ByteArray(12)
+                        System.arraycopy(baseNonce, 0, nonce, 0, 8)
+                        ByteBuffer.wrap(nonce).putInt(8, index)
+                        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                        cipher.init(
+                            Cipher.DECRYPT_MODE,
+                            secretKey,
+                            GCMParameterSpec(128, nonce),
+                        )
+                        output.write(cipher.doFinal(cipherText))
+                        index++
+                    }
+                    if (index == 0) {
+                        throw IllegalStateException("Encrypted DB contained no chunks")
+                    }
+                    output.flush()
+                    output.fd.sync()
+                }
+            }
+            FileInputStream(compressedTmp).use { compressedIn ->
+                InflaterInputStream(compressedIn, Inflater(false)).use { inflated ->
+                    FileOutputStream(tmpFile).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = inflated.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                        }
+                        output.flush()
+                        output.fd.sync()
+                    }
+                }
+            }
+        } finally {
+            if (compressedTmp.exists()) compressedTmp.delete()
+        }
+    }
+
+    private fun readFully(input: InputStream, buffer: ByteArray) {
+        var offset = 0
+        while (offset < buffer.size) {
+            val read = input.read(buffer, offset, buffer.size - offset)
+            if (read == -1) {
+                throw IllegalStateException("Unexpected end of encrypted DB")
+            }
+            offset += read
+        }
+    }
+
+    private fun readUpTo(input: InputStream, buffer: ByteArray): Int {
+        var offset = 0
+        while (offset < buffer.size) {
+            val read = input.read(buffer, offset, buffer.size - offset)
+            if (read == -1) return if (offset == 0) -1 else offset
+            offset += read
+        }
+        return offset
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -1,6 +1,6 @@
 # App data stores — schema reference
 
-This project uses **one on-device SQLite file** for questions and user progress, plus **Firebase Realtime Database** for chat and presence. Drift models live in `lib/core/database/user_db.dart`; the bundled file is produced by `tools/build_question_db.py` and copied at startup from `assets/db/upsc_wars_questions.db` to `upsc_wars_questions.db` under the app documents directory (`QuestionBankSetup` / `user_db_connection_io.dart`).
+This project uses **one on-device SQLite file** for questions and user progress, plus **Firebase Realtime Database** for chat and presence. Drift models live in `lib/core/database/user_db.dart`; the bundled file is produced by `tools/build_question_db.py`, then compressed (zlib) and chunked-AES-256-GCM-encrypted by `tools/prepare_question_db.py` into `assets/db/upsc_wars_questions.db.enc` (UWQ1 format; key in generated `QuestionDbKey` native/Dart files from `QUESTION_DB_KEY_BASE64` or gitignored `tools/question_db_key.txt`). At startup the seed is stream-decrypted to `upsc_wars_questions.db` under the app documents directory (`QuestionBankSetup` / `user_db_connection_io.dart`; native `upsc_wars/asset_copy` channel, pure-Dart fallback in `question_db_decrypt.dart`). Local builds must run `python3 tools/prepare_question_db.py` after building the plain DB and before `flutter build`.
 
 ---
 

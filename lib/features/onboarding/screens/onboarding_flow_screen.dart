@@ -238,7 +238,7 @@ Future<void> _complete(
   );
   final prefs = await ref.read(prefsServiceProvider.future);
   prefs.patternInterruptOnboardingSeen = true;
-  prefs.pushPermissionPromptPendingAfterOnboarding = true;
+  prefs.postOnboardingHomeStepPending = true;
   ref.invalidate(prefsServiceProvider);
   if (!context.mounted) return;
   context.go('/');

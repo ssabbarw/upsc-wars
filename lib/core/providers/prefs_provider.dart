@@ -55,9 +55,16 @@ abstract final class PrefKeys {
   static const patternInterruptOnboardingSeen =
       'pattern_interrupt_onboarding_seen_v1';
 
-  /// After onboarding, fire the OS notification permission dialog once on home.
-  static const pushPermissionPromptPendingAfterOnboardingV1 =
+  /// After onboarding, run the one-time home step (language fallback) once.
+  /// Key name predates the step; it no longer triggers a push prompt.
+  static const postOnboardingHomeStepPendingV1 =
       'push_permission_prompt_pending_after_onboarding_v1';
+
+  /// Local calendar day (yyyy-MM-dd) of the first Home visit on this device.
+  static const firstHomeVisitDayV1 = 'first_home_visit_day_v1';
+
+  /// The return-visit (second day) permission sheet has been offered once.
+  static const returnVisitPushAskShownV1 = 'return_visit_push_ask_shown_v1';
 
   /// OS dialog returned denied. The home banner covers this; do not ask again.
   static const pushPermissionExplicitlyDeniedV1 =
@@ -388,11 +395,24 @@ class PrefsService {
   set patternInterruptOnboardingSeen(bool v) =>
       _p.setBool(PrefKeys.patternInterruptOnboardingSeen, v);
 
-  bool get pushPermissionPromptPendingAfterOnboarding =>
-      _p.getBool(PrefKeys.pushPermissionPromptPendingAfterOnboardingV1) ??
-      false;
-  set pushPermissionPromptPendingAfterOnboarding(bool v) =>
-      _p.setBool(PrefKeys.pushPermissionPromptPendingAfterOnboardingV1, v);
+  bool get postOnboardingHomeStepPending =>
+      _p.getBool(PrefKeys.postOnboardingHomeStepPendingV1) ?? false;
+  set postOnboardingHomeStepPending(bool v) =>
+      _p.setBool(PrefKeys.postOnboardingHomeStepPendingV1, v);
+
+  String? get firstHomeVisitDay => _p.getString(PrefKeys.firstHomeVisitDayV1);
+  set firstHomeVisitDay(String? v) {
+    if (v == null) {
+      _p.remove(PrefKeys.firstHomeVisitDayV1);
+    } else {
+      _p.setString(PrefKeys.firstHomeVisitDayV1, v);
+    }
+  }
+
+  bool get returnVisitPushAskShown =>
+      _p.getBool(PrefKeys.returnVisitPushAskShownV1) ?? false;
+  set returnVisitPushAskShown(bool v) =>
+      _p.setBool(PrefKeys.returnVisitPushAskShownV1, v);
 
   bool get pushPermissionExplicitlyDenied =>
       _p.getBool(PrefKeys.pushPermissionExplicitlyDeniedV1) ?? false;
