@@ -538,6 +538,7 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
 
     useEffect(() {
       if (!run) return null;
+      var autoSubmitDone = false;
       Timer? timer;
       timer = Timer.periodic(const Duration(seconds: 1), (_) async {
         final notifier = ref.read(testSessionProvider(sessionId).notifier);
@@ -552,7 +553,8 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
           }
         } else if (current.isTimed && current.timeLimitSecs != null) {
           final remain = current.timeLimitSecs! - now.totalElapsedSecs;
-          if (remain <= 0 && !now.isSubmitting) {
+          if (remain <= 0 && !now.isSubmitting && !autoSubmitDone) {
+            autoSubmitDone = true;
             if (now.confidencePromptVisible) {
               notifier.cancelConfidencePrompt();
             }
@@ -576,6 +578,7 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
                 );
               }
             } catch (e, st) {
+              autoSubmitDone = false;
               upscWarsTrace(
                 'TestEngine timer submit FAILED sessionId=$sessionId',
                 error: e,
@@ -854,6 +857,7 @@ Future<void> _showTestPaletteSheet(
   final skipped = session.questions
       .where((q) => q.status == 'unattempted')
       .length;
+  var paletteSubmitStarted = false;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -1034,6 +1038,8 @@ Future<void> _showTestPaletteSheet(
                           Expanded(
                             child: ElevatedButton(
                               onPressed: () async {
+                                if (paletteSubmitStarted) return;
+                                paletteSubmitStarted = true;
                                 try {
                                   final id = await notifier.submit();
                                   if (ctx.mounted) Navigator.pop(ctx);

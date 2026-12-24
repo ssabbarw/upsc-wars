@@ -492,6 +492,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     final current = state.asData?.value;
     final s = current?.session;
     if (current == null || s == null) throw StateError('No active session');
+    if (current.isSubmitting) return s.id;
 
     state = AsyncData(current.copyWith(isSubmitting: true));
     try {

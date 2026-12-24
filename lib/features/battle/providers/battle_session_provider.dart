@@ -427,6 +427,7 @@ class BattleSessionController extends StateNotifier<BattleSessionUiState> {
   Future<String> submit() async {
     final current = state.battleSession;
     if (current == null) throw StateError('No battle session');
+    if (state.isSubmitting) return sessionId;
     final roomId = state.roomId;
     final playerDocId = current.player.id;
     state = state.copyWith(isSubmitting: true, clearError: true);
