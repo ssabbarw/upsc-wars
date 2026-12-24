@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -62,6 +61,10 @@ import '../widgets/notice_board_section.dart';
 import '../../../l10n/l10n.dart';
 
 bool _explainerSheetShownThisLaunch = false;
+
+/// Video version the auto-opened explainer sheet was watched to completion
+/// for; [_RightNowSection] consumes it to run the tick → demo handoff.
+final _autoSheetWatchedVersion = ValueNotifier<int?>(null);
 
 class HomeScreen extends HookConsumerWidget {
   const HomeScreen({super.key, this.heroSlot});
@@ -159,11 +162,12 @@ class HomeScreen extends HookConsumerWidget {
           final payload = await ref.read(homePageVideoPayloadProvider.future);
           if (payload != null && context.mounted) {
             _explainerSheetShownThisLaunch = true;
-            await showUnderstandUpscWarsSheet(
+            final watched = await showUnderstandUpscWarsSheet(
               context,
               video: payload.primaryVideo,
               isHindi: normalizeAppLanguage(prefs.language) == 'hi',
             );
+            if (watched) _autoSheetWatchedVersion.value = payload.version;
             return;
           }
         }
@@ -505,10 +509,19 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       parent: _collapseController,
       curve: Curves.easeInOutCubic,
     );
+    _autoSheetWatchedVersion.addListener(_onAutoSheetWatched);
+  }
+
+  void _onAutoSheetWatched() {
+    final version = _autoSheetWatchedVersion.value;
+    if (version == null) return;
+    _autoSheetWatchedVersion.value = null;
+    _startVideoCompletionCelebration(version, celebrate: true);
   }
 
   @override
   void dispose() {
+    _autoSheetWatchedVersion.removeListener(_onAutoSheetWatched);
     _celebrateDelayTimer?.cancel();
     _collapseTimer?.cancel();
     _collapseController.dispose();
@@ -548,6 +561,31 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       _collapseTimer?.cancel();
       _collapseTimer = Timer(const Duration(milliseconds: 1500), () {
         if (!mounted) return;
+        final journey = ref.read(homeActivationJourneyProvider).value;
+        final prefs = ref.read(prefsServiceProvider).asData?.value;
+        final sessionHidden = ref.read(understandHomeSessionHiddenProvider);
+        final demoNotDismissed = !isUnderstandHomeHidden(
+          prefs,
+          sessionHidden,
+          UnderstandHomeDismissKeys.demo,
+        );
+        final willShowDemo =
+            demoNotDismissed &&
+            ((journey?.shouldShowChecklist ?? false) ||
+                (journey?.showSoftDemoRow ?? false));
+
+        if (willShowDemo) {
+          // Retire the video and cross-fade straight into the demo card inside
+          // the same container instead of collapsing away.
+          unawaited(
+            _persistVideoRetired(version).then((_) {
+              if (!mounted) return;
+              setState(() => _celebratingVersion = null);
+            }),
+          );
+          return;
+        }
+
         unawaited(
           _collapseController.reverse().then((_) async {
             if (!mounted) return;
@@ -571,31 +609,37 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
     // value — otherwise sibling items flash away with the dismissed one.
     final configuredVideo = ref.watch(homePageVideoPayloadProvider).value;
     final visibleVideo = ref.watch(homePageVideoVisibleProvider).value;
+    final watchedVideoIds = ref.watch(watchedExplainerVideosProvider);
     final journey = ref.watch(homeActivationJourneyProvider).value;
     final demoEligible = journey?.shouldShowChecklist ?? false;
     final softDemoEligible = journey?.showSoftDemoRow ?? false;
 
     final hasExplainerVideo = configuredVideo != null;
+    final videoWatched =
+        hasExplainerVideo &&
+        watchedVideoIds.contains(configuredVideo.primaryVideo.id);
     final celebrating = _celebratingVersion != null;
     final videoVisible =
         celebrating ||
         (visibleVideo != null &&
-            (kDebugMode ||
-                !isUnderstandHomeHidden(
-                  prefs,
-                  sessionHidden,
-                  UnderstandHomeDismissKeys.video(visibleVideo.version),
-                )));
+            !isUnderstandHomeHidden(
+              prefs,
+              sessionHidden,
+              UnderstandHomeDismissKeys.video(visibleVideo.version),
+            ));
     final demoNotDismissed = !isUnderstandHomeHidden(
       prefs,
       sessionHidden,
       UnderstandHomeDismissKeys.demo,
     );
-    // When an explainer video is configured, it replaces the demo card on Home
-    // (the demo prompt appears at the end of the video if no test is done yet).
-    final demoVisible = !hasExplainerVideo && demoEligible && demoNotDismissed;
+    // Show the demo card when no explainer video is configured, OR after the
+    // user has watched the explainer video and it has retired (not if they
+    // explicitly skipped the video).
+    final allowDemoAfterVideo =
+        !hasExplainerVideo || (videoWatched && !videoVisible);
+    final demoVisible = allowDemoAfterVideo && demoEligible && demoNotDismissed;
     final softDemoVisible =
-        !hasExplainerVideo && softDemoEligible && demoNotDismissed;
+        allowDemoAfterVideo && softDemoEligible && demoNotDismissed;
 
     if (!videoVisible && !demoVisible && !softDemoVisible) {
       return const SizedBox.shrink();

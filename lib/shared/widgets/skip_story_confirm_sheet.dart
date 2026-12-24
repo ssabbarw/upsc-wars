@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../core/layout/system_insets.dart';
+import '../../core/providers/app_language_helpers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -26,16 +28,50 @@ Future<SkipStoryChoice?> showSkipStoryConfirmSheet(
   );
 }
 
-class _SkipStoryConfirmSheet extends StatelessWidget {
+const _founderAvatarAsset = 'assets/images/dev_pic.jpeg';
+const _founderName = 'Sachin Sabbarwal';
+
+typedef _SkipStoryCopy = ({
+  String title,
+  String body,
+  String helpLine,
+  String watch,
+  String skip,
+});
+
+_SkipStoryCopy _copyFor({required bool isHindi}) {
+  if (isHindi) {
+    return (
+      title: 'UPSC Wars की सोच जानिए',
+      body:
+          'मैं एक ex-UPSC aspirant हूँ। साथी aspirants की सच्ची मदद करने '
+          'की सोच के साथ मैंने यह ऐप बनाया है।',
+      helpLine: 'जानिए UPSC Wars आपकी मदद कैसे करेगा।',
+      watch: 'समझते हैं',
+      skip: 'फिर कभी',
+    );
+  }
+  return (
+    title: 'Know the vision behind UPSC Wars',
+    body:
+        'I’m an ex-UPSC aspirant. I built this app with a vision to '
+        'genuinely help fellow aspirants.',
+    helpLine: 'Understand how UPSC Wars will help you.',
+    watch: 'Let’s go',
+    skip: 'Later sometime',
+  );
+}
+
+class _SkipStoryConfirmSheet extends ConsumerWidget {
   const _SkipStoryConfirmSheet({required this.duration});
 
   final String duration;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final length = duration.isNotEmpty ? 'just $duration' : 'under a minute';
+    final copy = _copyFor(isHindi: watchAppLanguage(ref) == 'hi');
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -69,25 +105,52 @@ class _SkipStoryConfirmSheet extends StatelessWidget {
                     builder: (context, s, child) =>
                         Transform.scale(scale: s, child: child),
                     child: Container(
-                      width: 64,
-                      height: 64,
+                      width: 72,
+                      height: 72,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: AppColors.primary.withValues(
                           alpha: isDark ? 0.22 : 0.12,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.auto_stories_rounded,
-                        color: AppColors.primary,
-                        size: 30,
+                      foregroundDecoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                          width: 2,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Transform.scale(
+                        scale: 1.12,
+                        child: Image.asset(
+                          _founderAvatarAsset,
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.person_rounded,
+                            color: AppColors.primary,
+                            size: 34,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Wait — there’s a story here',
+                  _founderName,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.label().copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  copy.title,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.h2().copyWith(
                     color: scheme.onSurface,
@@ -97,18 +160,16 @@ class _SkipStoryConfirmSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'We’d love to tell you the story behind why UPSC Wars '
-                  'exists. It’s $length, and it’ll change how you use '
-                  'the app.',
+                  copy.body,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.body().copyWith(
                     color: scheme.onSurfaceVariant,
                     height: 1.45,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'Are you sure you want to skip it?',
+                  copy.helpLine,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.label().copyWith(
                     color: scheme.onSurface,
@@ -118,22 +179,21 @@ class _SkipStoryConfirmSheet extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xl),
                 SizedBox(
                   height: 54,
-                  child: FilledButton.icon(
+                  child: FilledButton(
                     onPressed: () =>
                         Navigator.of(context).pop(SkipStoryChoice.watch),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 24),
-                    label: Text(
-                      'Tell me the story',
-                      style: AppTextStyles.label().copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.onPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(
+                      copy.watch,
+                      style: AppTextStyles.label().copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
                       ),
                     ),
                   ),
@@ -147,7 +207,7 @@ class _SkipStoryConfirmSheet extends StatelessWidget {
                     minimumSize: const Size.fromHeight(44),
                   ),
                   child: Text(
-                    'Skip anyway',
+                    copy.skip,
                     style: AppTextStyles.label().copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,

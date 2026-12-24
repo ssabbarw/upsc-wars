@@ -262,8 +262,6 @@ Future<HomePageVideoPayload?> homePageVideoVisible(Ref ref) async {
   final payload = await ref.watch(homePageVideoPayloadProvider.future);
   if (payload == null) return null;
   if (!payload.primaryVideo.hasValidSource) return null;
-  // TODO(testing): remove this temporary bypass once testing is complete.
-  if (kDebugMode) return payload;
   final prefs = await ref.watch(prefsServiceProvider.future);
   final session = ref.watch(understandHomeSessionHiddenProvider);
   final videoKey = UnderstandHomeDismissKeys.video(payload.version);

@@ -63,6 +63,70 @@ const _sheetRadius = 28.0;
 const _videoRadius = 20.0;
 final _cachedAspectRatios = <String, double>{};
 
+class _SheetCopy {
+  const _SheetCopy({
+    required this.title,
+    required this.later,
+    required this.tapForSound,
+    required this.nextStep,
+    required this.demoTitle,
+    required this.startDemo,
+    required this.maybeLater,
+    required this.begin,
+    required this.watchAgain,
+    required this.loadError,
+    required this.retry,
+    required this.back10,
+    required this.forward10,
+  });
+
+  final String title;
+  final String later;
+  final String tapForSound;
+  final String nextStep;
+  final String demoTitle;
+  final String startDemo;
+  final String maybeLater;
+  final String begin;
+  final String watchAgain;
+  final String loadError;
+  final String retry;
+  final String back10;
+  final String forward10;
+
+  static const en = _SheetCopy(
+    title: 'Understand UPSC Wars',
+    later: 'Later',
+    tapForSound: 'Tap for sound',
+    nextStep: 'NEXT STEP · 5 MIN',
+    demoTitle: 'Try a short demo test now',
+    startDemo: 'Start demo test',
+    maybeLater: 'Maybe later',
+    begin: 'Let’s begin',
+    watchAgain: 'Watch again',
+    loadError: 'Couldn’t load the video',
+    retry: 'Retry',
+    back10: 'Back 10 seconds',
+    forward10: 'Forward 10 seconds',
+  );
+
+  static const hi = _SheetCopy(
+    title: 'UPSC Wars को समझिए',
+    later: 'बाद में',
+    tapForSound: 'आवाज़ के लिए टैप करें',
+    nextStep: 'अगला कदम · 5 मिनट',
+    demoTitle: 'अब एक छोटा डेमो टेस्ट दीजिए',
+    startDemo: 'डेमो टेस्ट शुरू करें',
+    maybeLater: 'फिर कभी',
+    begin: 'चलिए शुरू करें',
+    watchAgain: 'फिर से देखें',
+    loadError: 'वीडियो लोड नहीं हो सका',
+    retry: 'फिर से कोशिश करें',
+    back10: '10 सेकंड पीछे',
+    forward10: '10 सेकंड आगे',
+  );
+}
+
 class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
   const _UnderstandUpscWarsSheet({
     required this.video,
@@ -83,6 +147,7 @@ class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
 
 class _UnderstandUpscWarsSheetState
     extends ConsumerState<_UnderstandUpscWarsSheet> {
+  _SheetCopy get _copy => widget.isHindi ? _SheetCopy.hi : _SheetCopy.en;
   final _sheetKey = GlobalKey();
   final _videoKey = GlobalKey();
   VideoPlayerController? _controller;
@@ -551,7 +616,7 @@ class _UnderstandUpscWarsSheetState
                         children: [
                           Expanded(
                             child: Text(
-                              'Understand UPSC Wars',
+                              _copy.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.h2().copyWith(
@@ -580,7 +645,7 @@ class _UnderstandUpscWarsSheetState
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: Text(
-                                    'Later',
+                                    _copy.later,
                                     style: AppTextStyles.labelSm().copyWith(
                                       color: scheme.onSurfaceVariant,
                                       fontWeight: FontWeight.w600,
@@ -649,6 +714,7 @@ class _UnderstandUpscWarsSheetState
                               !(journey?.demoOrFirstTestDone ?? false);
                           return _FinishedActions(
                             key: const ValueKey('finished'),
+                            copy: _copy,
                             showDemo: showDemo,
                             onStartDemo: () => unawaited(_startDemo()),
                             onBegin: () => unawaited(_close()),
@@ -678,7 +744,9 @@ class _UnderstandUpscWarsSheetState
         onTap: () => unawaited(_openFullScreen()),
       );
     }
-    if (_hasError) return _InlineError(onRetry: () => unawaited(_retry()));
+    if (_hasError) {
+      return _InlineError(copy: _copy, onRetry: () => unawaited(_retry()));
+    }
     if (!_initialized) return _InlineLoading(posterUrl: posterUrl);
 
     return Stack(
@@ -745,7 +813,10 @@ class _UnderstandUpscWarsSheetState
             right: 0,
             bottom: _showControls ? 112 : AppSpacing.lg,
             child: Center(
-              child: _TapForSoundPill(onTap: () => unawaited(_onVideoTap())),
+              child: _TapForSoundPill(
+                label: _copy.tapForSound,
+                onTap: () => unawaited(_onVideoTap()),
+              ),
             ),
           ),
         if (!_ended && !_showControls)
@@ -778,6 +849,7 @@ class _UnderstandUpscWarsSheetState
               child: IgnorePointer(
                 ignoring: !_showControls,
                 child: _SheetVideoControls(
+                  copy: _copy,
                   controller: c,
                   onTogglePlayPause: () => unawaited(_togglePlayPause()),
                   onBack10: () =>
@@ -821,12 +893,14 @@ class _Staggered extends StatelessWidget {
 class _FinishedActions extends StatelessWidget {
   const _FinishedActions({
     super.key,
+    required this.copy,
     required this.showDemo,
     required this.onStartDemo,
     required this.onBegin,
     required this.onReplay,
   });
 
+  final _SheetCopy copy;
   final bool showDemo;
   final VoidCallback onStartDemo;
   final VoidCallback onBegin;
@@ -840,7 +914,7 @@ class _FinishedActions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'NEXT STEP · 5 MIN',
+            copy.nextStep,
             textAlign: TextAlign.center,
             style: AppTextStyles.caption().copyWith(
               color: AppColors.primary,
@@ -850,7 +924,7 @@ class _FinishedActions extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Try a short demo test now',
+            copy.demoTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.h3().copyWith(
               color: scheme.onSurface,
@@ -864,7 +938,7 @@ class _FinishedActions extends StatelessWidget {
               onPressed: onStartDemo,
               icon: const Icon(Icons.play_arrow_rounded, size: 22),
               label: Text(
-                'Start demo test',
+                copy.startDemo,
                 style: AppTextStyles.label().copyWith(
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
@@ -882,7 +956,7 @@ class _FinishedActions extends StatelessWidget {
           TextButton(
             onPressed: onBegin,
             child: Text(
-              'Maybe later',
+              copy.maybeLater,
               style: AppTextStyles.labelSm().copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -903,7 +977,7 @@ class _FinishedActions extends StatelessWidget {
             icon: const Icon(Icons.arrow_forward_rounded, size: 22),
             iconAlignment: IconAlignment.end,
             label: Text(
-              'Let’s begin',
+              copy.begin,
               style: AppTextStyles.label().copyWith(
                 fontWeight: FontWeight.w800,
                 fontSize: 16,
@@ -927,7 +1001,7 @@ class _FinishedActions extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
             label: Text(
-              'Watch again',
+              copy.watchAgain,
               style: AppTextStyles.labelSm().copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -940,8 +1014,9 @@ class _FinishedActions extends StatelessWidget {
 }
 
 class _TapForSoundPill extends StatefulWidget {
-  const _TapForSoundPill({required this.onTap});
+  const _TapForSoundPill({required this.label, required this.onTap});
 
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -994,7 +1069,7 @@ class _TapForSoundPillState extends State<_TapForSoundPill>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Tap for sound',
+                    widget.label,
                     style: AppTextStyles.labelSm().copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
@@ -1119,8 +1194,9 @@ class _InlineLoading extends StatelessWidget {
 }
 
 class _InlineError extends StatelessWidget {
-  const _InlineError({required this.onRetry});
+  const _InlineError({required this.copy, required this.onRetry});
 
+  final _SheetCopy copy;
   final VoidCallback onRetry;
 
   @override
@@ -1138,7 +1214,7 @@ class _InlineError extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Couldn’t load the video',
+              copy.loadError,
               style: AppTextStyles.label().copyWith(color: Colors.white),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -1150,7 +1226,7 @@ class _InlineError extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
-              child: const Text('Retry'),
+              child: Text(copy.retry),
             ),
           ],
         ),
@@ -1189,12 +1265,14 @@ class _Poster extends StatelessWidget {
 
 class _SheetVideoControls extends StatefulWidget {
   const _SheetVideoControls({
+    required this.copy,
     required this.controller,
     required this.onTogglePlayPause,
     required this.onBack10,
     required this.onForward10,
   });
 
+  final _SheetCopy copy;
   final VideoPlayerController controller;
   final VoidCallback onTogglePlayPause;
   final VoidCallback onBack10;
@@ -1316,7 +1394,7 @@ class _SheetVideoControlsState extends State<_SheetVideoControls> {
                   children: [
                     _ControlIconButton(
                       icon: Icons.replay_10_rounded,
-                      tooltip: 'Back 10 seconds',
+                      tooltip: widget.copy.back10,
                       color: Colors.white,
                       onTap: widget.onBack10,
                     ),
@@ -1344,7 +1422,7 @@ class _SheetVideoControlsState extends State<_SheetVideoControls> {
                     const SizedBox(width: AppSpacing.lg),
                     _ControlIconButton(
                       icon: Icons.forward_10_rounded,
-                      tooltip: 'Forward 10 seconds',
+                      tooltip: widget.copy.forward10,
                       color: Colors.white,
                       onTap: widget.onForward10,
                     ),
@@ -1392,4 +1470,3 @@ class _ControlIconButton extends StatelessWidget {
     );
   }
 }
-

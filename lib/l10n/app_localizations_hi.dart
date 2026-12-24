@@ -6672,7 +6672,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get statsUnlock => 'पूरी stats खोलें';
 
   @override
-  String get homeRightNowTitle => 'UPSC Wars को समझें';
+  String get homeRightNowTitle => 'UPSC Wars को समझिए';
 
   @override
   String get todayQueueTitle => 'आज क्या करें?';
