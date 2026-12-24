@@ -73,6 +73,7 @@ dependencies:
   # lib/core/database/question_db_decrypt.dart.
   cryptography: ^2.7.0
   archive: ^4.0.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:

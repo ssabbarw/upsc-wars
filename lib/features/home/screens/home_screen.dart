@@ -47,7 +47,9 @@ import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_update_kill_switch_overlay.dart';
 import '../../../shared/widgets/content_language_picker.dart';
 import '../../../shared/widgets/en_hi_language_toggle.dart';
+import '../../../core/providers/home_page_video_provider.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
+import 'explained_videos_screen.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../../../shared/widgets/subject_icon.dart';
@@ -403,7 +405,6 @@ class HomeScreen extends HookConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  _RightNowSection(borderColor: borderColor),
                   const PrelimsCountdownCard(),
                   const SizedBox(height: AppSpacing.md),
                   const SoftUpdateBanner(),
@@ -411,10 +412,12 @@ class HomeScreen extends HookConsumerWidget {
                   const DailyCaHomeCard(),
                   HomeContinueCard(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.md),
+                  _RightNowSection(borderColor: borderColor),
                   _PracticeUnit(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.lg),
                   const TodayQueueStrip(),
                   const RevisionTestCards(),
+                  _MoreExplainerVideosCta(borderColor: borderColor),
                   NoticeBoardHomeSection(borderColor: borderColor),
                   const PracticeSeasonNotice(),
                   const SizedBox(height: AppSpacing.sm),
@@ -462,9 +465,8 @@ class HomeScreen extends HookConsumerWidget {
   }
 }
 
-/// Home onboarding tips: the demo START HERE. The explainer video no
-/// longer sits inline — it gates the demo launch (see
-/// [showUnderstandVideoGateSheet]).
+/// Home onboarding tips: explainer video (when configured) or the dismissible
+/// demo START HERE card (when no explainer video is configured).
 class _RightNowSection extends ConsumerWidget {
   const _RightNowSection({required this.borderColor});
 
@@ -478,21 +480,32 @@ class _RightNowSection extends ConsumerWidget {
 
     // Prefer `.value` over `.asData` so a provider refresh keeps the previous
     // value — otherwise sibling items flash away with the dismissed one.
-    // Session hide is applied here too so items vanish instantly (FutureProviders
-    // that also watch session still lag one async tick).
+    final configuredVideo = ref.watch(homePageVideoPayloadProvider).value;
+    final visibleVideo = ref.watch(homePageVideoVisibleProvider).value;
     final journey = ref.watch(homeActivationJourneyProvider).value;
     final demoEligible = journey?.shouldShowChecklist ?? false;
     final softDemoEligible = journey?.showSoftDemoRow ?? false;
 
+    final hasExplainerVideo = configuredVideo != null;
+    final videoVisible =
+        visibleVideo != null &&
+        !isUnderstandHomeHidden(
+          prefs,
+          sessionHidden,
+          UnderstandHomeDismissKeys.video(visibleVideo.version),
+        );
     final demoNotDismissed = !isUnderstandHomeHidden(
       prefs,
       sessionHidden,
       UnderstandHomeDismissKeys.demo,
     );
-    final demoVisible = demoEligible && demoNotDismissed;
-    final softDemoVisible = softDemoEligible && demoNotDismissed;
+    // When an explainer video is configured, it replaces the demo card on Home
+    // (the demo prompt appears at the end of the video if no test is done yet).
+    final demoVisible = !hasExplainerVideo && demoEligible && demoNotDismissed;
+    final softDemoVisible =
+        !hasExplainerVideo && softDemoEligible && demoNotDismissed;
 
-    if (!demoVisible && !softDemoVisible) {
+    if (!videoVisible && !demoVisible && !softDemoVisible) {
       return const SizedBox.shrink();
     }
 
@@ -522,23 +535,115 @@ class _RightNowSection extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            if (demoVisible && journey != null)
+            if (videoVisible)
+              HomePageVideoBanner(borderColor: borderColor)
+            else if (demoVisible && journey != null)
               ActivationJourneyCard(
                 state: journey,
-                beforeDemo: () => showUnderstandVideoGateSheet(context, ref),
                 onDismiss: () =>
                     unawaited(showDemoDismissPitchSheet(context, ref)),
               )
             else if (softDemoVisible)
               SoftDemoRow(
                 borderColor: borderColor,
-                beforeDemo: () => showUnderstandVideoGateSheet(context, ref),
                 onDismiss: () =>
                     unawaited(showDemoDismissPitchSheet(context, ref)),
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shown below Revise and above Notice Board once the user has watched the
+/// first explainer video and more than 1 explainer video is configured.
+class _MoreExplainerVideosCta extends ConsumerWidget {
+  const _MoreExplainerVideosCta({required this.borderColor});
+
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final payload = ref.watch(homePageVideoPayloadProvider).asData?.value;
+    if (payload == null || !payload.hasMultipleVideos) {
+      return const SizedBox.shrink();
+    }
+    final watchedIds = ref.watch(watchedExplainerVideosProvider);
+    if (!watchedIds.contains(payload.primaryVideo.id)) {
+      return const SizedBox.shrink();
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    final remaining = payload.videos.length - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.md),
+        Material(
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            side: BorderSide(color: borderColor, width: 0.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => unawaited(openExplainedVideosScreen(context)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: const Icon(
+                      Icons.play_lesson_rounded,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Explore more UPSC Wars guides',
+                          style: AppTextStyles.label().copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Watch $remaining more short feature ${remaining == 1 ? 'walkthrough' : 'walkthroughs'}',
+                          style: AppTextStyles.caption().copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Divider(height: 1, color: borderColor),
+        const SizedBox(height: AppSpacing.md),
+      ],
     );
   }
 }

@@ -140,6 +140,9 @@ abstract final class PrefKeys {
   static const homePageVideoDismissedVersion =
       'home_page_video_dismissed_version_v1';
 
+  /// Explainer video IDs the user has finished watching.
+  static const watchedExplainerVideoIdsV1 = 'watched_explainer_video_ids_v1';
+
   /// JSON map of Understand-home dismiss keys → strike count (1 = soft, 2 = gone).
   static const understandHomeDismissCountsV1 =
       'understand_home_dismiss_counts_v1';
@@ -529,6 +532,12 @@ class PrefsService {
       _p.getInt(PrefKeys.homePageVideoDismissedVersion) ?? 0;
   set homePageVideoDismissedVersion(int v) =>
       _p.setInt(PrefKeys.homePageVideoDismissedVersion, v);
+
+  Set<String> get watchedExplainerVideoIds =>
+      (_p.getStringList(PrefKeys.watchedExplainerVideoIdsV1) ?? const [])
+          .toSet();
+  set watchedExplainerVideoIds(Set<String> ids) =>
+      _p.setStringList(PrefKeys.watchedExplainerVideoIdsV1, ids.toList());
 
   /// Strike counts for Understand UPSC Wars section / items (capped at 2).
   Map<String, int> get understandHomeDismissCounts {

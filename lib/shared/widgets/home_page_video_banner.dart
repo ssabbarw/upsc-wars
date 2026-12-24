@@ -5,17 +5,19 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/providers/app_language_helpers.dart';
 import '../../core/providers/home_page_video_provider.dart';
 import '../../core/providers/understand_home_dismiss_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../features/home/screens/explained_videos_screen.dart';
 import '../utils/youtube_thumb_cache.dart';
 import '../utils/youtube_video_id.dart';
 import '../../l10n/l10n.dart';
+import 'explainer_video_player_screen.dart';
 
 /// Remote Config [homePageVideoRemoteConfigKey]: video card with dismiss.
 ///
@@ -40,12 +42,6 @@ class HomePageVideoBanner extends ConsumerWidget {
     );
   }
 
-  static Future<void> _openVideo(String videoUrl) async {
-    final uri = Uri.tryParse(videoUrl);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visible = ref.watch(homePageVideoVisibleProvider);
@@ -61,7 +57,16 @@ class HomePageVideoBanner extends ConsumerWidget {
             child: _VideoCard(
               payload: payload,
               borderColor: borderColor,
-              onOpen: () => unawaited(_openVideo(payload.videoUrl)),
+              onOpen: () => unawaited(
+                openExplainerVideo(
+                  context,
+                  ref,
+                  payload.primaryVideo,
+                  onOpenMoreVideos: payload.hasMultipleVideos
+                      ? () => unawaited(openExplainedVideosScreen(context))
+                      : null,
+                ),
+              ),
               onDismiss: () => _dismiss(ref, payload.version),
             ),
           ),
@@ -98,14 +103,15 @@ class _VideoCard extends HookConsumerWidget {
         meta?.isPortrait ?? isYoutubeShortsUrl(payload.videoUrl),
     };
 
-    final title = payload.title;
-    final rawMessage = payload.message.trim();
+    final isHindi = watchAppLanguage(ref) == 'hi';
+    final primary = payload.primaryVideo;
+    final title = primary.effectiveTitle(isHindi: isHindi);
+    final rawMessage = primary.effectiveMessage(isHindi: isHindi);
     final message = rawMessage.isNotEmpty
         ? rawMessage
         : (title.isEmpty ? context.l10n.vbDefault : '');
-    final cta = payload.ctaLabel.isNotEmpty
-        ? payload.ctaLabel
-        : context.l10n.vbWatch;
+    final rawCta = primary.effectiveCta(isHindi: isHindi);
+    final cta = rawCta.isNotEmpty ? rawCta : context.l10n.vbWatch;
 
     Widget thumb({
       required double aspectRatio,
@@ -719,237 +725,6 @@ class _Shimmer extends HookWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Bottom sheet that walks the user through the explainer video in three
-/// chapters before the demo test starts. Returns `true` only when the user
-/// reaches the last chapter and taps the demo CTA.
-///
-/// Fail-open: with no configured video (or on any load error) returns `true`
-/// immediately so the demo is never blocked by video configuration.
-Future<bool> showUnderstandVideoGateSheet(
-  BuildContext context,
-  WidgetRef ref,
-) async {
-  HomePageVideoPayload? payload;
-  try {
-    payload = await ref.read(homePageVideoVisibleProvider.future);
-  } on Object {
-    return true;
-  }
-  if (payload == null) return true;
-  if (!context.mounted) return false;
-  final result = await showModalBottomSheet<bool>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _VideoGateSheet(payload: payload!),
-  );
-  return result ?? false;
-}
-
-class _VideoGateSheet extends HookConsumerWidget {
-  const _VideoGateSheet({required this.payload});
-
-  final HomePageVideoPayload payload;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
-    final pageController = usePageController();
-    final page = useState(0);
-
-    final thumbAsync = ref.watch(youtubeThumbMetaProvider(payload.videoUrl));
-    final meta = thumbAsync.asData?.value;
-    final imageUrl = payload.thumbnailUrl ?? meta?.imageUrl;
-    final isPortrait = switch (payload.orientation) {
-      HomePageVideoOrientation.landscape => false,
-      HomePageVideoOrientation.portrait => true,
-      HomePageVideoOrientation.auto =>
-        meta?.isPortrait ?? isYoutubeShortsUrl(payload.videoUrl),
-    };
-    final thumbAspect = isPortrait ? 9 / 16 : 16 / 9;
-    final thumbH = isPortrait ? 210.0 : 150.0;
-    final thumbW = thumbH * thumbAspect;
-
-    final message = payload.message.trim();
-    final chapters = <({String title, String body})>[
-      (
-        title: payload.title.isNotEmpty
-            ? payload.title
-            : l10n.homeRightNowTitle,
-        body: message.isNotEmpty ? message : l10n.vbDefault,
-      ),
-      (title: l10n.demoPitchTitle, body: l10n.demoPitchLead),
-      (title: l10n.activationTakeDemo, body: l10n.activationDemoPitch),
-    ];
-    final isLast = page.value == chapters.length - 1;
-
-    var pageH = MediaQuery.sizeOf(context).height * 0.52;
-    if (pageH < 330) pageH = 330;
-    if (pageH > 460) pageH = 460;
-
-    Widget chapterPage(String title, String body) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        child: Column(
-          children: [
-            GestureDetector(
-              onTap: () =>
-                  unawaited(HomePageVideoBanner._openVideo(payload.videoUrl)),
-              child: SizedBox(
-                width: thumbW,
-                height: thumbH,
-                child: _VideoThumb(
-                  imageUrl: imageUrl,
-                  loading: imageUrl == null && thumbAsync.isLoading,
-                  aspectRatio: thumbAspect,
-                  isYoutube: extractYoutubeVideoId(payload.videoUrl) != null,
-                  duration: '',
-                  overlayTitle: null,
-                  playSize: 48,
-                  radius: AppRadius.lg,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.h3().copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w800,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      body,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.bodySm().copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: scheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        clipBehavior: Clip.antiAlias,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.lg,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    for (var i = 0; i < chapters.length; i++)
-                      Expanded(
-                        child: Container(
-                          height: 4,
-                          margin: EdgeInsets.only(
-                            right: i == chapters.length - 1 ? 0 : AppSpacing.xs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: i <= page.value
-                                ? AppColors.primary
-                                : scheme.outlineVariant,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                SizedBox(
-                  height: pageH,
-                  child: PageView(
-                    controller: pageController,
-                    onPageChanged: (i) => page.value = i,
-                    children: [
-                      for (final chapter in chapters)
-                        chapterPage(chapter.title, chapter.body),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: Text(l10n.commonCancel),
-                    ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: isLast
-                          ? () => Navigator.of(context).pop(true)
-                          : () => pageController.animateToPage(
-                              page.value + 1,
-                              duration: const Duration(milliseconds: 320),
-                              curve: Curves.easeOutCubic,
-                            ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xl,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                      ),
-                      child: Text(
-                        isLast ? l10n.activationStartTest : l10n.commonContinue,
-                        style: AppTextStyles.label().copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
