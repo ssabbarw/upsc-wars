@@ -319,58 +319,44 @@ final _sessionQuestionsProvider = FutureProvider.autoDispose
       return active.questions;
     });
 
-class _CompactScoreRow extends StatelessWidget {
-  const _CompactScoreRow({
-    required this.result,
-    required this.displaySubjectName,
-    required this.scheme,
-    required this.isDark,
-    required this.historyAsync,
-    required this.canScope,
-    required this.metrics,
+/// Reusable Net marks + Attempt accuracy + question breakdown card.
+class SessionScoreSummaryCard extends StatelessWidget {
+  const SessionScoreSummaryCard({
+    super.key,
+    required this.correct,
+    required this.wrong,
+    required this.skipped,
+    required this.total,
+    this.netScore,
+    this.trend,
+    this.factor = 1.0,
   });
 
-  final SessionResult result;
-  final String displaySubjectName;
-  final ColorScheme scheme;
-  final bool isDark;
-  final AsyncValue<SessionCoachHistory> historyAsync;
-  final bool canScope;
-  final _SummaryLayoutMetrics metrics;
+  final int correct;
+  final int wrong;
+  final int skipped;
+  final int total;
+  final double? netScore;
+  final Widget? trend;
+  final double factor;
 
   @override
   Widget build(BuildContext context) {
-    final net = result.netScore;
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final metrics = _SummaryLayoutMetrics(factor);
+    final positiveMarks = correct * 2.0;
+    final negativeMarks = wrong * 0.66;
+    final net = netScore ?? (positiveMarks - negativeMarks);
     final netColor = net >= 0 ? AppColors.coachTrendEmerald : AppColors.wrong;
-    final attempted = result.correct + result.wrong;
-    final accLabel = attempted == 0 ? '—' : '${result.accuracy.round()}%';
-    final positiveMarks = result.correct * 2.0;
-    final negativeMarks = result.wrong * 0.66;
+    final attempted = correct + wrong;
+    final accuracy = attempted == 0 ? 0.0 : (correct / attempted) * 100.0;
+    final accLabel = attempted == 0 ? '—' : '${accuracy.round()}%';
     final accColor = attempted == 0
         ? scheme.onSurfaceVariant
-        : result.accuracy >= 50
+        : accuracy >= 50
         ? AppColors.coachTrendEmerald
         : AppColors.wrong;
-
-    Widget? trend;
-    if (!metrics.compact && canScope) {
-      trend = historyAsync.when(
-        data: (h) {
-          if (h.vsImmediatePrevious == null) return null;
-          final d = h.vsImmediatePrevious!;
-          final rounded = d.round();
-          final sign = rounded > 0 ? '+' : '';
-          return Text(
-            context.l10n.resultsAccuracyVsLast(sign, rounded),
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          );
-        },
-        loading: () => null,
-        error: (_, _) => null,
-      );
-    }
 
     final marksBreakdown = attempted == 0
         ? context.l10n.resultsAttemptToEarn
@@ -428,8 +414,8 @@ class _CompactScoreRow extends StatelessWidget {
                   ),
                 ),
                 _SemiCircularAccuracyGauge(
-                  accuracy: result.accuracy,
-                  correct: result.correct,
+                  accuracy: accuracy,
+                  correct: correct,
                   attempted: attempted,
                   accLabel: accLabel,
                   accColor: accColor,
@@ -441,21 +427,74 @@ class _CompactScoreRow extends StatelessWidget {
             ),
             SizedBox(height: AppSpacing.md * metrics.factor),
             _SessionAttemptBar(
-              correct: result.correct,
-              wrong: result.wrong,
-              skipped: result.unattempted,
-              total: result.questionCount,
+              correct: correct,
+              wrong: wrong,
+              skipped: skipped,
+              total: total,
               scheme: scheme,
               isDark: isDark,
               metrics: metrics,
             ),
             if (trend != null) ...[
               SizedBox(height: AppSpacing.sm * metrics.factor),
-              trend,
+              trend!,
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CompactScoreRow extends StatelessWidget {
+  const _CompactScoreRow({
+    required this.result,
+    required this.displaySubjectName,
+    required this.scheme,
+    required this.isDark,
+    required this.historyAsync,
+    required this.canScope,
+    required this.metrics,
+  });
+
+  final SessionResult result;
+  final String displaySubjectName;
+  final ColorScheme scheme;
+  final bool isDark;
+  final AsyncValue<SessionCoachHistory> historyAsync;
+  final bool canScope;
+  final _SummaryLayoutMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget? trend;
+    if (!metrics.compact && canScope) {
+      trend = historyAsync.when(
+        data: (h) {
+          if (h.vsImmediatePrevious == null) return null;
+          final d = h.vsImmediatePrevious!;
+          final rounded = d.round();
+          final sign = rounded > 0 ? '+' : '';
+          return Text(
+            context.l10n.resultsAccuracyVsLast(sign, rounded),
+            style: AppTextStyles.caption().copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          );
+        },
+        loading: () => null,
+        error: (_, _) => null,
+      );
+    }
+
+    return SessionScoreSummaryCard(
+      correct: result.correct,
+      wrong: result.wrong,
+      skipped: result.unattempted,
+      total: result.questionCount,
+      netScore: result.netScore,
+      trend: trend,
+      factor: metrics.factor,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/answer_confidence.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/providers/catalog_providers.dart';
@@ -48,6 +49,9 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (question.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
+      return const SizedBox.shrink();
+    }
     final prefs = ref.watch(prefsServiceProvider).value;
     if (prefs == null || !prefs.confidenceTrackingEnabled) {
       return const SizedBox.shrink();

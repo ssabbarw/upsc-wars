@@ -12,6 +12,7 @@ import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/analytics/session_analytics_derive.dart';
+import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/domain/errors/app_errors.dart';
 import '../../../core/providers/app_language_helpers.dart';
@@ -1349,13 +1350,24 @@ class _QuestionArea extends HookConsumerWidget {
     ) = snap;
     final isDemoDiagnostic =
         featureKey == CreateGetStartedSessionUseCase.analyticsKey;
+    final isCurrentAffairs =
+        question.sourceKind == QuestionSourceConstants.kindCurrentAffairs ||
+        featureKey == QuestionSourceConstants.analyticsDailyCurrentAffairs ||
+        featureKey ==
+            QuestionSourceConstants.analyticsDailyCurrentAffairsRevise;
     final expandDeepDive = isDemoDiagnostic;
+    final caExplanationExpanded = useState(false);
+    useEffect(() {
+      caExplanationExpanded.value = false;
+      return null;
+    }, [question.uuid]);
     final explanationKey = useMemoized(GlobalKey.new);
     final explanationWasVisible = useRef<bool?>(null);
     useEffect(() {
       final was = explanationWasVisible.value;
       explanationWasVisible.value = explanationVisible;
       if (mode != 'learning' || !explanationVisible) return null;
+      if (isCurrentAffairs) return null;
       final isInitialObservation = was == null;
       final justRevealed = was == false;
       if (!isInitialObservation && !justRevealed) return null;
@@ -1527,8 +1539,28 @@ class _QuestionArea extends HookConsumerWidget {
                 const SizedBox(height: AppSpacing.lg),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
-                  child: explanationVisible
-                      ? _ExplanationCard(
+                  child: !explanationVisible
+                      ? const SizedBox.shrink()
+                      : (isCurrentAffairs && !caExplanationExpanded.value)
+                      ? SizedBox(
+                          key: const ValueKey('show-explanation-cta'),
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              caExplanationExpanded.value = true;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                _scrollToExplanation(explanationKey);
+                              });
+                            },
+                            iconAlignment: IconAlignment.end,
+                            icon: const Icon(
+                              Icons.arrow_downward_rounded,
+                              size: 18,
+                            ),
+                            label: Text(context.l10n.testShowExplanation),
+                          ),
+                        )
+                      : _ExplanationCard(
                           question: question,
                           uiLanguage: uiLanguage,
                           verdict: learningVerdict,
@@ -1537,8 +1569,7 @@ class _QuestionArea extends HookConsumerWidget {
                           analyticsSource: isDemoDiagnostic
                               ? 'demo_test'
                               : 'in_test',
-                        )
-                      : const SizedBox.shrink(),
+                        ),
                 ),
               ],
             ],
@@ -1703,9 +1734,10 @@ class _OptionRow extends HookConsumerWidget {
         mode == 'learning' && explanationVisible && scored && selectedHere;
     final showExamConfidenceStrip = mode == 'exam' && scored && selectedHere;
     final showOptionConfidenceStrip =
-        askConfidence ||
-        ((prefs?.confidenceTrackingEnabled ?? false) &&
-            (showExamConfidenceStrip || showLearningConfidenceStrip));
+        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs &&
+        (askConfidence ||
+            ((prefs?.confidenceTrackingEnabled ?? false) &&
+                (showExamConfidenceStrip || showLearningConfidenceStrip)));
     final learningConfidenceInteractionLocked =
         mode == 'learning' && explanationVisible && question.confidence != null;
 

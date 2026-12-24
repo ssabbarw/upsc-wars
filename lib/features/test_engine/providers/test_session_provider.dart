@@ -248,6 +248,12 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
 
     final qIdx = s.questions.indexWhere((q) => q.uuid == questionUuid);
+    if (s.subject == QuestionSourceConstants.dailyCaSessionSubject ||
+        (qIdx >= 0 &&
+            s.questions[qIdx].sourceKind ==
+                QuestionSourceConstants.kindCurrentAffairs)) {
+      return;
+    }
     if (qIdx >= 0 &&
         s.mode == 'learning' &&
         s.questions[qIdx].confidence != null) {

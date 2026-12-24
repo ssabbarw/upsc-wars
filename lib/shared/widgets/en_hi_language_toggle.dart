@@ -78,7 +78,7 @@ class _EnHiLanguageToggleState extends State<EnHiLanguageToggle> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
               color: selected ? scheme.primary : AppColors.transparent,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+              borderRadius: BorderRadius.circular(AppRadius.sm - 2),
             ),
             child: Text(
               label,
@@ -98,7 +98,7 @@ class _EnHiLanguageToggleState extends State<EnHiLanguageToggle> {
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: borderColor),
         ),
         child: Row(

@@ -252,7 +252,7 @@
   "demoFeedbackWrongTitle": "गलत हो गया",
   "testHintCorrect": "असली सीख explanation में है — elimination, statement analysis और trap option।",
   "testHintWrong": "बाकी options कैसे eliminate करने हैं, यह पढ़िए — असली practice यही है।",
-  "testShowExplanation": "Explanation दिखाइए",
+  "testShowExplanation": "Explanation देखें",
   "testConfidenceIntroTitle": "अब से हम यह भी देखेंगे कि आप कितने sure हैं।",
   "testConfidenceWhy": "क्यों? ",
   "testConfidenceWhyBody": "ताकि आपकी confident mistakes पकड़ी जा सकें।",

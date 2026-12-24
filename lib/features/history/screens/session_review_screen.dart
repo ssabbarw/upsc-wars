@@ -1162,7 +1162,9 @@ class _Options extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = context.isDarkMode;
     final prefs = ref.watch(prefsServiceProvider).value;
-    final confidenceOn = prefs?.confidenceTrackingEnabled ?? false;
+    final confidenceOn =
+        (prefs?.confidenceTrackingEnabled ?? false) &&
+        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs;
     final scored = question.status == 'correct' || question.status == 'wrong';
     final selected = question.selectedOption?.toLowerCase();
 

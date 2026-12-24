@@ -12,6 +12,7 @@ TestQuestion buildTestQuestion({
   String? selectedOption,
   String status = 'unattempted',
   String? confidence,
+  String sourceKind = 'static',
 }) {
   return TestQuestion(
     uuid: uuid,
@@ -52,5 +53,6 @@ TestQuestion buildTestQuestion({
     upscTrapExplanation: null,
     upscTrapExplanationHi: null,
     conceptsUsed: const [],
+    sourceKind: sourceKind,
   );
 }

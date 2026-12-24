@@ -915,7 +915,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'बाकी options कैसे eliminate करने हैं, यह पढ़िए — असली practice यही है।';
 
   @override
-  String get testShowExplanation => 'Explanation दिखाइए';
+  String get testShowExplanation => 'Explanation देखें';
 
   @override
   String get testConfidenceIntroTitle =>
