@@ -6868,11 +6868,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dcaHomeDoneTitle(int score, int total) {
-    return 'Done · Score $score/$total';
+    return 'Your score: $score/$total';
   }
 
   @override
-  String get dcaHomeDoneTitleNoScore => 'Done for today';
+  String get dcaHomeDoneTitleNoScore => 'Today\'s paper';
 
   @override
   String dcaHomeNextIn(String time) {
@@ -6881,6 +6881,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dcaHomeSeeRank => 'See rank & answers';
+
+  @override
+  String get dcaHomeReviseBody =>
+      'Check your rank and revise explanations while it\'s fresh.';
+
+  @override
+  String get dcaHomeSeeRankAndRevise => 'See rank & revise';
+
+  @override
+  String get dcaHomeNextMistakeEyebrow => 'MISTAKE REVISION';
+
+  @override
+  String get dcaHomeNextMistakeTitle => 'Revise your incorrects';
+
+  @override
+  String dcaHomeNextMistakeBody(int count) {
+    return 'Clear your $count past mistakes and turn them into sure-shot Prelims marks.';
+  }
+
+  @override
+  String get dcaHomeNextMistakeCta => 'Let\'s go';
+
+  @override
+  String get dcaHomeNextPyqEyebrow => 'NEXT UP · PYQ DRILL';
+
+  @override
+  String get dcaHomeNextPyqTitle => 'A mini test of PYQs';
+
+  @override
+  String get dcaHomeNextPyqBodyZero =>
+      'Test yourself on 10 real UPSC questions.';
+
+  @override
+  String get dcaHomeNextPyqCta => 'Let\'s go';
+
+  @override
+  String get dcaHomePyqDrillTitle => 'UPSC PYQ Power Drill';
+
+  @override
+  String dcaHomePyqDrillLabel(int count) {
+    return '$count UPSC PYQs';
+  }
 
   @override
   String get dcaHomeNextOpens => 'Next paper opens at 6 AM';

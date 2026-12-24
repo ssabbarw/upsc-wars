@@ -9,6 +9,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:upsc_wars/core/analytics/screen_flow_analytics.dart';
 import 'package:upsc_wars/core/responsive/app_breakpoints.dart';
 import 'package:upsc_wars/core/providers/catalog_providers.dart';
+import 'package:upsc_wars/core/review/app_review_policy.dart';
+import 'package:upsc_wars/core/review/app_review_service.dart';
 import 'package:upsc_wars/core/theme/app_spacing.dart';
 import 'package:upsc_wars/features/battle/battle_result_live_payload.dart';
 import 'package:upsc_wars/features/battle/data/battle_firestore_paths.dart';
@@ -179,6 +181,19 @@ class BattleResultScreen extends HookConsumerWidget {
         spectate != null && spectate.sessionId == payload.sessionId
         ? battleSpectateVerdictLine(spectate)
         : null;
+
+    final wonBattle =
+        spectateVerdict == null &&
+        displayPayload.playerScore > displayPayload.opponentScore;
+    useEffect(() {
+      if (!wonBattle) return null;
+      unawaited(
+        ref
+            .read(appReviewServiceProvider)
+            .maybeRequestReview(trigger: AppReviewTrigger.battleWon),
+      );
+      return null;
+    }, [payload.sessionId, wonBattle]);
 
     return PopScope(
       canPop: false,

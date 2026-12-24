@@ -11,6 +11,8 @@ import '../../../core/auth/auth_session.dart';
 import '../../../core/layout/system_insets.dart';
 import '../../../core/providers/catalog_providers.dart';
 import '../../../core/providers/user_database_provider.dart';
+import '../../../core/review/app_review_policy.dart';
+import '../../../core/review/app_review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -44,6 +46,16 @@ class DailyCaResultsScreen extends HookConsumerWidget {
     final ranksAsync = ref.watch(dailyCaRanksRemoteEnabledProvider);
     final ranksOn = ranksAsync.asData?.value ?? false;
     final ranksReady = !ranksAsync.isLoading;
+
+    useEffect(() {
+      if (syncState.value != _SyncState.ready) return null;
+      unawaited(
+        ref
+            .read(appReviewServiceProvider)
+            .maybeRequestReview(trigger: AppReviewTrigger.dailyCaCompleted),
+      );
+      return null;
+    }, [syncState.value]);
 
     useEffect(() {
       var cancelled = false;
@@ -141,6 +153,9 @@ class DailyCaResultsScreen extends HookConsumerWidget {
             submission.value = submissionFrom(existing);
             ref.invalidate(dailyCaLeaderboardProvider(iso));
             ref.invalidate(dailyCaMySubmissionProvider(iso));
+            ref.invalidate(dailyCaLocalAttemptedDatesProvider);
+            ref.invalidate(dailyCaLatestAttemptProvider);
+            ref.invalidate(dailyCaDayCompletedProvider(iso));
             syncState.value = _SyncState.ready;
             return;
           }
@@ -172,6 +187,9 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           submission.value = submissionFrom(result);
           ref.invalidate(dailyCaLeaderboardProvider(iso));
           ref.invalidate(dailyCaMySubmissionProvider(iso));
+          ref.invalidate(dailyCaLocalAttemptedDatesProvider);
+          ref.invalidate(dailyCaLatestAttemptProvider);
+          ref.invalidate(dailyCaDayCompletedProvider(iso));
           syncState.value = _SyncState.ready;
         } on Object catch (e) {
           if (cancelled) return;

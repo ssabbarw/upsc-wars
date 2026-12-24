@@ -11260,13 +11260,13 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeDoneTitle.
   ///
   /// In en, this message translates to:
-  /// **'Done · Score {score}/{total}'**
+  /// **'Your score: {score}/{total}'**
   String dcaHomeDoneTitle(int score, int total);
 
   /// No description provided for @dcaHomeDoneTitleNoScore.
   ///
   /// In en, this message translates to:
-  /// **'Done for today'**
+  /// **'Today\'s paper'**
   String get dcaHomeDoneTitleNoScore;
 
   /// No description provided for @dcaHomeNextIn.
@@ -11280,6 +11280,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See rank & answers'**
   String get dcaHomeSeeRank;
+
+  /// No description provided for @dcaHomeReviseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your rank and revise explanations while it\'s fresh.'**
+  String get dcaHomeReviseBody;
+
+  /// No description provided for @dcaHomeSeeRankAndRevise.
+  ///
+  /// In en, this message translates to:
+  /// **'See rank & revise'**
+  String get dcaHomeSeeRankAndRevise;
+
+  /// No description provided for @dcaHomeNextMistakeEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'MISTAKE REVISION'**
+  String get dcaHomeNextMistakeEyebrow;
+
+  /// No description provided for @dcaHomeNextMistakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revise your incorrects'**
+  String get dcaHomeNextMistakeTitle;
+
+  /// No description provided for @dcaHomeNextMistakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear your {count} past mistakes and turn them into sure-shot Prelims marks.'**
+  String dcaHomeNextMistakeBody(int count);
+
+  /// No description provided for @dcaHomeNextMistakeCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s go'**
+  String get dcaHomeNextMistakeCta;
+
+  /// No description provided for @dcaHomeNextPyqEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'NEXT UP · PYQ DRILL'**
+  String get dcaHomeNextPyqEyebrow;
+
+  /// No description provided for @dcaHomeNextPyqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A mini test of PYQs'**
+  String get dcaHomeNextPyqTitle;
+
+  /// No description provided for @dcaHomeNextPyqBodyZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Test yourself on 10 real UPSC questions.'**
+  String get dcaHomeNextPyqBodyZero;
+
+  /// No description provided for @dcaHomeNextPyqCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s go'**
+  String get dcaHomeNextPyqCta;
+
+  /// No description provided for @dcaHomePyqDrillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'UPSC PYQ Power Drill'**
+  String get dcaHomePyqDrillTitle;
+
+  /// No description provided for @dcaHomePyqDrillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} UPSC PYQs'**
+  String dcaHomePyqDrillLabel(int count);
 
   /// No description provided for @dcaHomeNextOpens.
   ///

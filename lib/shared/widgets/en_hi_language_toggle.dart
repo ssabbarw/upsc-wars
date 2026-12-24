@@ -48,10 +48,9 @@ class _EnHiLanguageToggleState extends State<EnHiLanguageToggle> {
     }
   }
 
-  void _select(String lang) {
+  void _toggle() {
     if (_busy) return;
-    final next = normalizeAppLanguage(lang);
-    if (next == _language) return;
+    final next = _language == 'hi' ? 'en' : 'hi';
     HapticFeedback.selectionClick();
     setState(() {
       _language = next;
@@ -73,7 +72,7 @@ class _EnHiLanguageToggleState extends State<EnHiLanguageToggle> {
         selected: selected,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: selected || _busy ? null : () => _select(lang),
+          onTap: _busy ? null : _toggle,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),

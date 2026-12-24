@@ -58,7 +58,9 @@ import '../widgets/activation_journey_card.dart';
 import '../widgets/daily_ca_home_card.dart';
 import '../widgets/home_practice_section.dart';
 import '../providers/home_practice_providers.dart';
+import '../providers/notice_board_provider.dart';
 import '../widgets/data_restore_banner.dart';
+import '../widgets/notice_board_section.dart';
 import '../../../l10n/l10n.dart';
 
 class HomeScreen extends HookConsumerWidget {
@@ -215,6 +217,7 @@ class HomeScreen extends HookConsumerWidget {
                 ref.invalidate(todayHubProvider);
                 ref.invalidate(homeContinueSessionProvider);
                 ref.invalidate(practiceCatalogProvider);
+                ref.invalidate(noticeBoardProvider);
                 final warOn = await ref.read(
                   dailyWarRemoteEnabledProvider.future,
                 );
@@ -396,6 +399,7 @@ class HomeScreen extends HookConsumerWidget {
                           ),
                         ),
                       ),
+                      NoticeBoardBellButton(borderColor: borderColor),
                       Material(
                         color: AppColors.transparent,
                         child: InkWell(
@@ -446,6 +450,7 @@ class HomeScreen extends HookConsumerWidget {
                   const SizedBox(height: AppSpacing.lg),
                   const TodayQueueStrip(),
                   const RevisionTestCards(),
+                  NoticeBoardHomeSection(borderColor: borderColor),
                   const PracticeSeasonNotice(),
                   const SizedBox(height: AppSpacing.sm),
                 ],
@@ -961,21 +966,19 @@ int subjectGridColumns(double gridWidth) {
 }
 
 double subjectCardAspectRatio(double gridWidth, TextScaler textScaler) {
-  const preferred = 2.35;
+  const preferred = 1.22;
   // Wide grids would otherwise make tall, mostly empty cards.
-  const maxHeight = 92.0;
+  const maxHeight = 152.0;
   final columns = subjectGridColumns(gridWidth);
   final cardWidth = (gridWidth - AppSpacing.sm * (columns - 1)) / columns;
   if (cardWidth <= 0) return preferred;
 
   const lineHeight = 1.25;
   final textBlock =
-      textScaler.scale(12) * lineHeight * 2 +
-      2 +
-      textScaler.scale(11) * lineHeight;
-  const iconExtent = 48.0;
-  final content = textBlock > iconExtent ? textBlock : iconExtent;
-  final minHeight = content + AppSpacing.md * 2 + 4;
+      textScaler.scale(13) * lineHeight + 2 + textScaler.scale(11) * lineHeight;
+  const iconBannerHeight = 68.0;
+  final minHeight =
+      iconBannerHeight + AppSpacing.sm + textBlock + AppSpacing.sm * 2 + 8;
   final preferredHeight = cardWidth / preferred;
   var height = preferredHeight > minHeight ? preferredHeight : minHeight;
   if (height > maxHeight && minHeight <= maxHeight) height = maxHeight;
@@ -1077,10 +1080,7 @@ class _SubjectCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Ink(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm + 2,
-            vertical: AppSpacing.md,
-          ),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
             color: scheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -1095,13 +1095,21 @@ class _SubjectCard extends ConsumerWidget {
                     ),
                   ],
           ),
-          child: Row(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: double.infinity,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: isDark ? 0.25 : 0.12),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      accent.withValues(alpha: isDark ? 0.24 : 0.12),
+                      accent.withValues(alpha: isDark ? 0.10 : 0.04),
+                    ],
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 alignment: Alignment.center,
@@ -1111,60 +1119,37 @@ class _SubjectCard extends ConsumerWidget {
                       ? Color.lerp(accent, AppColors.onPrimary, 0.35)!
                       : accent,
                   fallbackIcon: icon,
-                  size: 36,
+                  size: 66,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (info.displayName.contains(' '))
-                      Text(
-                        info.displayName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.labelSm().copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                          height: 1.25,
-                        ),
-                      )
-                    else
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          info.displayName,
-                          maxLines: 1,
-                          style: AppTextStyles.labelSm().copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
-                          ),
-                        ),
-                      ),
-                    if (progress != null && progress.testsTotal > 0) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        context.l10n.practiceTestsProgress(
-                          progress.testsDone,
-                          progress.testsTotal,
-                        ),
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.fade,
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ],
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                info.displayName,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.label().copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
                 ),
               ),
+              if (progress != null && progress.testsTotal > 0) ...[
+                const SizedBox(height: 2),
+                Text(
+                  context.l10n.practiceTestsProgress(
+                    progress.testsDone,
+                    progress.testsTotal,
+                  ),
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption().copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.25,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

@@ -29,6 +29,9 @@ abstract final class PrefKeys {
 
   /// Last practice season year whose reshuffle notice was handled.
   static const practiceSeasonNotice = 'practice_season_notice';
+
+  /// Last Notice Board document ID whose bell notification was opened.
+  static const noticeBoardSeenId = 'notice_board_seen_id_v1';
   static const darkModeEnabled = 'dark_mode_enabled';
 
   /// Android persistent status-bar style prelims countdown (days only).
@@ -183,8 +186,14 @@ abstract final class PrefKeys {
   /// One-time: first time the user started a Memory Pairs match game.
   static const memoryPairsGamePlayedV1 = 'memory_pairs_game_played_v1';
 
-  /// One-time in-app rating/review prompt was already shown (never ask again).
+  /// One-time in-app rating/review prompt was already shown (legacy).
   static const appReviewPromptShownV1 = 'app_review_prompt_shown_v1';
+
+  /// Number of automatic native in-app review requests made.
+  static const appReviewPromptCountV1 = 'app_review_prompt_count_v1';
+
+  /// Epoch ms of the last automatic native in-app review request.
+  static const appReviewLastPromptAtMsV1 = 'app_review_last_prompt_at_ms_v1';
 
   /// Last applied `question_corrections/active.revision` from Firestore.
   static const questionCorrectionsRevision = 'question_corrections_revision_v1';
@@ -686,6 +695,21 @@ class PrefsService {
       _p.getBool(PrefKeys.appReviewPromptShownV1) ?? false;
   set appReviewPromptShown(bool v) =>
       _p.setBool(PrefKeys.appReviewPromptShownV1, v);
+
+  int get appReviewPromptCount =>
+      _p.getInt(PrefKeys.appReviewPromptCountV1) ?? 0;
+  set appReviewPromptCount(int v) =>
+      _p.setInt(PrefKeys.appReviewPromptCountV1, v);
+
+  int? get appReviewLastPromptAtMs =>
+      _p.getInt(PrefKeys.appReviewLastPromptAtMsV1);
+  set appReviewLastPromptAtMs(int? v) {
+    if (v == null) {
+      _p.remove(PrefKeys.appReviewLastPromptAtMsV1);
+    } else {
+      _p.setInt(PrefKeys.appReviewLastPromptAtMsV1, v);
+    }
+  }
 
   bool get homeActivationComplete =>
       _p.getBool(PrefKeys.homeActivationCompleteV1) ?? false;

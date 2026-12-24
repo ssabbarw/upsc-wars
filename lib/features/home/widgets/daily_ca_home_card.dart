@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -8,16 +9,21 @@ import 'package:intl/intl.dart';
 
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
+import '../../../core/constants/daily_drill_constants.dart';
+import '../../../core/constants/pyq_constants.dart';
 import '../../../core/providers/user_database_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/test_config_bottom_sheet.dart';
 import '../../daily_ca/daily_ca_admin_constants.dart';
 import '../../daily_ca/domain/daily_ca_schedule.dart';
 import '../../daily_ca/domain/open_daily_ca_test.dart';
 import '../../daily_ca/providers/daily_ca_providers.dart';
+import '../domain/daily_revision.dart';
+import '../providers/daily_drill_provider.dart';
 import '../providers/home_activation_journey_provider.dart';
 import '../providers/today_hub_provider.dart';
 
@@ -139,9 +145,12 @@ class DailyCaHomeCard extends HookConsumerWidget {
       if (!context.mounted || sessionId == null) return;
       final ranksOn =
           ref.read(dailyCaRanksRemoteEnabledProvider).asData?.value ?? false;
-      context.push(
+      await context.push(
         ranksOn ? dailyCaResultsRoute(sessionId) : '/results/$sessionId',
       );
+      if (context.mounted) {
+        refreshAfterTest();
+      }
     }
 
     void openHub() => context.push('/daily-ca');
@@ -202,17 +211,135 @@ class DailyCaHomeCard extends HookConsumerWidget {
     final muted = Colors.white.withValues(alpha: 0.72);
     final loading = launching.value || data.paperChecking;
 
+    Future<void> openIncorrectsConfig() async {
+      if (launching.value) return;
+      launching.value = true;
+      try {
+        final db = ref.read(userDatabaseProvider);
+        final available = data.revisionWrongCount;
+        final n = DailyRevision.randomTestSize(available);
+        final uuids = await DailyRevision.queryRandomWrongUuids(db, limit: n);
+        if (!context.mounted) return;
+        if (uuids.isEmpty) return;
+        launching.value = false;
+        await showTestConfigBottomSheet(
+          context: context,
+          useRootNavigator: true,
+          args: TestConfigSheetArgs(
+            subject: DailyRevision.sessionSubject,
+            subjectDisplayName: l10n.homeRevisionRandomWillStart(uuids.length),
+            fixedQuestionSetLabel: l10n.revisionIncorrectMcqs,
+            availableQuestionCount: uuids.length,
+            topicCountWhenSubjectOnly: 1,
+            lockedQuestionCount: uuids.length,
+            specificQuestionUuids: uuids,
+            analyticsFeatureKey: DailyDrillConstants.analyticsKey,
+            onSessionCreated: (sessionId) async {
+              await context.push('/test/$sessionId');
+              if (context.mounted) {
+                ref.invalidate(dailyDrillProvider);
+                ref.invalidate(todayHubProvider);
+              }
+            },
+          ),
+        );
+      } finally {
+        if (context.mounted) launching.value = false;
+      }
+    }
+
+    Future<void> openPyqDrillConfig() async {
+      if (launching.value) return;
+      launching.value = true;
+      try {
+        final db = ref.read(userDatabaseProvider);
+        final subject = PyqConstants.subjectSlugForYear('2025');
+        final questions = await db.questionsDao.getBySubjectPaperOrder(subject);
+        if (!context.mounted) return;
+        if (questions.isEmpty) {
+          launching.value = false;
+          context.push('/pyq-year/2025');
+          return;
+        }
+        final pool = questions.map((q) => q.uuid).toList()..shuffle(Random());
+        final uuids = pool.take(10).toList();
+        launching.value = false;
+        await showTestConfigBottomSheet(
+          context: context,
+          useRootNavigator: true,
+          args: TestConfigSheetArgs(
+            subject: subject,
+            subjectDisplayName: l10n.dcaHomePyqDrillTitle,
+            fixedQuestionSetLabel: l10n.dcaHomePyqDrillLabel(uuids.length),
+            availableQuestionCount: uuids.length,
+            topicCountWhenSubjectOnly: 1,
+            lockedQuestionCount: uuids.length,
+            specificQuestionUuids: uuids,
+            analyticsFeatureKey: 'pyq_home_power_drill',
+            onSessionCreated: (sessionId) async {
+              await context.push('/test/$sessionId');
+              if (context.mounted) {
+                ref.invalidate(dailyDrillProvider);
+                ref.invalidate(todayHubProvider);
+              }
+            },
+          ),
+        );
+      } finally {
+        if (context.mounted) launching.value = false;
+      }
+    }
+
     if (state == _CardState.done) {
-      return _DoneStrip(
-        bg: bg,
-        muted: muted,
-        title: title,
-        subtitle: body,
-        streak: data.streak,
-        caShotsEnabled: data.caShotsEnabled,
-        onOpenResults: () => unawaited(openResults(paperIso!)),
-        onOpenHub: openHub,
-        onOpenCaShots: () => context.push('/ca-shot'),
+      if (!data.paperResultsOpened) {
+        return _DoneReviseHeroCard(
+          bg: bg,
+          muted: muted,
+          scoreTitle: title,
+          streak: data.streak,
+          caShotsEnabled: data.caShotsEnabled,
+          onOpenResults: () => unawaited(openResults(paperIso!)),
+          onOpenHub: openHub,
+          onOpenCaShots: () => context.push('/ca-shot'),
+        );
+      }
+
+      final hasEnoughIncorrects = data.revisionWrongCount >= 1000000;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _NextUpHeroCard(
+            bg: bg,
+            muted: muted,
+            eyebrow: hasEnoughIncorrects
+                ? l10n.dcaHomeNextMistakeEyebrow
+                : l10n.dcaHomeNextPyqEyebrow,
+            title: hasEnoughIncorrects
+                ? l10n.dcaHomeNextMistakeTitle
+                : l10n.dcaHomeNextPyqTitle,
+            body: hasEnoughIncorrects
+                ? l10n.dcaHomeNextMistakeBody(data.revisionWrongCount)
+                : l10n.dcaHomeNextPyqBodyZero,
+            cta: hasEnoughIncorrects
+                ? l10n.dcaHomeNextMistakeCta
+                : l10n.dcaHomeNextPyqCta,
+            loading: launching.value,
+            onCta: hasEnoughIncorrects
+                ? () => unawaited(openIncorrectsConfig())
+                : () => unawaited(openPyqDrillConfig()),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _DoneStrip(
+            title: title,
+            subtitle: body,
+            seeRankLabel: cta,
+            streak: data.streak,
+            caShotsEnabled: data.caShotsEnabled,
+            onOpenResults: () => unawaited(openResults(paperIso!)),
+            onOpenHub: openHub,
+            onOpenCaShots: () => context.push('/ca-shot'),
+          ),
+        ],
       );
     }
 
@@ -364,12 +491,11 @@ String _formatHm(Duration d) {
   return h > 0 ? '${h}h ${m}m' : '${m}m';
 }
 
-class _DoneStrip extends StatelessWidget {
-  const _DoneStrip({
+class _DoneReviseHeroCard extends StatelessWidget {
+  const _DoneReviseHeroCard({
     required this.bg,
     required this.muted,
-    required this.title,
-    required this.subtitle,
+    required this.scoreTitle,
     required this.streak,
     required this.caShotsEnabled,
     required this.onOpenResults,
@@ -379,8 +505,7 @@ class _DoneStrip extends StatelessWidget {
 
   final Color bg;
   final Color muted;
-  final String title;
-  final String subtitle;
+  final String scoreTitle;
   final int streak;
   final bool caShotsEnabled;
   final VoidCallback onOpenResults;
@@ -392,9 +517,263 @@ class _DoneStrip extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.dcaHomeEyebrow,
+                  style: AppTextStyles.caption().copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              if (streak > 0) _StreakChip(days: streak),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.correct,
+                size: 22,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  scoreTitle,
+                  style: AppTextStyles.h1().copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 22,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            l10n.dcaHomeReviseBody,
+            style: AppTextStyles.bodySm().copyWith(color: muted, height: 1.45),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton(
+              onPressed: onOpenResults,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      l10n.dcaHomeSeeRankAndRevise,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.label().copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  const Icon(Icons.arrow_forward_rounded, size: 16),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _CardLink(
+                label: l10n.dcaHomeLeaderboardLink,
+                color: muted,
+                onTap: onOpenHub,
+              ),
+              if (caShotsEnabled)
+                _CardLink(
+                  label: l10n.todayQueueCaShots,
+                  icon: Icons.bolt_rounded,
+                  color: muted,
+                  onTap: onOpenCaShots,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextUpHeroCard extends StatelessWidget {
+  const _NextUpHeroCard({
+    required this.bg,
+    required this.muted,
+    required this.eyebrow,
+    required this.title,
+    required this.body,
+    required this.cta,
+    required this.loading,
+    required this.onCta,
+  });
+
+  final Color bg;
+  final Color muted;
+  final String eyebrow;
+  final String title;
+  final String body;
+  final String cta;
+  final bool loading;
+  final VoidCallback onCta;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            eyebrow,
+            style: AppTextStyles.caption().copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            style: AppTextStyles.h1().copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 22,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            body,
+            style: AppTextStyles.bodySm().copyWith(color: muted, height: 1.45),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton(
+              onPressed: loading ? null : onCta,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.primary.withValues(
+                  alpha: 0.6,
+                ),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+              child: loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            cta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.label().copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        const Icon(Icons.arrow_forward_rounded, size: 16),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DoneStrip extends StatelessWidget {
+  const _DoneStrip({
+    required this.title,
+    required this.subtitle,
+    required this.seeRankLabel,
+    required this.streak,
+    required this.caShotsEnabled,
+    required this.onOpenResults,
+    required this.onOpenHub,
+    required this.onOpenCaShots,
+  });
+
+  final String title;
+  final String subtitle;
+  final String seeRankLabel;
+  final int streak;
+  final bool caShotsEnabled;
+  final VoidCallback onOpenResults;
+  final VoidCallback onOpenHub;
+  final VoidCallback onOpenCaShots;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final chipBg = isDark
+        ? AppColors.surfaceSecondaryDark
+        : AppColors.surfaceSecondaryLight;
+    final correctBg = isDark ? AppColors.correctBgDark : AppColors.correctBg;
+    final correctText = isDark
+        ? AppColors.correctTextDark
+        : AppColors.correctText;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: borderColor, width: 0.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -408,75 +787,199 @@ class _DoneStrip extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
                   AppSpacing.md,
+                  AppSpacing.md,
                   AppSpacing.sm,
-                  AppSpacing.xs,
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.correct,
-                      size: 20,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.label().copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.dcaHomeEyebrow,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.caption().copyWith(
-                              color: muted,
+                              color: correctText,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                        ),
+                        if (streak > 0) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.warningBgDark
+                                  : AppColors.warningBg,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.local_fire_department_rounded,
+                                  size: 14,
+                                  color: AppColors.warning,
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  l10n.dcaHomeStreak(streak),
+                                  style: AppTextStyles.caption().copyWith(
+                                    color: isDark
+                                        ? AppColors.warningTextDark
+                                        : AppColors.warningText,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
-                      ),
+                      ],
                     ),
-                    if (streak > 0) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      _StreakChip(days: streak),
-                    ],
-                    const SizedBox(width: AppSpacing.xs),
-                    Icon(Icons.chevron_right, size: 20, color: muted),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: correctBg,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.correct,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.label().copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.caption().copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ),
           ),
+          Divider(height: 1, thickness: 0.5, color: borderColor),
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
             child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               children: [
-                _CardLink(
+                _DoneActionChip(
+                  label: seeRankLabel,
+                  icon: Icons.leaderboard_rounded,
+                  bg: correctBg,
+                  fg: correctText,
+                  iconColor: AppColors.correct,
+                  onTap: onOpenResults,
+                ),
+                _DoneActionChip(
                   label: l10n.dcaHomeLeaderboardLink,
-                  color: muted,
+                  icon: Icons.history_rounded,
+                  bg: chipBg,
+                  fg: scheme.onSurfaceVariant,
                   onTap: onOpenHub,
                 ),
                 if (caShotsEnabled)
-                  _CardLink(
+                  _DoneActionChip(
                     label: l10n.todayQueueCaShots,
                     icon: Icons.bolt_rounded,
-                    color: muted,
+                    bg: chipBg,
+                    fg: scheme.onSurfaceVariant,
+                    iconColor: AppColors.warning,
                     onTap: onOpenCaShots,
                   ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DoneActionChip extends StatelessWidget {
+  const _DoneActionChip({
+    required this.label,
+    required this.icon,
+    required this.bg,
+    required this.fg,
+    required this.onTap,
+    this.iconColor,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color bg;
+  final Color fg;
+  final Color? iconColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 6,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: iconColor ?? fg),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: AppTextStyles.caption().copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

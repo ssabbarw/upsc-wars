@@ -4646,16 +4646,34 @@
     "placeholders": {"time": {"type": "String"}}
   },
   "dcaHomeStart": "Start Today's CA",
-  "dcaHomeDoneTitle": "Done · Score {score}/{total}",
+  "dcaHomeDoneTitle": "Your score: {score}/{total}",
   "@dcaHomeDoneTitle": {
     "placeholders": {"score": {"type": "int"}, "total": {"type": "int"}}
   },
-  "dcaHomeDoneTitleNoScore": "Done for today",
+  "dcaHomeDoneTitleNoScore": "Today's paper",
   "dcaHomeNextIn": "Next paper in {time}",
   "@dcaHomeNextIn": {
     "placeholders": {"time": {"type": "String"}}
   },
   "dcaHomeSeeRank": "See rank & answers",
+  "dcaHomeReviseBody": "Check your rank and revise explanations while it's fresh.",
+  "dcaHomeSeeRankAndRevise": "See rank & revise",
+  "dcaHomeNextMistakeEyebrow": "MISTAKE REVISION",
+  "dcaHomeNextMistakeTitle": "Revise your incorrects",
+  "dcaHomeNextMistakeBody": "Clear your {count} past mistakes and turn them into sure-shot Prelims marks.",
+  "@dcaHomeNextMistakeBody": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dcaHomeNextMistakeCta": "Let's go",
+  "dcaHomeNextPyqEyebrow": "NEXT UP · PYQ DRILL",
+  "dcaHomeNextPyqTitle": "A mini test of PYQs",
+  "dcaHomeNextPyqBodyZero": "Test yourself on 10 real UPSC questions.",
+  "dcaHomeNextPyqCta": "Let's go",
+  "dcaHomePyqDrillTitle": "UPSC PYQ Power Drill",
+  "dcaHomePyqDrillLabel": "{count} UPSC PYQs",
+  "@dcaHomePyqDrillLabel": {
+    "placeholders": {"count": {"type": "int"}}
+  },
   "dcaHomeNextOpens": "Next paper opens at 6 AM",
   "dcaHomeOpensIn": "Opens in {time}",
   "@dcaHomeOpensIn": {
