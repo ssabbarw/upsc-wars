@@ -797,55 +797,108 @@ class _UnderstandUpscWarsSheetState
                     index: 1,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
+                        final isPortraitFrame = aspectRatio < 1;
+                        final bezelPad = isPortraitFrame ? 6.0 : 0.0;
+                        final outerRadius = isPortraitFrame
+                            ? 30.0
+                            : _videoRadius;
+                        final innerRadius = isPortraitFrame
+                            ? 24.0
+                            : _videoRadius;
                         final w = (constraints.maxHeight * aspectRatio).clamp(
                           0.0,
                           constraints.maxWidth,
                         );
                         final h = w / aspectRatio;
-                        return Center(
-                          child: Opacity(
-                            opacity: _incomingFlight ? 0 : 1,
-                            child: AnimatedContainer(
-                              key: _videoKey,
-                              duration: const Duration(milliseconds: 320),
-                              curve: Curves.easeOutCubic,
-                              width: w,
-                              height: h,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  _videoRadius,
-                                ),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.14)
-                                      : Colors.black.withValues(alpha: 0.10),
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: isDark ? 0.40 : 0.14,
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Center(
+                              child: Opacity(
+                                opacity: _incomingFlight ? 0 : 1,
+                                child: AnimatedContainer(
+                                  key: _videoKey,
+                                  duration: const Duration(milliseconds: 320),
+                                  curve: Curves.easeOutCubic,
+                                  width: w,
+                                  height: h,
+                                  padding: EdgeInsets.all(bezelPad),
+                                  decoration: BoxDecoration(
+                                    color: isPortraitFrame
+                                        ? const Color(0xFF141619)
+                                        : null,
+                                    borderRadius: BorderRadius.circular(
+                                      outerRadius,
                                     ),
-                                    blurRadius: 28,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: isDark ? 0.20 : 0.06,
+                                    border: Border.all(
+                                      color: isPortraitFrame
+                                          ? (isDark
+                                                ? const Color(0xFF3A3F47)
+                                                : const Color(0xFFC8CDD3))
+                                          : (isDark
+                                                ? Colors.white.withValues(
+                                                    alpha: 0.14,
+                                                  )
+                                                : Colors.black.withValues(
+                                                    alpha: 0.10,
+                                                  )),
+                                      width: 1.5,
                                     ),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: isDark ? 0.44 : 0.18,
+                                        ),
+                                        blurRadius: 28,
+                                        offset: const Offset(0, 12),
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: isDark ? 0.22 : 0.08,
+                                        ),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  _videoRadius,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      innerRadius,
+                                    ),
+                                    child: _buildVideo(posterUrl),
+                                  ),
                                 ),
-                                child: _buildVideo(posterUrl),
                               ),
                             ),
-                          ),
+                            if (!_ended && _initialized && c != null)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: AnimatedOpacity(
+                                  opacity: _showControls ? 1 : 0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: IgnorePointer(
+                                    ignoring: !_showControls,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(18),
+                                      child: _SheetVideoControls(
+                                        copy: _copy,
+                                        controller: c,
+                                        onTogglePlayPause: () =>
+                                            unawaited(_togglePlayPause()),
+                                        onBack10: () => unawaited(
+                                          _seekBy(const Duration(seconds: -10)),
+                                        ),
+                                        onForward10: () => unawaited(
+                                          _seekBy(const Duration(seconds: 10)),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         );
                       },
                     ),
@@ -998,28 +1051,6 @@ class _UnderstandUpscWarsSheetState
                   playedColor: AppColors.primary,
                   bufferedColor: Colors.white.withValues(alpha: 0.3),
                   backgroundColor: Colors.white.withValues(alpha: 0.14),
-                ),
-              ),
-            ),
-          ),
-        if (!_ended)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AnimatedOpacity(
-              opacity: _showControls ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: IgnorePointer(
-                ignoring: !_showControls,
-                child: _SheetVideoControls(
-                  copy: _copy,
-                  controller: c,
-                  onTogglePlayPause: () => unawaited(_togglePlayPause()),
-                  onBack10: () =>
-                      unawaited(_seekBy(const Duration(seconds: -10))),
-                  onForward10: () =>
-                      unawaited(_seekBy(const Duration(seconds: 10))),
                 ),
               ),
             ),
