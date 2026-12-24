@@ -14,7 +14,9 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/widgets/contact_us_entry.dart';
 import '../../../shared/widgets/natural_height_card_grid.dart';
 import '../../../shared/widgets/reveal_selected_in_row.dart';
+import '../../../shared/widgets/topic_icon.dart';
 import '../../practice_tests/domain/practice_scope.dart';
+import '../../practice_tests/domain/practice_topic_visual.dart';
 import '../../practice_tests/providers/practice_catalog_provider.dart';
 import '../providers/subject_detail_providers.dart';
 import '../../../l10n/l10n.dart';
@@ -480,6 +482,9 @@ class _TopicCard extends StatelessWidget {
         ? 0.0
         : (progress.testsDone / progress.testsTotal).clamp(0.0, 1.0);
     final started = progress.testsDone > 0;
+    final subjectAccent =
+        SubjectConstants.bySlug(subject)?.accentColor ?? AppColors.primary;
+    final visual = practiceTopicVisual(topic.topic, isDark: isDark);
 
     return Material(
       color: AppColors.transparent,
@@ -496,72 +501,112 @@ class _TopicCard extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
+              AppSpacing.md,
               AppSpacing.md,
               AppSpacing.sm,
               AppSpacing.md,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        topic.displayName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.label().copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                          height: 1.25,
-                        ),
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        subjectAccent.withValues(alpha: isDark ? 0.24 : 0.12),
+                        subjectAccent.withValues(alpha: isDark ? 0.10 : 0.04),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: subjectAccent.withValues(
+                        alpha: isDark ? 0.28 : 0.14,
                       ),
+                      width: 0.5,
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      color: scheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: LinearProgressIndicator(
-                    value: fraction,
-                    minHeight: 4,
-                    backgroundColor: isDark
-                        ? AppColors.gray800
-                        : AppColors.gray50,
-                    color: AppColors.primary,
+                  ),
+                  alignment: Alignment.center,
+                  child: TopicIcon(
+                    topicKey: topic.topic,
+                    color: isDark
+                        ? Color.lerp(subjectAccent, AppColors.onPrimary, 0.35)!
+                        : subjectAccent,
+                    fallbackIcon: visual.icon,
+                    size: 50,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    _TopicStat(
-                      value: pct(progress.completionPercent),
-                      label: context.l10n.topicStatComplete,
-                      valueColor: started
-                          ? AppColors.primary
-                          : scheme.onSurface,
-                    ),
-                    const SizedBox(width: AppSpacing.xxl),
-                    _TopicStat(
-                      value: testsValue,
-                      label: context.l10n.topicStatTestsDone,
-                      valueColor: scheme.onSurface,
-                    ),
-                    const SizedBox(width: AppSpacing.xxl),
-                    _TopicStat(
-                      value: pct(progress.accuracyPercent),
-                      label: context.l10n.topicStatAccuracy,
-                      valueColor: _accuracyColor(progress.accuracyPercent),
-                    ),
-                  ],
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              topic.displayName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.label().copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            color: scheme.onSurfaceVariant,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: LinearProgressIndicator(
+                          value: fraction,
+                          minHeight: 4,
+                          backgroundColor: isDark
+                              ? AppColors.gray800
+                              : AppColors.gray50,
+                          color: subjectAccent,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          _TopicStat(
+                            value: pct(progress.completionPercent),
+                            label: context.l10n.topicStatComplete,
+                            valueColor: started
+                                ? subjectAccent
+                                : scheme.onSurface,
+                          ),
+                          const SizedBox(width: AppSpacing.lg),
+                          _TopicStat(
+                            value: testsValue,
+                            label: context.l10n.topicStatTestsDone,
+                            valueColor: scheme.onSurface,
+                          ),
+                          const SizedBox(width: AppSpacing.lg),
+                          _TopicStat(
+                            value: pct(progress.accuracyPercent),
+                            label: context.l10n.topicStatAccuracy,
+                            valueColor: _accuracyColor(
+                              progress.accuracyPercent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

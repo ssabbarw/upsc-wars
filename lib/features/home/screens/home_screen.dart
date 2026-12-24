@@ -53,6 +53,7 @@ import '../../../core/providers/home_page_video_provider.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
+import '../../../shared/widgets/subject_icon.dart';
 import '../widgets/activation_journey_card.dart';
 import '../widgets/daily_ca_home_card.dart';
 import '../widgets/home_practice_section.dart';
@@ -962,15 +963,17 @@ int subjectGridColumns(double gridWidth) {
 double subjectCardAspectRatio(double gridWidth, TextScaler textScaler) {
   const preferred = 2.35;
   // Wide grids would otherwise make tall, mostly empty cards.
-  const maxHeight = 84.0;
+  const maxHeight = 92.0;
   final columns = subjectGridColumns(gridWidth);
   final cardWidth = (gridWidth - AppSpacing.sm * (columns - 1)) / columns;
   if (cardWidth <= 0) return preferred;
 
   const lineHeight = 1.25;
   final textBlock =
-      textScaler.scale(12) * lineHeight + 2 + textScaler.scale(11) * lineHeight;
-  const iconExtent = 36.0;
+      textScaler.scale(12) * lineHeight * 2 +
+      2 +
+      textScaler.scale(11) * lineHeight;
+  const iconExtent = 48.0;
   final content = textBlock > iconExtent ? textBlock : iconExtent;
   final minHeight = content + AppSpacing.md * 2 + 4;
   final preferredHeight = cardWidth / preferred;
@@ -1075,7 +1078,7 @@ class _SubjectCard extends ConsumerWidget {
         child: Ink(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+            horizontal: AppSpacing.sm + 2,
             vertical: AppSpacing.md,
           ),
           decoration: BoxDecoration(
@@ -1095,14 +1098,21 @@ class _SubjectCard extends ConsumerWidget {
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: isDark ? 0.25 : 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 20, color: accent),
+                child: SubjectIcon(
+                  subjectSlug: info.subject,
+                  color: isDark
+                      ? Color.lerp(accent, AppColors.onPrimary, 0.35)!
+                      : accent,
+                  fallbackIcon: icon,
+                  size: 36,
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -1111,17 +1121,31 @@ class _SubjectCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      info.displayName,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                      style: AppTextStyles.labelSm().copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
+                    if (info.displayName.contains(' '))
+                      Text(
+                        info.displayName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelSm().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                        ),
+                      )
+                    else
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          info.displayName,
+                          maxLines: 1,
+                          style: AppTextStyles.labelSm().copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                          ),
+                        ),
                       ),
-                    ),
                     if (progress != null && progress.testsTotal > 0) ...[
                       const SizedBox(height: 2),
                       Text(

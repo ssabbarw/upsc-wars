@@ -100,5 +100,14 @@ flutter:
     - assets/images/
     - assets/images/onboarding/
     - assets/images/daily_war/badges/
+    - assets/images/subjects/
+    - assets/images/topics/ancient_history/
+    - assets/images/topics/medieval_history/
+    - assets/images/topics/modern_history/
+    - assets/images/topics/art_and_culture/
+    - assets/images/topics/geography/
+    - assets/images/topics/environment/
+    - assets/images/topics/polity/
+    - assets/images/topics/economy/
     - assets/mini_games/
     - google_fonts/

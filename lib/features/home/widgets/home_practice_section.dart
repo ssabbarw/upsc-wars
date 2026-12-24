@@ -15,7 +15,10 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/reveal_selected_in_row.dart';
+import '../../../shared/widgets/subject_icon.dart';
+import '../../../shared/widgets/topic_icon.dart';
 import '../../practice_tests/domain/practice_scope.dart';
+import '../../practice_tests/domain/practice_topic_visual.dart';
 import '../../practice_tests/providers/practice_catalog_provider.dart';
 import '../../practice_tests/widgets/practice_test_tile.dart';
 import '../providers/home_practice_providers.dart';
@@ -236,6 +239,13 @@ class HomePracticeSection extends HookConsumerWidget {
                 ),
                 child: Row(
                   children: [
+                    SubjectIcon(
+                      subjectSlug: subject,
+                      color: accent,
+                      fallbackIcon: selectedDef.materialIcon,
+                      size: 22,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
                     Flexible(
                       child: Text(
                         selectedDef.displayName,
@@ -381,45 +391,63 @@ class _SubjectPills extends HookWidget {
     SubjectDefinition def,
   ) {
     final isSelected = def.slug == selected;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconColor = isSelected
+        ? AppColors.onPrimary
+        : isDark
+        ? Color.lerp(def.accentColor, AppColors.onPrimary, 0.35)!
+        : def.accentColor;
+
     return Material(
       color: AppColors.transparent,
       child: InkWell(
         onTap: () => onSelected(def.slug),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Ink(
+          width: 96,
+          height: 92,
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+            horizontal: AppSpacing.xs + 2,
             vertical: AppSpacing.sm,
           ),
           decoration: BoxDecoration(
             color: isSelected ? def.accentColor : scheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
               color: isSelected ? def.accentColor : borderColor,
-              width: 0.5,
+              width: isSelected ? 1 : 0.5,
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (!isSelected) ...[
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: def.accentColor,
-                    shape: BoxShape.circle,
-                  ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.onPrimary.withValues(alpha: 0.18)
+                      : def.accentColor.withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                const SizedBox(width: AppSpacing.xs + 1),
-              ],
+                alignment: Alignment.center,
+                child: SubjectIcon(
+                  subjectSlug: def.slug,
+                  color: iconColor,
+                  fallbackIcon: def.materialIcon,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 def.displayName,
-                style: AppTextStyles.labelSm().copyWith(
-                  color: isSelected
-                      ? AppColors.onPrimary
-                      : scheme.onSurfaceVariant,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.caption().copyWith(
+                  color: isSelected ? AppColors.onPrimary : scheme.onSurface,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  height: 1.15,
                 ),
               ),
             ],
@@ -503,6 +531,8 @@ class _TopicRow extends ConsumerWidget {
     final cards = <Widget>[
       _TopicCard(
         title: context.l10n.homeSubjectAllTests(subjectLabel),
+        subject: subject,
+        topicKey: null,
         progress: catalog.progressFor(subjectScope),
         next: nextPracticeTest(catalog.testsFor(subjectScope)),
         borderColor: borderColor,
@@ -522,6 +552,8 @@ class _TopicRow extends ConsumerWidget {
       for (final topic in ordered)
         _TopicCard(
           title: nameOf(topic),
+          subject: subject,
+          topicKey: topic,
           progress: progress[topic] ?? PracticeScopeProgress.empty,
           next: nextPracticeTest(topics[topic]!),
           borderColor: borderColor,
@@ -555,6 +587,8 @@ class _TopicRow extends ConsumerWidget {
 class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.title,
+    required this.subject,
+    required this.topicKey,
     required this.progress,
     required this.next,
     required this.borderColor,
@@ -563,10 +597,12 @@ class _TopicCard extends StatelessWidget {
     required this.onAllDone,
   });
 
-  static const double height = 132;
-  static const double width = 176;
+  static const double height = 196;
+  static const double width = 184;
 
   final String title;
+  final String subject;
+  final String? topicKey;
   final PracticeScopeProgress progress;
   final PracticeTest? next;
   final Color borderColor;
@@ -588,6 +624,9 @@ class _TopicCard extends StatelessWidget {
         : test.inProgressSessionId != null
         ? l10n.homeTopicResume(test.number)
         : l10n.homeTopicNextTest(test.number);
+    final iconColor = isDark
+        ? Color.lerp(accent, AppColors.onPrimary, 0.35)!
+        : accent;
 
     return Material(
       color: AppColors.transparent,
@@ -602,7 +641,7 @@ class _TopicCard extends StatelessWidget {
         },
         child: Ink(
           width: width,
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
             color: scheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -611,62 +650,105 @@ class _TopicCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.label().copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
+              Container(
+                height: 76,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      accent.withValues(alpha: isDark ? 0.22 : 0.11),
+                      accent.withValues(alpha: isDark ? 0.10 : 0.04),
+                    ],
                   ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-              ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: LinearProgressIndicator(
-                  value: fraction,
-                  minHeight: 4,
-                  backgroundColor: isDark
-                      ? AppColors.gray800
-                      : AppColors.gray50,
-                  color: accent,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                l10n.practiceTestsProgress(
-                  progress.testsDone,
-                  progress.testsTotal,
-                ),
-                maxLines: 1,
-                style: AppTextStyles.caption().copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      action,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.labelSm().copyWith(
-                        color: test == null ? AppColors.correct : accent,
-                        fontWeight: FontWeight.w700,
+                alignment: Alignment.center,
+                child: topicKey == null
+                    ? SubjectIcon(
+                        subjectSlug: subject,
+                        color: iconColor,
+                        size: 56,
+                      )
+                    : TopicIcon(
+                        topicKey: topicKey!,
+                        color: iconColor,
+                        fallbackIcon: practiceTopicVisual(
+                          topicKey!,
+                          isDark: isDark,
+                        ).icon,
+                        size: 56,
                       ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.label().copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
                     ),
                   ),
-                  Icon(
-                    test == null
-                        ? Icons.check_rounded
-                        : Icons.arrow_forward_rounded,
-                    size: 14,
-                    color: test == null ? AppColors.correct : accent,
-                  ),
-                ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: LinearProgressIndicator(
+                        value: fraction,
+                        minHeight: 4,
+                        backgroundColor: isDark
+                            ? AppColors.gray800
+                            : AppColors.gray50,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        Text(
+                          l10n.practiceTestsProgress(
+                            progress.testsDone,
+                            progress.testsTotal,
+                          ),
+                          maxLines: 1,
+                          style: AppTextStyles.caption().copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const Spacer(),
+                        Flexible(
+                          child: Text(
+                            action,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.labelSm().copyWith(
+                              color: test == null ? AppColors.correct : accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          test == null
+                              ? Icons.check_rounded
+                              : Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: test == null ? AppColors.correct : accent,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

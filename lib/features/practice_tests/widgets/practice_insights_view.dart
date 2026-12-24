@@ -11,6 +11,8 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/subject_icon.dart';
+import '../../../shared/widgets/topic_icon.dart';
 import '../../weak_areas/widgets/trap_info_button.dart';
 import '../../weak_areas/widgets/trap_pattern_visual.dart';
 import '../domain/practice_scope.dart';
@@ -840,14 +842,26 @@ class _TopicRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: visual.accent.withValues(alpha: isDark ? 0.25 : 0.12),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             alignment: Alignment.center,
-            child: Icon(visual.icon, size: 22, color: visual.accent),
+            child: subjectRow
+                ? SubjectIcon(
+                    subjectSlug: topic.topicKey,
+                    color: visual.accent,
+                    fallbackIcon: visual.icon,
+                    size: 34,
+                  )
+                : TopicIcon(
+                    topicKey: topic.topicKey,
+                    color: visual.accent,
+                    fallbackIcon: visual.icon,
+                    size: 34,
+                  ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
