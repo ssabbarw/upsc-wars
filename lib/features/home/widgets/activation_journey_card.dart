@@ -20,12 +20,21 @@ import '../../../l10n/l10n.dart';
 
 /// START HERE — cold-start card until the demo test is done.
 class ActivationJourneyCard extends HookConsumerWidget {
-  const ActivationJourneyCard({super.key, required this.state, this.onDismiss});
+  const ActivationJourneyCard({
+    super.key,
+    required this.state,
+    this.onDismiss,
+    this.beforeDemo,
+  });
 
   final HomeActivationJourneyState state;
 
   /// When set (Understand section), X uses two-strike dismiss instead of snooze.
   final VoidCallback? onDismiss;
+
+  /// Optional gate run before the demo starts (e.g. explainer-video sheet).
+  /// Returning `false` aborts the demo launch.
+  final Future<bool> Function()? beforeDemo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,6 +73,11 @@ class ActivationJourneyCard extends HookConsumerWidget {
     final showClose = onDismiss != null || state.canSnoozeChecklist;
 
     Future<void> attemptDemo() async {
+      final gate = beforeDemo;
+      if (gate != null) {
+        final ok = await gate();
+        if (!ok || !context.mounted) return;
+      }
       unawaited(
         Analytics.track(
           ref,
@@ -194,16 +208,26 @@ class SoftDemoRow extends ConsumerWidget {
     super.key,
     required this.borderColor,
     required this.onDismiss,
+    this.beforeDemo,
   });
 
   final Color borderColor;
   final VoidCallback onDismiss;
+
+  /// Optional gate run before the demo starts (e.g. explainer-video sheet).
+  /// Returning `false` aborts the demo launch.
+  final Future<bool> Function()? beforeDemo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
 
     Future<void> openDemo() async {
+      final gate = beforeDemo;
+      if (gate != null) {
+        final ok = await gate();
+        if (!ok || !context.mounted) return;
+      }
       unawaited(
         Analytics.track(
           ref,

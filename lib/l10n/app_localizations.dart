@@ -11254,7 +11254,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeStart.
   ///
   /// In en, this message translates to:
-  /// **'Start Today\'s CA'**
+  /// **'Start'**
   String get dcaHomeStart;
 
   /// No description provided for @dcaHomeDoneTitle.

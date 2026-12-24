@@ -6864,7 +6864,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeStart => 'Start Today\'s CA';
+  String get dcaHomeStart => 'Start';
 
   @override
   String dcaHomeDoneTitle(int score, int total) {

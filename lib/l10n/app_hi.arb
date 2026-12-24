@@ -1859,7 +1859,7 @@
   "dcaHomeLiveTitle": "आज का paper live है",
   "dcaHomeMeta": "5–10 MCQs · ~5 मिनट",
   "dcaHomeLiveFor": "अभी {time} और live",
-  "dcaHomeStart": "आज का CA शुरू करें",
+  "dcaHomeStart": "शुरू करें",
   "dcaHomeDoneTitle": "आपका स्कोर: {score}/{total}",
   "dcaHomeDoneTitleNoScore": "आज का पेपर",
   "dcaHomeNextIn": "अगला paper {time} में",

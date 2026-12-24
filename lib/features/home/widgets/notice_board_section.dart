@@ -5,6 +5,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/providers/app_language_helpers.dart';
 import '../../../core/review/app_review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -153,6 +154,10 @@ class _NoticeBoardContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final lang = watchAppLanguage(ref);
+    final resolvedTitle = notice.resolveTitle(lang);
+    final resolvedHtml = notice.resolveHtml(lang);
+    final resolvedCtaLabel = notice.resolveCtaLabel(lang);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +168,7 @@ class _NoticeBoardContent extends ConsumerWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
-                notice.title,
+                resolvedTitle,
                 style: AppTextStyles.h2().copyWith(
                   color: scheme.onSurface,
                   fontWeight: FontWeight.w700,
@@ -174,7 +179,7 @@ class _NoticeBoardContent extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         HtmlWidget(
-          LongHtmlDocument.forHtmlWidget(notice.html),
+          LongHtmlDocument.forHtmlWidget(resolvedHtml),
           textStyle: AppTextStyles.bodyMd().copyWith(color: scheme.onSurface),
           customStylesBuilder: (element) {
             if (element.localName == 'title' || element.localName == 'head') {
@@ -197,7 +202,7 @@ class _NoticeBoardContent extends ConsumerWidget {
             width: double.infinity,
             child: FilledButton(
               onPressed: () => _handleCta(ref),
-              child: Text(notice.effectiveCtaLabel),
+              child: Text(resolvedCtaLabel),
             ),
           ),
         ],

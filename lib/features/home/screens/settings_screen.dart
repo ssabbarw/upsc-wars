@@ -268,6 +268,16 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   if (isSuperUser)
                     _NavTile(
+                      icon: Icons.campaign_outlined,
+                      iconBg: Color(0xFFE6F1FB),
+                      iconColor: Color(0xFF185FA5),
+                      title: 'Notice Board',
+                      subtitle:
+                          'Post or edit home Notice Board messages & bell alerts',
+                      onTap: () => context.push('/internal/notice-board'),
+                    ),
+                  if (isSuperUser)
+                    _NavTile(
                       icon: Icons.card_giftcard_rounded,
                       iconBg: Color(0xFFE1F5EE),
                       iconColor: Color(0xFF0F6E56),

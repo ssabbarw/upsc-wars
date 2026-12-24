@@ -43,13 +43,10 @@ import '../providers/today_hub_provider.dart';
 import '../providers/today_hero_intent_provider.dart';
 import '../domain/daily_streak_service.dart';
 import '../domain/today_hero.dart';
-import '../../../shared/widgets/push_denied_banner.dart';
-import '../../../shared/theme/dark_mode_toggle.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_update_kill_switch_overlay.dart';
 import '../../../shared/widgets/content_language_picker.dart';
 import '../../../shared/widgets/en_hi_language_toggle.dart';
-import '../../../core/providers/home_page_video_provider.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
@@ -370,11 +367,6 @@ class HomeScreen extends HookConsumerWidget {
                                                 firstName,
                                               ))
                                       : greeting;
-                                  final subtitle = !journeyActive
-                                      ? userName
-                                      : (journey?.demoInProgress ?? false)
-                                      ? context.l10n.homeResumeDemoTest
-                                      : context.l10n.homeStartWithDemoTest;
                                   return Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -385,12 +377,14 @@ class HomeScreen extends HookConsumerWidget {
                                           color: scheme.onSurface,
                                         ),
                                       ),
-                                      Text(
-                                        subtitle,
-                                        style: AppTextStyles.bodySm().copyWith(
-                                          color: scheme.onSurfaceVariant,
+                                      if (!journeyActive)
+                                        Text(
+                                          userName,
+                                          style: AppTextStyles.bodySm()
+                                              .copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
                                         ),
-                                      ),
                                     ],
                                   );
                                 },
@@ -400,35 +394,6 @@ class HomeScreen extends HookConsumerWidget {
                         ),
                       ),
                       NoticeBoardBellButton(borderColor: borderColor),
-                      Material(
-                        color: AppColors.transparent,
-                        child: InkWell(
-                          onTap: () async {
-                            await setDarkModeEnabled(
-                              ref: ref,
-                              darkModeEnabled: !isDark,
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            margin: const EdgeInsets.only(right: AppSpacing.sm),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              border: Border.all(
-                                color: borderColor,
-                                width: 0.5,
-                              ),
-                            ),
-                            child: Icon(
-                              isDark ? Icons.dark_mode : Icons.light_mode,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
                       EnHiLanguageToggle(
                         language: watchAppLanguage(ref),
                         borderColor: borderColor,
@@ -438,6 +403,7 @@ class HomeScreen extends HookConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
+                  _RightNowSection(borderColor: borderColor),
                   const PrelimsCountdownCard(),
                   const SizedBox(height: AppSpacing.md),
                   const SoftUpdateBanner(),
@@ -445,7 +411,6 @@ class HomeScreen extends HookConsumerWidget {
                   const DailyCaHomeCard(),
                   HomeContinueCard(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.md),
-                  _RightNowSection(borderColor: borderColor),
                   _PracticeUnit(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.lg),
                   const TodayQueueStrip(),
@@ -497,7 +462,9 @@ class HomeScreen extends HookConsumerWidget {
   }
 }
 
-/// Home onboarding tips: push permission, promo video, and the demo START HERE.
+/// Home onboarding tips: the demo START HERE. The explainer video no
+/// longer sits inline — it gates the demo launch (see
+/// [showUnderstandVideoGateSheet]).
 class _RightNowSection extends ConsumerWidget {
   const _RightNowSection({required this.borderColor});
 
@@ -513,27 +480,10 @@ class _RightNowSection extends ConsumerWidget {
     // value — otherwise sibling items flash away with the dismissed one.
     // Session hide is applied here too so items vanish instantly (FutureProviders
     // that also watch session still lag one async tick).
-    final pushEligible =
-        ref.watch(pushDeniedBannerVisibleProvider).value ?? false;
-    final videoPayload = ref.watch(homePageVideoVisibleProvider).value;
     final journey = ref.watch(homeActivationJourneyProvider).value;
     final demoEligible = journey?.shouldShowChecklist ?? false;
     final softDemoEligible = journey?.showSoftDemoRow ?? false;
 
-    final pushVisible =
-        pushEligible &&
-        !isUnderstandHomeHidden(
-          prefs,
-          sessionHidden,
-          UnderstandHomeDismissKeys.push,
-        );
-    final videoVisible =
-        videoPayload != null &&
-        !isUnderstandHomeHidden(
-          prefs,
-          sessionHidden,
-          UnderstandHomeDismissKeys.video(videoPayload.version),
-        );
     final demoNotDismissed = !isUnderstandHomeHidden(
       prefs,
       sessionHidden,
@@ -542,7 +492,7 @@ class _RightNowSection extends ConsumerWidget {
     final demoVisible = demoEligible && demoNotDismissed;
     final softDemoVisible = softDemoEligible && demoNotDismissed;
 
-    if (!pushVisible && !videoVisible && !demoVisible && !softDemoVisible) {
+    if (!demoVisible && !softDemoVisible) {
       return const SizedBox.shrink();
     }
 
@@ -572,21 +522,17 @@ class _RightNowSection extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            if (pushVisible) const PushDeniedBanner(compact: true),
-            if (videoVisible) ...[
-              HomePageVideoBanner(borderColor: borderColor),
-              if (demoVisible || softDemoVisible)
-                const SizedBox(height: AppSpacing.sm),
-            ],
             if (demoVisible && journey != null)
               ActivationJourneyCard(
                 state: journey,
+                beforeDemo: () => showUnderstandVideoGateSheet(context, ref),
                 onDismiss: () =>
                     unawaited(showDemoDismissPitchSheet(context, ref)),
               )
             else if (softDemoVisible)
               SoftDemoRow(
                 borderColor: borderColor,
+                beforeDemo: () => showUnderstandVideoGateSheet(context, ref),
                 onDismiss: () =>
                     unawaited(showDemoDismissPitchSheet(context, ref)),
               ),

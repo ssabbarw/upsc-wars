@@ -13,7 +13,15 @@ part 'home_page_video_provider.g.dart';
 
 /// Remote Config key; value is JSON:
 /// `{ "video_link": "https://...", "message": "...", "version": 1 }`
+///
+/// Optional: `title`, `cta_label`, `thumbnail_url`, `duration` (e.g. "1:20"),
+/// `orientation` (`auto` | `landscape` | `portrait`),
+/// `layout` (`hero` | `compact`).
 const homePageVideoRemoteConfigKey = 'home_page_video';
+
+enum HomePageVideoOrientation { auto, landscape, portrait }
+
+enum HomePageVideoLayout { hero, compact }
 
 /// Parsed [homePageVideoRemoteConfigKey] payload.
 final class HomePageVideoPayload {
@@ -21,11 +29,23 @@ final class HomePageVideoPayload {
     required this.videoUrl,
     required this.message,
     required this.version,
+    this.title = '',
+    this.ctaLabel = '',
+    this.thumbnailUrl,
+    this.duration = '',
+    this.orientation = HomePageVideoOrientation.auto,
+    this.layout = HomePageVideoLayout.hero,
   });
 
   final String videoUrl;
   final String message;
   final int version;
+  final String title;
+  final String ctaLabel;
+  final String? thumbnailUrl;
+  final String duration;
+  final HomePageVideoOrientation orientation;
+  final HomePageVideoLayout layout;
 
   static HomePageVideoPayload? tryParse(String raw) {
     final trimmed = raw.trim();
@@ -41,14 +61,44 @@ final class HomePageVideoPayload {
       final message = map['message'] is String
           ? map['message'] as String
           : '${map['message'] ?? ''}';
+      final thumb = _readString(map, 'thumbnail_url', 'thumbnailUrl');
+      final thumbUri = Uri.tryParse(thumb);
       return HomePageVideoPayload(
         videoUrl: link,
         message: message,
         version: version,
+        title: _readString(map, 'title', 'title'),
+        ctaLabel: _readString(map, 'cta_label', 'ctaLabel'),
+        thumbnailUrl:
+            thumbUri != null && thumbUri.hasScheme && thumbUri.hasAuthority
+            ? thumb
+            : null,
+        duration: _readString(map, 'duration', 'duration'),
+        orientation: switch (_readString(
+          map,
+          'orientation',
+          'orientation',
+        ).toLowerCase()) {
+          'landscape' || 'horizontal' => HomePageVideoOrientation.landscape,
+          'portrait' || 'vertical' => HomePageVideoOrientation.portrait,
+          _ => HomePageVideoOrientation.auto,
+        },
+        layout: _readString(map, 'layout', 'layout').toLowerCase() == 'compact'
+            ? HomePageVideoLayout.compact
+            : HomePageVideoLayout.hero,
       );
     } on Object {
       return null;
     }
+  }
+
+  static String _readString(
+    Map<String, dynamic> map,
+    String snakeKey,
+    String camelKey,
+  ) {
+    final v = map[snakeKey] ?? map[camelKey];
+    return v is String ? v.trim() : '';
   }
 
   static String? _readVideoLink(Map<String, dynamic> map) {
@@ -68,7 +118,7 @@ final class HomePageVideoPayload {
 
 /// Debug-only preview when RC is empty / invalid. Never used in release.
 const _debugHomePageVideoJson =
-    '{"video_link":"https://www.youtube.com/watch?v=qnNGelC7d14","message":"Watch this tip","version":100}';
+    '{"video_link":"https://www.youtube.com/shorts/H8pCsbqNLZE","title":"What is UPSC Wars?","message":"Watch this tip","duration":"1:00","version":101}';
 
 @Riverpod(keepAlive: true)
 Future<HomePageVideoPayload?> homePageVideoPayload(Ref ref) async {

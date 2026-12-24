@@ -67,7 +67,10 @@ class PrelimsCountdownCard extends HookWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -83,25 +86,26 @@ class PrelimsCountdownCard extends HookWidget {
               letterSpacing: 0.4,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 2),
           Text(
             context.l10n.pcUnits,
             textAlign: TextAlign.center,
             style: AppTextStyles.caption().copyWith(
               color: scheme.onSurfaceVariant,
+              fontSize: 11,
               letterSpacing: 0.3,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             timerLabel,
             textAlign: TextAlign.center,
             style: AppTextStyles.h1().copyWith(
               color: scheme.onSurface,
-              fontSize: 28,
+              fontSize: 22,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.5,
-              height: 1.15,
+              height: 1.1,
             ),
           ),
         ],
