@@ -68,7 +68,12 @@ class TestSessionState {
   /// Global count of scored attempts when this session was opened (+ local bumps).
   final int lifetimeScoredAttempts;
   final Set<String> weakTopicKeys;
+
+  /// Learning: option picked but not yet saved, while confidence is asked.
+  /// Still set (with [confidencePromptVisible] false) while the save runs.
   final String? pendingSelectedOption;
+
+  /// Inline confidence chips are showing under the options.
   final bool confidencePromptVisible;
   final bool preStartPaused;
 

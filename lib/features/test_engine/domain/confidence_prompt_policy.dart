@@ -1,3 +1,4 @@
+import 'package:upsc_wars/core/constants/question_source_constants.dart';
 import 'package:upsc_wars/core/domain/entities/test_question.dart';
 import 'package:upsc_wars/core/domain/entities/active_session.dart';
 import 'package:upsc_wars/core/providers/prefs_provider.dart';
@@ -22,6 +23,18 @@ abstract final class ConfidencePromptPolicy {
     required int lifetimeScoredAttempts,
     required Set<String> weakTopicKeys,
   }) {
+    // Current-affairs questions carry no static-bank subject/topic for
+    // danger-zone analysis, so confidence data has no use there.
+    if (question.sourceKind == QuestionSourceConstants.kindCurrentAffairs ||
+        session.subject == QuestionSourceConstants.dailyCaSessionSubject ||
+        session.topic == QuestionSourceConstants.subjectCaSessionTopic ||
+        session.analyticsFeatureKey ==
+            QuestionSourceConstants.analyticsDailyCurrentAffairs ||
+        session.analyticsFeatureKey ==
+            QuestionSourceConstants.analyticsDailyCurrentAffairsRevise) {
+      return false;
+    }
+
     if (!prefs.confidenceTrackingEnabled) return false;
 
     if (lifetimeScoredAttempts < earlyLearnerMaxScoredAttempts) return true;

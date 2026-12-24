@@ -1284,6 +1284,8 @@ class _BattleExplanationPanel extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           ExplanationCard(
+            questionUuid: question.uuid,
+            language: uiLanguage,
             translation: QuestionTranslation(
               finalExplanation: finalExplanation,
               statementAnalysis: statementAnalysis

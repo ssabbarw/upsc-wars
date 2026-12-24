@@ -629,6 +629,126 @@ exports.saveLongHtmlMessage = functions.https.onCall(async (data, context) => {
   return { ok: true, saved: true };
 });
 
+async function updateRemoteConfigNoticeBoardId(noticeId) {
+  const rc = admin.remoteConfig();
+  const template = await rc.getTemplate();
+  const value = String(noticeId || "").trim();
+
+  // Preserve existing parameter group (e.g. "Developer message") if present.
+  let updated = false;
+  const groups = template.parameterGroups || {};
+  for (const group of Object.values(groups)) {
+    if (group && group.parameters && group.parameters.notice_board_id) {
+      group.parameters.notice_board_id.defaultValue = { value };
+      updated = true;
+      break;
+    }
+  }
+  if (!updated) {
+    template.parameters = template.parameters || {};
+    template.parameters.notice_board_id = {
+      ...(template.parameters.notice_board_id || {}),
+      defaultValue: { value },
+      valueType: "STRING",
+    };
+  }
+  await rc.publishTemplate(template);
+}
+
+/**
+ * HTTPS callable `saveNoticeBoardMessage` — admin-only writer for
+ * `notice_board/{id}` and optional Remote Config `notice_board_id` publish.
+ */
+exports.saveNoticeBoardMessage = functions.https.onCall(
+  async (data, context) => {
+    const email = requireBroadcastAdmin(context);
+
+    const idRaw = data && typeof data.id === "string" ? data.id.trim() : "";
+    if (!idRaw || idRaw.includes("/") || idRaw.length > 64) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "A valid document id is required.",
+      );
+    }
+
+    const cleanStr = (v, max) =>
+      typeof v === "string" ? v.trim().slice(0, max) : "";
+
+    const html = clipAnnouncementHtml(data && data.html);
+    const htmlHi = clipAnnouncementHtml(data && data.html_hi);
+    if (!html && !htmlHi) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "At least one of html or html_hi is required.",
+      );
+    }
+
+    const title = cleanStr(data && data.title, 120);
+    const titleHi = cleanStr(data && data.title_hi, 120);
+    const link = cleanStr(data && data.link, 500);
+    const linkIos = cleanStr(data && data.link_ios, 500);
+    const ctaLabel = cleanStr(data && data.cta_label, 60);
+    const ctaLabelHi = cleanStr(data && data.cta_label_hi, 60);
+    const type =
+      cleanStr(data && data.type, 20).toLowerCase() === "review"
+        ? "review"
+        : "";
+    const bell = Boolean(data && data.bell);
+    const publish = Boolean(data && data.publishToRemoteConfig);
+
+    const payload = {
+      html,
+      html_hi: htmlHi,
+      title,
+      title_hi: titleHi,
+      link,
+      link_ios: linkIos,
+      cta_label: ctaLabel,
+      cta_label_hi: ctaLabelHi,
+      type,
+      bell,
+      updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_by: email,
+    };
+
+    await admin
+      .firestore()
+      .collection("notice_board")
+      .doc(idRaw)
+      .set(payload, { merge: true });
+
+    let published = false;
+    if (publish) {
+      await updateRemoteConfigNoticeBoardId(idRaw);
+      published = true;
+    }
+
+    functions.logger.info("saveNoticeBoardMessage: saved", {
+      email,
+      id: idRaw,
+      published,
+    });
+    return { ok: true, id: idRaw, published };
+  },
+);
+
+/**
+ * HTTPS callable `setActiveNoticeBoardId` — sets Remote Config
+ * `notice_board_id` (pass "" or "0" to hide the Notice Board).
+ */
+exports.setActiveNoticeBoardId = functions.https.onCall(
+  async (data, context) => {
+    const email = requireBroadcastAdmin(context);
+    const idRaw = data && typeof data.id === "string" ? data.id.trim() : "";
+    await updateRemoteConfigNoticeBoardId(idRaw);
+    functions.logger.info("setActiveNoticeBoardId: updated", {
+      email,
+      id: idRaw,
+    });
+    return { ok: true, id: idRaw };
+  },
+);
+
 /**
  * HTTPS callable `sendBroadcastAnnouncement` — admin tray notification.
  * Does **not** write long HTML unless `saveHtml` is true.

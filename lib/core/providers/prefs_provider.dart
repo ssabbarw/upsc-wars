@@ -29,6 +29,9 @@ abstract final class PrefKeys {
 
   /// Last practice season year whose reshuffle notice was handled.
   static const practiceSeasonNotice = 'practice_season_notice';
+
+  /// Last Notice Board document ID whose bell notification was opened.
+  static const noticeBoardSeenId = 'notice_board_seen_id_v1';
   static const darkModeEnabled = 'dark_mode_enabled';
 
   /// Android persistent status-bar style prelims countdown (days only).
@@ -55,9 +58,16 @@ abstract final class PrefKeys {
   static const patternInterruptOnboardingSeen =
       'pattern_interrupt_onboarding_seen_v1';
 
-  /// After onboarding, fire the OS notification permission dialog once on home.
-  static const pushPermissionPromptPendingAfterOnboardingV1 =
+  /// After onboarding, run the one-time home step (language fallback) once.
+  /// Key name predates the step; it no longer triggers a push prompt.
+  static const postOnboardingHomeStepPendingV1 =
       'push_permission_prompt_pending_after_onboarding_v1';
+
+  /// Local calendar day (yyyy-MM-dd) of the first Home visit on this device.
+  static const firstHomeVisitDayV1 = 'first_home_visit_day_v1';
+
+  /// The return-visit (second day) permission sheet has been offered once.
+  static const returnVisitPushAskShownV1 = 'return_visit_push_ask_shown_v1';
 
   /// OS dialog returned denied. The home banner covers this; do not ask again.
   static const pushPermissionExplicitlyDeniedV1 =
@@ -130,6 +140,9 @@ abstract final class PrefKeys {
   static const homePageVideoDismissedVersion =
       'home_page_video_dismissed_version_v1';
 
+  /// Explainer video IDs the user has finished watching.
+  static const watchedExplainerVideoIdsV1 = 'watched_explainer_video_ids_v1';
+
   /// JSON map of Understand-home dismiss keys → strike count (1 = soft, 2 = gone).
   static const understandHomeDismissCountsV1 =
       'understand_home_dismiss_counts_v1';
@@ -176,8 +189,14 @@ abstract final class PrefKeys {
   /// One-time: first time the user started a Memory Pairs match game.
   static const memoryPairsGamePlayedV1 = 'memory_pairs_game_played_v1';
 
-  /// One-time in-app rating/review prompt was already shown (never ask again).
+  /// One-time in-app rating/review prompt was already shown (legacy).
   static const appReviewPromptShownV1 = 'app_review_prompt_shown_v1';
+
+  /// Number of automatic native in-app review requests made.
+  static const appReviewPromptCountV1 = 'app_review_prompt_count_v1';
+
+  /// Epoch ms of the last automatic native in-app review request.
+  static const appReviewLastPromptAtMsV1 = 'app_review_last_prompt_at_ms_v1';
 
   /// Last applied `question_corrections/active.revision` from Firestore.
   static const questionCorrectionsRevision = 'question_corrections_revision_v1';
@@ -388,11 +407,24 @@ class PrefsService {
   set patternInterruptOnboardingSeen(bool v) =>
       _p.setBool(PrefKeys.patternInterruptOnboardingSeen, v);
 
-  bool get pushPermissionPromptPendingAfterOnboarding =>
-      _p.getBool(PrefKeys.pushPermissionPromptPendingAfterOnboardingV1) ??
-      false;
-  set pushPermissionPromptPendingAfterOnboarding(bool v) =>
-      _p.setBool(PrefKeys.pushPermissionPromptPendingAfterOnboardingV1, v);
+  bool get postOnboardingHomeStepPending =>
+      _p.getBool(PrefKeys.postOnboardingHomeStepPendingV1) ?? false;
+  set postOnboardingHomeStepPending(bool v) =>
+      _p.setBool(PrefKeys.postOnboardingHomeStepPendingV1, v);
+
+  String? get firstHomeVisitDay => _p.getString(PrefKeys.firstHomeVisitDayV1);
+  set firstHomeVisitDay(String? v) {
+    if (v == null) {
+      _p.remove(PrefKeys.firstHomeVisitDayV1);
+    } else {
+      _p.setString(PrefKeys.firstHomeVisitDayV1, v);
+    }
+  }
+
+  bool get returnVisitPushAskShown =>
+      _p.getBool(PrefKeys.returnVisitPushAskShownV1) ?? false;
+  set returnVisitPushAskShown(bool v) =>
+      _p.setBool(PrefKeys.returnVisitPushAskShownV1, v);
 
   bool get pushPermissionExplicitlyDenied =>
       _p.getBool(PrefKeys.pushPermissionExplicitlyDeniedV1) ?? false;
@@ -500,6 +532,12 @@ class PrefsService {
       _p.getInt(PrefKeys.homePageVideoDismissedVersion) ?? 0;
   set homePageVideoDismissedVersion(int v) =>
       _p.setInt(PrefKeys.homePageVideoDismissedVersion, v);
+
+  Set<String> get watchedExplainerVideoIds =>
+      (_p.getStringList(PrefKeys.watchedExplainerVideoIdsV1) ?? const [])
+          .toSet();
+  set watchedExplainerVideoIds(Set<String> ids) =>
+      _p.setStringList(PrefKeys.watchedExplainerVideoIdsV1, ids.toList());
 
   /// Strike counts for Understand UPSC Wars section / items (capped at 2).
   Map<String, int> get understandHomeDismissCounts {
@@ -666,6 +704,21 @@ class PrefsService {
       _p.getBool(PrefKeys.appReviewPromptShownV1) ?? false;
   set appReviewPromptShown(bool v) =>
       _p.setBool(PrefKeys.appReviewPromptShownV1, v);
+
+  int get appReviewPromptCount =>
+      _p.getInt(PrefKeys.appReviewPromptCountV1) ?? 0;
+  set appReviewPromptCount(int v) =>
+      _p.setInt(PrefKeys.appReviewPromptCountV1, v);
+
+  int? get appReviewLastPromptAtMs =>
+      _p.getInt(PrefKeys.appReviewLastPromptAtMsV1);
+  set appReviewLastPromptAtMs(int? v) {
+    if (v == null) {
+      _p.remove(PrefKeys.appReviewLastPromptAtMsV1);
+    } else {
+      _p.setInt(PrefKeys.appReviewLastPromptAtMsV1, v);
+    }
+  }
 
   bool get homeActivationComplete =>
       _p.getBool(PrefKeys.homeActivationCompleteV1) ?? false;

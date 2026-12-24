@@ -15,6 +15,8 @@ import '../../../core/domain/entities/session_result.dart';
 import '../../../core/domain/errors/app_errors.dart';
 import '../../../core/providers/catalog_providers.dart';
 import '../../../core/providers/prefs_provider.dart';
+import '../../../core/review/app_review_policy.dart';
+import '../../../core/review/app_review_service.dart';
 import '../../../core/deep_link/shared_session_firestore.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -183,6 +185,15 @@ class ResultsScreen extends ConsumerWidget {
           if (iso != null && iso.isNotEmpty) {
             unawaited(markDailyCaResultsOpened(ref, iso));
           }
+        }
+        if (result.accuracy >= AppReviewPolicy.minGoodAccuracyPct) {
+          unawaited(
+            ref
+                .read(appReviewServiceProvider)
+                .maybeRequestReview(
+                  trigger: AppReviewTrigger.testResultsGoodScore,
+                ),
+          );
         }
       }
       if (next.hasError) {

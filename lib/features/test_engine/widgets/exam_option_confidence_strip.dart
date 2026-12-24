@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/answer_confidence.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/providers/catalog_providers.dart';
@@ -9,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../l10n/l10n.dart';
 import '../providers/test_session_provider.dart';
 
 /// Optional confidence toggles under the selected option after the attempt is
@@ -47,6 +49,9 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (question.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
+      return const SizedBox.shrink();
+    }
     final prefs = ref.watch(prefsServiceProvider).value;
     if (prefs == null || !prefs.confidenceTrackingEnabled) {
       return const SizedBox.shrink();
@@ -154,6 +159,114 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
                     enabled: !interactionLocked,
                     onTap: () => toggle(AnswerConfidence.guessing),
                   ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Learning: confidence asked under the picked option before the answer is
+/// shown. A tier saves the pick with that confidence and reveals the answer.
+class PendingConfidenceStrip extends ConsumerWidget {
+  const PendingConfidenceStrip({super.key, required this.sessionId});
+
+  final String sessionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n = context.l10n;
+
+    void pick(String tier) {
+      ref
+          .read(testSessionProvider(sessionId).notifier)
+          .submitConfidenceForPending(tier);
+    }
+
+    Widget tier(
+      String id,
+      String label,
+      Color accent,
+      Color onSurface,
+      Color labelLight,
+      Color labelDark,
+    ) {
+      return Expanded(
+        child: _TierToggle(
+          label: label,
+          maxLines: 2,
+          selected: false,
+          accent: accent,
+          onSurface: onSurface,
+          labelUnselected: isDark ? labelDark : labelLight,
+          isDark: isDark,
+          enabled: true,
+          onTap: () => pick(id),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.testHowSure,
+            style: AppTextStyles.caption().copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.testHowSureInlineBody,
+            style: AppTextStyles.caption().copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                tier(
+                  AnswerConfidence.verySure,
+                  'Sure',
+                  AppColors.correct,
+                  AppColors.onPrimary,
+                  AppColors.correctText,
+                  AppColors.correctTextDark,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                tier(
+                  AnswerConfidence.somewhatSure,
+                  'Educated\nguess',
+                  AppColors.warning,
+                  Colors.white,
+                  AppColors.warningText,
+                  AppColors.warningTextDark,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                tier(
+                  AnswerConfidence.guessing,
+                  'Pure guess',
+                  AppColors.info,
+                  AppColors.onPrimary,
+                  AppColors.infoText,
+                  AppColors.infoTextDark,
                 ),
               ],
             ),

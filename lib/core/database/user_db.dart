@@ -122,7 +122,8 @@ class Sessions extends Table {
   TextColumn get seriesTestId => text().named('series_test_id').nullable()();
 
   /// Numbered practice test this session belongs to
-  /// (`2027/subject:Polity/03`). Null for drills, battles, and series tests.
+  /// (`2027/subject:Polity/t10-03`; `2027/subject:Polity/03` for the earlier
+  /// 25-question tests). Null for drills, battles, and series tests.
   TextColumn get practiceTestId =>
       text().named('practice_test_id').nullable()();
 
@@ -191,6 +192,28 @@ class Bookmarks extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// User-saved persistent highlights inside an explanation block.
+///
+/// Keyed by question (or, for Fomo Pulse shots without a question-bank uuid,
+/// the pulse id) + content language + explanation section. [startOffset] /
+/// [endOffset] are offsets in the displayed plain text (bold markers
+/// stripped); [highlightedText] plus the surrounding [prefixText] /
+/// [suffixText] context let a stored range be re-anchored if the underlying
+/// explanation text changes slightly between question-bank updates. No FK to
+/// [Questions] so non-bank content (pulse ids) can be highlighted too.
+class TextHighlights extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get questionUuid => text().named('question_uuid')();
+  TextColumn get language => text()();
+  TextColumn get section => text()();
+  IntColumn get startOffset => integer().named('start_offset')();
+  IntColumn get endOffset => integer().named('end_offset')();
+  TextColumn get highlightedText => text().named('highlighted_text')();
+  TextColumn get prefixText => text().named('prefix_text').nullable()();
+  TextColumn get suffixText => text().named('suffix_text').nullable()();
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
 }
 
 class RevisionQueue extends Table {
@@ -1034,6 +1057,86 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return out;
   }
 
+  /// Latest submitted attempt per question across practice tests under
+  /// [prefix] whose id does not contain [excludeIdTag]. Skipped questions count:
+  /// the user finished the test they sat in.
+  Future<Map<String, PracticeQuestionSeenRow>> latestPracticeAttemptsByPrefix(
+    String prefix, {
+    required String excludeIdTag,
+  }) async {
+    final rows = await customSelect(
+      '''
+      SELECT a.question_uuid AS question_uuid, a.status AS status,
+             s.id AS session_id, s.completed_at AS completed_at
+      FROM attempts a
+      INNER JOIN sessions s ON s.id = a.session_id
+      WHERE s.status = 'completed'
+        AND s.practice_test_id LIKE ?
+        AND s.practice_test_id NOT LIKE ?
+      ORDER BY s.completed_at DESC
+      ''',
+      variables: [
+        Variable.withString('$prefix%'),
+        Variable.withString('%/$excludeIdTag%'),
+      ],
+      readsFrom: {sessions, db.sessionQuestions},
+    ).get();
+    final out = <String, PracticeQuestionSeenRow>{};
+    for (final row in rows) {
+      final uuid = row.read<String>('question_uuid');
+      if (out.containsKey(uuid)) continue;
+      out[uuid] = PracticeQuestionSeenRow(
+        sessionId: row.read<String>('session_id'),
+        isCorrect: row.read<String>('status') == 'correct',
+        completedAt: _readSqlDateTime(row.data['completed_at']),
+      );
+    }
+    return out;
+  }
+
+  /// Subject of the most recently started numbered practice test.
+  Future<String?> latestPracticeTestSubject() async {
+    final row = await customSelect(
+      "SELECT subject FROM sessions "
+      "WHERE practice_test_id IS NOT NULL AND practice_test_id != '' "
+      "ORDER BY created_at DESC LIMIT 1",
+      readsFrom: {sessions},
+    ).getSingleOrNull();
+    return row?.read<String>('subject');
+  }
+
+  /// Newest in-progress session started after [since], skipping
+  /// [excludeFeatureKeys] and [excludeSubjects], with how many are answered.
+  Future<({Session session, int done})?> latestResumableSession({
+    required DateTime since,
+    required Set<String> excludeFeatureKeys,
+    required Set<String> excludeSubjects,
+  }) async {
+    final rows =
+        await (select(sessions)
+              ..where(
+                (t) =>
+                    t.status.equals('in_progress') &
+                    t.createdAt.isBiggerOrEqualValue(since),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+              ..limit(10))
+            .get();
+    for (final s in rows) {
+      if (excludeSubjects.contains(s.subject)) continue;
+      final key = s.analyticsFeatureKey;
+      if (key != null && excludeFeatureKeys.contains(key)) continue;
+      final doneRow = await customSelect(
+        "SELECT COUNT(*) AS c FROM attempts "
+        "WHERE session_id = ? AND status != 'unattempted'",
+        variables: [Variable.withString(s.id)],
+        readsFrom: {db.sessionQuestions},
+      ).getSingle();
+      return (session: s, done: doneRow.read<int?>('c') ?? 0);
+    }
+    return null;
+  }
+
   /// True when any submitted practice test belongs to [seasonYear].
   Future<bool> hasCompletedPracticeTestsForSeason(int seasonYear) async {
     final row = await customSelect(
@@ -1109,19 +1212,39 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return row.read<int?>('c') ?? 0;
   }
 
-  /// Completed sessions that should count toward first-test activation.
+  /// Completed non-CA sessions that should count toward first-test activation.
   ///
-  /// Debug [practice_demo_seed] rows fill Stats charts and must not hide
-  /// the post-onboarding demo CTA.
+  /// Excludes debug [practice_demo_seed] rows (which fill Stats charts) and
+  /// Current Affairs tests (which do not include confidence marking, so they
+  /// should not hide the demo test).
   Future<int> countCompletedSessionsForActivation() async {
     final row = await customSelect(
       "SELECT COUNT(*) AS c FROM sessions "
       "WHERE status = 'completed' "
+      "AND subject != 'daily_ca' "
+      "AND (topic IS NULL OR topic != 'current_affairs') "
       "AND (analytics_feature_key IS NULL "
-      "OR analytics_feature_key != 'practice_demo_seed')",
+      "OR analytics_feature_key NOT IN ("
+      "'practice_demo_seed', "
+      "'daily_current_affairs', "
+      "'daily_current_affairs_revise', "
+      "'subject_current_affairs'"
+      "))",
       readsFrom: {sessions},
     ).getSingle();
     return row.read<int?>('c') ?? 0;
+  }
+
+  /// Whether any session, finished or not, was started with one of [keys].
+  Future<bool> hasSessionWithFeatureKeys(List<String> keys) async {
+    if (keys.isEmpty) return false;
+    final row = await customSelect(
+      'SELECT COUNT(*) AS c FROM sessions '
+      'WHERE analytics_feature_key IN (${List.filled(keys.length, '?').join(', ')})',
+      variables: [for (final k in keys) Variable.withString(k)],
+      readsFrom: {sessions},
+    ).getSingle();
+    return (row.read<int?>('c') ?? 0) > 0;
   }
 
   /// Whether this PYQ 25-question pack has at least one completed session.
@@ -1536,6 +1659,18 @@ class PracticeTestCompletionRow {
   final DateTime? completedAt;
 }
 
+class PracticeQuestionSeenRow {
+  const PracticeQuestionSeenRow({
+    required this.sessionId,
+    required this.isCorrect,
+    required this.completedAt,
+  });
+
+  final String sessionId;
+  final bool isCorrect;
+  final DateTime? completedAt;
+}
+
 class ScoredSessionQuestionRow {
   const ScoredSessionQuestionRow({
     required this.questionUuid,
@@ -1585,6 +1720,52 @@ class BookmarksDao extends DatabaseAccessor<UserDatabase>
       'SELECT COUNT(*) AS c FROM bookmarks',
       readsFrom: {bookmarks},
     ).watchSingle().map((row) => row.read<int>('c'));
+  }
+}
+
+@DriftAccessor(tables: [TextHighlights])
+class TextHighlightsDao extends DatabaseAccessor<UserDatabase>
+    with _$TextHighlightsDaoMixin {
+  TextHighlightsDao(super.db);
+
+  Future<List<TextHighlight>> getByQuestionAndLanguage(
+    String questionUuid,
+    String language,
+  ) =>
+      (select(textHighlights)
+            ..where(
+              (t) =>
+                  t.questionUuid.equals(questionUuid) &
+                  t.language.equals(language),
+            )
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.section),
+              (t) => OrderingTerm.asc(t.startOffset),
+            ]))
+          .get();
+
+  Stream<List<TextHighlight>> watchByQuestionAndLanguage(
+    String questionUuid,
+    String language,
+  ) =>
+      (select(textHighlights)
+            ..where(
+              (t) =>
+                  t.questionUuid.equals(questionUuid) &
+                  t.language.equals(language),
+            )
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.section),
+              (t) => OrderingTerm.asc(t.startOffset),
+            ]))
+          .watch();
+
+  Future<int> insertHighlight(TextHighlightsCompanion row) =>
+      into(textHighlights).insert(row);
+
+  Future<int> deleteByIds(List<int> ids) {
+    if (ids.isEmpty) return Future.value(0);
+    return (delete(textHighlights)..where((t) => t.id.isIn(ids))).go();
   }
 }
 
@@ -1930,6 +2111,7 @@ class UserTopicStatsDao extends DatabaseAccessor<UserDatabase>
     SessionQuestions,
     QuestionAttemptRecords,
     Bookmarks,
+    TextHighlights,
     RevisionQueue,
     UserTopicStats,
     UserFeatureStats,
@@ -1944,6 +2126,7 @@ class UserTopicStatsDao extends DatabaseAccessor<UserDatabase>
     SessionQuestionsDao,
     QuestionAttemptRecordsDao,
     BookmarksDao,
+    TextHighlightsDao,
     RevisionQueueDao,
     UserTopicStatsDao,
     UserFeatureStatsDao,
@@ -1954,7 +2137,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase([QueryExecutor? executor]) : super(executor ?? _openUnifiedDb());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// True when [column] already exists on [table] (handles prebuilt DBs whose
   /// `user_version` lags behind the actual schema).
@@ -1988,6 +2171,10 @@ class UserDatabase extends _$UserDatabase {
       await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_sessions_practice_test '
         'ON sessions(practice_test_id)',
+      );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_text_highlights_question '
+        'ON text_highlights(question_uuid, language)',
       );
     },
     onUpgrade: (Migrator m, int from, int to) async {
@@ -2109,6 +2296,15 @@ class UserDatabase extends _$UserDatabase {
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_sessions_practice_test '
           'ON sessions(practice_test_id)',
+        );
+      }
+      if (from < 11) {
+        if (!await _sqliteTableExists('text_highlights')) {
+          await m.createTable(textHighlights);
+        }
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_text_highlights_question '
+          'ON text_highlights(question_uuid, language)',
         );
       }
     },

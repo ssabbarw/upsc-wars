@@ -44,6 +44,9 @@ class TestEngineRepositoryImpl implements TestEngineRepository {
 
   static const _uuid = Uuid();
 
+  /// Sessions with a submit currently in flight (exactly-once guard).
+  final Set<String> _submitsInFlight = {};
+
   @override
   Future<ActiveSession> loadSession(String sessionId) async {
     final ephemeral = DemoDiagnosticEphemeralStore.instance.peek(sessionId);
@@ -446,8 +449,24 @@ class TestEngineRepositoryImpl implements TestEngineRepository {
 
   @override
   Future<String> submitSession(String sessionId) async {
-    final sessionMeta = await _userDb.sessionsDao.getSessionById(sessionId);
+    // Exactly-once: manual double-taps, timer auto-submit, and rebuilds can
+    // all re-enter submit for the same session. Every re-entry used to
+    // re-fire completion analytics (GA4 showed ~130 `practice_test_complete`
+    // events per user) and double-count topic stats / revision-queue adds.
+    if (!_submitsInFlight.add(sessionId)) return sessionId;
+    try {
+      final sessionMeta = await _userDb.sessionsDao.getSessionById(sessionId);
+      if (sessionMeta?.status == 'completed') return sessionId;
+      return await _submitSessionOnce(sessionId, sessionMeta);
+    } finally {
+      _submitsInFlight.remove(sessionId);
+    }
+  }
 
+  Future<String> _submitSessionOnce(
+    String sessionId,
+    Session? sessionMeta,
+  ) async {
     final rows = await _userDb.sessionQuestionsDao.getSessionQuestionsOrdered(
       sessionId,
     );

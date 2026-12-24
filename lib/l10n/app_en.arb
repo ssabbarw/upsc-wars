@@ -330,6 +330,8 @@
   "homeQuestionsYouSaved": "Questions you saved",
   "activationStartHere": "START HERE",
   "activationTakeDemo": "Take the 5-minute demo test",
+  "activationSoftDemoTitle": "New to practice tests?",
+  "activationSoftDemoBody": "See how confidence + explanations work.",
   "activationPickUp": "Pick up where you left off.",
   "activationDemoPitch": "See how a trap question fools confident aspirants — and how Danger Zone catches it.",
   "activationStartTest": "Start the test",
@@ -826,6 +828,8 @@
   "shareInfoFriends": "You can share this link with your friends.",
   "shareInfoReport": "You can use this link to report any error in this question to the upsc wars team.",
   "commonCopy": "Copy",
+  "highlightTextAction": "Highlight",
+  "removeHighlightAction": "Remove highlight",
   "shareContactUs": "Contact Us",
   "shareLink": "Share Link",
   "shareFailed": "Failed to generate link",
@@ -4633,5 +4637,81 @@
         "type": "int"
       }
     }
-  }
+  },
+  "practiceReviewCarriedOverBody": "From your earlier 25-question test — opens that whole test.",
+  "testHowSureInlineBody": "Tap one to check your answer — this builds your Danger Zone map.",
+  "dcaHomeEyebrow": "TODAY'S CURRENT AFFAIRS",
+  "dcaHomeLiveTitle": "Today's paper is live",
+  "dcaHomeMeta": "5–10 MCQs · ~5 min",
+  "dcaHomeLiveFor": "Live for {time}",
+  "@dcaHomeLiveFor": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dcaHomeStart": "Start",
+  "dcaHomeDoneTitle": "Your score: {score}/{total}",
+  "@dcaHomeDoneTitle": {
+    "placeholders": {"score": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dcaHomeDoneTitleNoScore": "Today's paper",
+  "dcaHomeNextIn": "Next paper in {time}",
+  "@dcaHomeNextIn": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dcaHomeSeeRank": "See rank & answers",
+  "dcaHomeReviseBody": "Check your rank and revise explanations while it's fresh.",
+  "dcaHomeSeeRankAndRevise": "See rank & revise",
+  "dcaHomeNextMistakeEyebrow": "MISTAKE REVISION",
+  "dcaHomeNextMistakeTitle": "Revise your incorrects",
+  "dcaHomeNextMistakeBody": "Clear your {count} past mistakes and turn them into sure-shot Prelims marks.",
+  "@dcaHomeNextMistakeBody": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dcaHomeNextMistakeCta": "Let's go",
+  "dcaHomeNextPyqEyebrow": "NEXT UP · PYQ DRILL",
+  "dcaHomeNextPyqTitle": "A mini test of PYQs",
+  "dcaHomeNextPyqBodyZero": "Test yourself on 10 real UPSC questions.",
+  "dcaHomeNextPyqCta": "Let's go",
+  "dcaHomePyqDrillTitle": "UPSC PYQ Power Drill",
+  "dcaHomePyqDrillLabel": "{count} UPSC PYQs",
+  "@dcaHomePyqDrillLabel": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dcaHomeNextOpens": "Next paper opens at 6 AM",
+  "dcaHomeOpensIn": "Opens in {time}",
+  "@dcaHomeOpensIn": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dcaHomeSundayBody": "No paper on Sundays — back Monday at 6 AM.",
+  "dcaHomePreparingTitle": "Today's paper is on its way",
+  "dcaHomePreparingBody": "It usually goes live by 6 AM. Pull down to refresh.",
+  "dcaHomeTryYesterday": "Try yesterday's CA",
+  "dcaHomePastPapers": "Practice past papers",
+  "dcaHomeLeaderboardLink": "Leaderboard & past days",
+  "dcaHomeStreak": "{days}-day streak",
+  "@dcaHomeStreak": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "homeContinueTitle": "Continue where you left off",
+  "homeContinueProgress": "{done}/{total} answered",
+  "@homeContinueProgress": {
+    "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "homePracticeSubtitle": "10-question tests for Prelims {year}. Tap a topic to start its next test.",
+  "@homePracticeSubtitle": {
+    "placeholders": {"year": {"type": "int"}}
+  },
+  "homeSeeAllTopics": "All topics",
+  "homeSubjectAllTests": "All {subject} tests",
+  "@homeSubjectAllTests": {
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "homeTopicNextTest": "Start Test {n}",
+  "@homeTopicNextTest": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "homeTopicResume": "Resume Test {n}",
+  "@homeTopicResume": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "homeTopicAllDone": "All tests done"
 }

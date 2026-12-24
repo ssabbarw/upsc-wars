@@ -12,7 +12,7 @@ import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/analytics/session_analytics_derive.dart';
-import '../../../core/domain/entities/answer_confidence.dart';
+import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/domain/errors/app_errors.dart';
 import '../../../core/providers/app_language_helpers.dart';
@@ -45,7 +45,7 @@ import '../widgets/exam_option_confidence_strip.dart';
 import '../widgets/test_engine_question_shimmer.dart';
 import '../../../l10n/l10n.dart';
 
-Future<void> _showDemoConfidenceIntroThenPrompt(
+Future<void> _maybeShowDemoConfidenceIntro(
   BuildContext context,
   WidgetRef ref,
   String sessionId,
@@ -55,19 +55,14 @@ Future<void> _showDemoConfidenceIntroThenPrompt(
       .asData
       ?.value
       .session;
-  final isDemo =
-      session?.analyticsFeatureKey ==
-      CreateGetStartedSessionUseCase.analyticsKey;
-  if (isDemo) {
-    final prefs = await ref.read(prefsServiceProvider.future);
-    if (!prefs.demoConfidenceIntroSeen) {
-      if (!context.mounted) return;
-      await _showDemoConfidenceIntroSheet(context);
-      prefs.demoConfidenceIntroSeen = true;
-    }
+  if (session?.analyticsFeatureKey !=
+      CreateGetStartedSessionUseCase.analyticsKey) {
+    return;
   }
-  if (!context.mounted) return;
-  await _showConfidenceBottomSheet(context, ref, sessionId);
+  final prefs = await ref.read(prefsServiceProvider.future);
+  if (prefs.demoConfidenceIntroSeen || !context.mounted) return;
+  await _showDemoConfidenceIntroSheet(context);
+  prefs.demoConfidenceIntroSeen = true;
 }
 
 void _openSessionResults(
@@ -227,104 +222,45 @@ Future<void> _showDemoConfidenceIntroSheet(BuildContext context) async {
   );
 }
 
-Future<void> _showConfidenceBottomSheet(
-  BuildContext context,
-  WidgetRef ref,
-  String sessionId,
-) async {
-  final scheme = Theme.of(context).colorScheme;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    isDismissible: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.only(
-          left: AppSpacing.lg,
-          right: AppSpacing.lg,
-          bottom: MediaQuery.paddingOf(ctx).bottom + AppSpacing.lg,
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(
-              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+/// Learning: shown once an option is picked and confidence is being asked.
+/// Saves the pick without a tier; the reveal then scrolls to the explanation.
+class _RevealAnswerBar extends ConsumerWidget {
+  const _RevealAnswerBar({required this.sessionId});
+
+  final String sessionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final visible = ref.watch(
+      testSessionProvider(
+        sessionId,
+      ).select((a) => a.asData?.value.confidencePromptVisible ?? false),
+    );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: !visible
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                0,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => ref
+                      .read(testSessionProvider(sessionId).notifier)
+                      .commitPendingOption(),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                  label: Text(context.l10n.testShowExplanation),
+                ),
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.l10n.testHowSure,
-                style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                context.l10n.testHowSureBody,
-                style: AppTextStyles.caption().copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(testSessionProvider(sessionId).notifier)
-                      .submitConfidenceForPending(AnswerConfidence.verySure);
-                },
-                child: Text(
-                  AnswerConfidence.examShortLabel(AnswerConfidence.verySure),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(testSessionProvider(sessionId).notifier)
-                      .submitConfidenceForPending(
-                        AnswerConfidence.somewhatSure,
-                      );
-                },
-                child: Text(
-                  AnswerConfidence.examShortLabel(
-                    AnswerConfidence.somewhatSure,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(testSessionProvider(sessionId).notifier)
-                      .submitConfidenceForPending(AnswerConfidence.guessing);
-                },
-                child: Text(
-                  AnswerConfidence.examShortLabel(AnswerConfidence.guessing),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-  final stillOpen =
-      ref
-          .read(testSessionProvider(sessionId))
-          .asData
-          ?.value
-          .confidencePromptVisible ??
-      false;
-  if (stillOpen && context.mounted) {
-    ref.read(testSessionProvider(sessionId).notifier).cancelConfidencePrompt();
+    );
   }
 }
 
@@ -433,6 +369,8 @@ class TestEngineScreen extends HookConsumerWidget {
             await notifier.discardSession();
           } else if (mode != 'learning') {
             await notifier.markAbandoned();
+          } else {
+            await notifier.commitPendingOption();
           }
           if (context.mounted) {
             leaveToHome(actionId: 'leave_after_dialog', actionKind: 'back');
@@ -538,6 +476,7 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
 
     useEffect(() {
       if (!run) return null;
+      var autoSubmitDone = false;
       Timer? timer;
       timer = Timer.periodic(const Duration(seconds: 1), (_) async {
         final notifier = ref.read(testSessionProvider(sessionId).notifier);
@@ -552,10 +491,9 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
           }
         } else if (current.isTimed && current.timeLimitSecs != null) {
           final remain = current.timeLimitSecs! - now.totalElapsedSecs;
-          if (remain <= 0 && !now.isSubmitting) {
-            if (now.confidencePromptVisible) {
-              notifier.cancelConfidencePrompt();
-            }
+          if (remain <= 0 && !now.isSubmitting && !autoSubmitDone) {
+            autoSubmitDone = true;
+            await notifier.commitPendingOption();
             try {
               final submitted = await notifier.submit();
               if (context.mounted) {
@@ -576,6 +514,7 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
                 );
               }
             } catch (e, st) {
+              autoSubmitDone = false;
               upscWarsTrace(
                 'TestEngine timer submit FAILED sessionId=$sessionId',
                 error: e,
@@ -715,7 +654,7 @@ class _TestEngineLoaded extends HookConsumerWidget {
       final was = prev?.asData?.value.confidencePromptVisible ?? false;
       final now = next.asData?.value.confidencePromptVisible ?? false;
       if (!was && now) {
-        unawaited(_showDemoConfidenceIntroThenPrompt(context, ref, sessionId));
+        unawaited(_maybeShowDemoConfidenceIntro(context, ref, sessionId));
       }
     });
 
@@ -808,11 +747,14 @@ class _TestEngineLoaded extends HookConsumerWidget {
               onSelectOption: notifier.selectOption,
             ),
           ),
+          _RevealAnswerBar(sessionId: sessionId),
           if (!isSingleQuestionTutorial)
             _BottomBar(
               sessionId: sessionId,
               onPrev: notifier.movePrev,
               onNext: notifier.moveNext,
+              onSkip: notifier.skipQuestion,
+              onSubmit: () => _showTestPaletteSheet(context, ref, sessionId),
               onBookmark: () async {
                 final marked = await notifier.toggleBookmark();
                 if (!context.mounted) return;
@@ -854,6 +796,7 @@ Future<void> _showTestPaletteSheet(
   final skipped = session.questions
       .where((q) => q.status == 'unattempted')
       .length;
+  var paletteSubmitStarted = false;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -1034,6 +977,8 @@ Future<void> _showTestPaletteSheet(
                           Expanded(
                             child: ElevatedButton(
                               onPressed: () async {
+                                if (paletteSubmitStarted) return;
+                                paletteSubmitStarted = true;
                                 try {
                                   final id = await notifier.submit();
                                   if (ctx.mounted) Navigator.pop(ctx);
@@ -1388,23 +1333,43 @@ class _QuestionArea extends HookConsumerWidget {
           v.learningVerdict,
           q,
           s.analyticsFeatureKey,
+          v.pendingSelectedOption,
+          v.confidencePromptVisible,
         );
       }),
     );
 
     if (snap == null) return const SizedBox.shrink();
 
-    final (mode, explanationVisible, learningVerdict, question, featureKey) =
-        snap;
+    final (
+      mode,
+      explanationVisible,
+      learningVerdict,
+      question,
+      featureKey,
+      pendingOption,
+      askingConfidence,
+    ) = snap;
     final isDemoDiagnostic =
         featureKey == CreateGetStartedSessionUseCase.analyticsKey;
+    final isCurrentAffairs =
+        question.sourceKind == QuestionSourceConstants.kindCurrentAffairs ||
+        featureKey == QuestionSourceConstants.analyticsDailyCurrentAffairs ||
+        featureKey ==
+            QuestionSourceConstants.analyticsDailyCurrentAffairsRevise;
     final expandDeepDive = isDemoDiagnostic;
+    final caExplanationExpanded = useState(false);
+    useEffect(() {
+      caExplanationExpanded.value = false;
+      return null;
+    }, [question.uuid]);
     final explanationKey = useMemoized(GlobalKey.new);
     final explanationWasVisible = useRef<bool?>(null);
     useEffect(() {
       final was = explanationWasVisible.value;
       explanationWasVisible.value = explanationVisible;
       if (mode != 'learning' || !explanationVisible) return null;
+      if (isCurrentAffairs) return null;
       final isInitialObservation = was == null;
       final justRevealed = was == false;
       if (!isInitialObservation && !justRevealed) return null;
@@ -1482,11 +1447,18 @@ class _QuestionArea extends HookConsumerWidget {
           keyLabel: 'A',
           optionKey: 'a',
           optionText: optionA,
-          visual: _optionVisual(mode, question, 'a', explanationVisible),
+          visual: _optionVisual(
+            mode,
+            question,
+            'a',
+            explanationVisible,
+            pendingOption,
+          ),
           mode: mode,
           explanationVisible: explanationVisible,
           sessionId: sessionId,
           question: question,
+          askConfidence: askingConfidence && pendingOption == 'a',
           onTap: (mode == 'learning' && explanationVisible)
               ? null
               : () => onSelectOption('a'),
@@ -1496,11 +1468,18 @@ class _QuestionArea extends HookConsumerWidget {
           keyLabel: 'B',
           optionKey: 'b',
           optionText: optionB,
-          visual: _optionVisual(mode, question, 'b', explanationVisible),
+          visual: _optionVisual(
+            mode,
+            question,
+            'b',
+            explanationVisible,
+            pendingOption,
+          ),
           mode: mode,
           explanationVisible: explanationVisible,
           sessionId: sessionId,
           question: question,
+          askConfidence: askingConfidence && pendingOption == 'b',
           onTap: (mode == 'learning' && explanationVisible)
               ? null
               : () => onSelectOption('b'),
@@ -1510,11 +1489,18 @@ class _QuestionArea extends HookConsumerWidget {
           keyLabel: 'C',
           optionKey: 'c',
           optionText: optionC,
-          visual: _optionVisual(mode, question, 'c', explanationVisible),
+          visual: _optionVisual(
+            mode,
+            question,
+            'c',
+            explanationVisible,
+            pendingOption,
+          ),
           mode: mode,
           explanationVisible: explanationVisible,
           sessionId: sessionId,
           question: question,
+          askConfidence: askingConfidence && pendingOption == 'c',
           onTap: (mode == 'learning' && explanationVisible)
               ? null
               : () => onSelectOption('c'),
@@ -1531,11 +1517,18 @@ class _QuestionArea extends HookConsumerWidget {
                 keyLabel: 'D',
                 optionKey: 'd',
                 optionText: optionD,
-                visual: _optionVisual(mode, question, 'd', explanationVisible),
+                visual: _optionVisual(
+                  mode,
+                  question,
+                  'd',
+                  explanationVisible,
+                  pendingOption,
+                ),
                 mode: mode,
                 explanationVisible: explanationVisible,
                 sessionId: sessionId,
                 question: question,
+                askConfidence: askingConfidence && pendingOption == 'd',
                 onTap: (mode == 'learning' && explanationVisible)
                     ? null
                     : () => onSelectOption('d'),
@@ -1548,8 +1541,28 @@ class _QuestionArea extends HookConsumerWidget {
                 const SizedBox(height: AppSpacing.lg),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
-                  child: explanationVisible
-                      ? _ExplanationCard(
+                  child: !explanationVisible
+                      ? const SizedBox.shrink()
+                      : (isCurrentAffairs && !caExplanationExpanded.value)
+                      ? SizedBox(
+                          key: const ValueKey('show-explanation-cta'),
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              caExplanationExpanded.value = true;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                _scrollToExplanation(explanationKey);
+                              });
+                            },
+                            iconAlignment: IconAlignment.end,
+                            icon: const Icon(
+                              Icons.arrow_downward_rounded,
+                              size: 18,
+                            ),
+                            label: Text(context.l10n.testShowExplanation),
+                          ),
+                        )
+                      : _ExplanationCard(
                           question: question,
                           uiLanguage: uiLanguage,
                           verdict: learningVerdict,
@@ -1558,8 +1571,7 @@ class _QuestionArea extends HookConsumerWidget {
                           analyticsSource: isDemoDiagnostic
                               ? 'demo_test'
                               : 'in_test',
-                        )
-                      : const SizedBox.shrink(),
+                        ),
                 ),
               ],
             ],
@@ -1623,8 +1635,10 @@ class _QuestionArea extends HookConsumerWidget {
     TestQuestion q,
     String key,
     bool revealed,
+    String? pendingOption,
   ) {
-    final selected = q.selectedOption == key;
+    final selected =
+        q.selectedOption == key || (!revealed && pendingOption == key);
     final isCorrect = q.correctOption.toLowerCase() == key;
 
     if (mode == 'learning' && revealed) {
@@ -1655,6 +1669,7 @@ class _OptionRow extends HookConsumerWidget {
     required this.explanationVisible,
     required this.sessionId,
     required this.question,
+    this.askConfidence = false,
   });
 
   final String keyLabel;
@@ -1666,6 +1681,9 @@ class _OptionRow extends HookConsumerWidget {
   final bool explanationVisible;
   final String sessionId;
   final TestQuestion question;
+
+  /// Learning: this is the pending pick and confidence is asked under it.
+  final bool askConfidence;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1718,8 +1736,10 @@ class _OptionRow extends HookConsumerWidget {
         mode == 'learning' && explanationVisible && scored && selectedHere;
     final showExamConfidenceStrip = mode == 'exam' && scored && selectedHere;
     final showOptionConfidenceStrip =
-        (prefs?.confidenceTrackingEnabled ?? false) &&
-        (showExamConfidenceStrip || showLearningConfidenceStrip);
+        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs &&
+        (askConfidence ||
+            ((prefs?.confidenceTrackingEnabled ?? false) &&
+                (showExamConfidenceStrip || showLearningConfidenceStrip)));
     final learningConfidenceInteractionLocked =
         mode == 'learning' && explanationVisible && question.confidence != null;
 
@@ -1840,11 +1860,14 @@ class _OptionRow extends HookConsumerWidget {
                   thickness: 1,
                   color: border.withValues(alpha: isDark ? 0.45 : 0.35),
                 ),
-                ExamOptionConfidenceStrip(
-                  liveSessionId: sessionId,
-                  question: question,
-                  interactionLocked: learningConfidenceInteractionLocked,
-                ),
+                if (askConfidence)
+                  PendingConfidenceStrip(sessionId: sessionId)
+                else
+                  ExamOptionConfidenceStrip(
+                    liveSessionId: sessionId,
+                    question: question,
+                    interactionLocked: learningConfidenceInteractionLocked,
+                  ),
               ],
             ],
           ),
@@ -1892,18 +1915,70 @@ class _ExplanationCard extends HookConsumerWidget {
         : question.upscTrapExplanation;
 
     final cardRadius = BorderRadius.circular(AppRadius.lg);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Learning feedback stays visible while the explanation is read: the
+    // options above already turned green/red, but they scroll off-screen.
+    // A light tint plus a text label (never colour alone) carries the verdict.
+    // Timed out / unanswered stays neutral — no wrong answer was given.
+    final (
+      Color cardColor,
+      Color? accent,
+      Color? accentText,
+      IconData? icon,
+      String? label,
+    ) = switch (verdict) {
+      LearningVerdict.correct => (
+        isDark ? AppColors.correctBgDark : AppColors.correctBg,
+        AppColors.correct,
+        isDark ? AppColors.correctTextDark : AppColors.correctText,
+        Icons.check_circle_rounded,
+        context.l10n.testCorrect,
+      ),
+      LearningVerdict.incorrect => (
+        isDark ? AppColors.wrongBgDark : AppColors.wrongBg,
+        AppColors.wrong,
+        isDark ? AppColors.wrongTextDark : AppColors.wrongText,
+        Icons.cancel_rounded,
+        context.l10n.reviewIncorrect,
+      ),
+      LearningVerdict.timedOut ||
+      null => (scheme.surfaceContainerLow, null, null, null, null),
+    };
 
     return ClipRRect(
       borderRadius: cardRadius,
       clipBehavior: Clip.antiAlias,
       child: Container(
         key: ValueKey('${question.uuid}-${verdict?.name ?? 'none'}'),
-        decoration: BoxDecoration(color: scheme.surfaceContainerLow),
+        decoration: BoxDecoration(
+          color: cardColor,
+          border: accent == null
+              ? null
+              : Border.all(color: accent.withValues(alpha: 0.4), width: 0.5),
+        ),
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (icon != null && label != null) ...[
+              Row(
+                children: [
+                  Icon(icon, size: 18, color: accent),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    label,
+                    style: AppTextStyles.label().copyWith(
+                      color: accentText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             ExplanationCard(
+              questionUuid: question.uuid,
+              language: uiLanguage,
               demoForceDeepDive: expandDeepDive ? true : null,
               analyticsSource: analyticsSource,
               translation: QuestionTranslation(
@@ -1949,12 +2024,16 @@ class _BottomBar extends HookConsumerWidget {
     required this.sessionId,
     required this.onPrev,
     required this.onNext,
+    required this.onSkip,
+    required this.onSubmit,
     required this.onBookmark,
   });
 
   final String sessionId;
   final Future<void> Function() onPrev;
   final Future<void> Function() onNext;
+  final Future<void> Function() onSkip;
+  final Future<void> Function() onSubmit;
   final Future<void> Function() onBookmark;
 
   @override
@@ -1972,6 +2051,7 @@ class _BottomBar extends HookConsumerWidget {
           v.bookmarkedByUuid[s.questions[v.currentIndex].uuid] ?? false,
           s.questions[v.currentIndex].selectedOption != null ||
               s.questions[v.currentIndex].status == 'timed_out',
+          v.isSubmitting,
         );
       }),
     );
@@ -1985,6 +2065,7 @@ class _BottomBar extends HookConsumerWidget {
       furthestAnsweredIndex,
       currentBookmarked,
       currentQuestionAnswered,
+      isSubmitting,
     ) = snap;
     final last = currentIndex == qLen - 1;
     final canPrev = currentIndex > 0;
@@ -2018,12 +2099,27 @@ class _BottomBar extends HookConsumerWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: OutlinedButton.icon(
-              onPressed: canNext ? onNext : null,
-              iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.chevron_right, size: 18),
-              label: Text(context.l10n.testNext),
-            ),
+            child: last
+                ? ElevatedButton(
+                    onPressed: isSubmitting ? null : onSubmit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                    ),
+                    child: Text(context.l10n.testSubmit),
+                  )
+                : (mode == 'learning' && !canAdvanceLearning)
+                ? TextButton.icon(
+                    onPressed: onSkip,
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.skip_next_rounded, size: 18),
+                    label: Text(context.l10n.dwSkip),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: canNext ? onNext : null,
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.chevron_right, size: 18),
+                    label: Text(context.l10n.testNext),
+                  ),
           ),
         ],
       ),

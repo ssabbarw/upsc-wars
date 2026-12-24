@@ -167,6 +167,10 @@ Future<PracticeCatalog> buildPracticeCatalog(
     prefix,
   );
   final running = await db.sessionsDao.inProgressByPracticeTestIdPrefix(prefix);
+  final legacySeen = await db.sessionsDao.latestPracticeAttemptsByPrefix(
+    prefix,
+    excludeIdTag: practiceTestIdTag,
+  );
   final coverage = await db.sessionQuestionsDao.getSeasonCoverage(season.start);
   final correctByUuid = {
     for (final row in coverage) row.questionUuid: row.isCorrect,
@@ -192,6 +196,7 @@ Future<PracticeCatalog> buildPracticeCatalog(
           uuids: groups[i],
           done: done,
           running: running,
+          legacySeen: legacySeen,
         ),
     ];
   }
@@ -263,6 +268,7 @@ PracticeTest _test({
   required List<String> uuids,
   required Map<String, PracticeTestCompletionRow> done,
   required Map<String, String> running,
+  required Map<String, PracticeQuestionSeenRow> legacySeen,
 }) {
   final id = practiceTestId(season, scope, number);
   final completion = done[id];
@@ -272,12 +278,43 @@ PracticeTest _test({
     uuids: uuids,
     inProgressSessionId: running[id],
     lastCompleted: completion == null
-        ? null
+        ? carriedOverCompletion(uuids, legacySeen)
         : PracticeCompletion(
             sessionId: completion.sessionId,
             score: completion.score,
             questionCount: completion.questionCount,
             completedAt: completion.completedAt,
           ),
+  );
+}
+
+/// Credit for a test whose every question was already sat in a submitted
+/// 25-question test. Both splits share one order per scope, so a finished
+/// 25-question test covers two or three of the 10-question ones.
+@visibleForTesting
+PracticeCompletion? carriedOverCompletion(
+  List<String> uuids,
+  Map<String, PracticeQuestionSeenRow> legacySeen,
+) {
+  if (uuids.isEmpty || legacySeen.isEmpty) return null;
+  PracticeQuestionSeenRow? latest;
+  var correct = 0;
+  for (final uuid in uuids) {
+    final seen = legacySeen[uuid];
+    if (seen == null) return null;
+    if (seen.isCorrect) correct++;
+    final at = seen.completedAt;
+    final latestAt = latest?.completedAt;
+    if (latest == null ||
+        (at != null && (latestAt == null || at.isAfter(latestAt)))) {
+      latest = seen;
+    }
+  }
+  return PracticeCompletion(
+    sessionId: latest!.sessionId,
+    score: correct,
+    questionCount: uuids.length,
+    completedAt: latest.completedAt,
+    carriedOver: true,
   );
 }

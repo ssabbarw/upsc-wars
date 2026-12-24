@@ -454,6 +454,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get activationTakeDemo => 'पाँच मिनट का Demo test दीजिए';
 
   @override
+  String get activationSoftDemoTitle => 'Practice tests के लिए नए हैं?';
+
+  @override
+  String get activationSoftDemoBody =>
+      'देखें Confidence और explanations कैसे काम करते हैं।';
+
+  @override
   String get activationPickUp => 'जहाँ छोड़ा था, वहीं से शुरू करें।';
 
   @override
@@ -908,7 +915,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'बाकी options कैसे eliminate करने हैं, यह पढ़िए — असली practice यही है।';
 
   @override
-  String get testShowExplanation => 'Explanation दिखाइए';
+  String get testShowExplanation => 'Explanation देखें';
 
   @override
   String get testConfidenceIntroTitle =>
@@ -1385,6 +1392,12 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get commonCopy => 'Copy करें';
+
+  @override
+  String get highlightTextAction => 'हाइलाइट करें';
+
+  @override
+  String get removeHighlightAction => 'हाइलाइट हटाएँ';
 
   @override
   String get shareContactUs => 'हमसे संपर्क करें';
@@ -6665,7 +6678,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get statsUnlock => 'पूरी stats खोलें';
 
   @override
-  String get homeRightNowTitle => 'UPSC Wars को समझें';
+  String get homeRightNowTitle => 'UPSC Wars को समझिए';
 
   @override
   String get todayQueueTitle => 'आज क्या करें?';
@@ -6733,4 +6746,153 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get practiceReviewCarriedOverBody =>
+      'आपके पहले वाले 25-प्रश्न test से — पूरा test खुलेगा।';
+
+  @override
+  String get testHowSureInlineBody =>
+      'एक चुनिए और जवाब देखिए — इसी से आपका Danger Zone map बनता है।';
+
+  @override
+  String get dcaHomeEyebrow => 'आज के CURRENT AFFAIRS';
+
+  @override
+  String get dcaHomeLiveTitle => 'आज का paper live है';
+
+  @override
+  String get dcaHomeMeta => '5–10 MCQs · ~5 मिनट';
+
+  @override
+  String dcaHomeLiveFor(String time) {
+    return 'अभी $time और live';
+  }
+
+  @override
+  String get dcaHomeStart => 'शुरू करें';
+
+  @override
+  String dcaHomeDoneTitle(int score, int total) {
+    return 'आपका स्कोर: $score/$total';
+  }
+
+  @override
+  String get dcaHomeDoneTitleNoScore => 'आज का पेपर';
+
+  @override
+  String dcaHomeNextIn(String time) {
+    return 'अगला paper $time में';
+  }
+
+  @override
+  String get dcaHomeSeeRank => 'Rank और answers देखें';
+
+  @override
+  String get dcaHomeReviseBody =>
+      'अपनी rank देखें और ताज़ा explanations अभी revise करें।';
+
+  @override
+  String get dcaHomeSeeRankAndRevise => 'Rank देखें और revise करें';
+
+  @override
+  String get dcaHomeNextMistakeEyebrow => 'गलतियों का REVISION';
+
+  @override
+  String get dcaHomeNextMistakeTitle => 'अपने गलत सवाल revise करें';
+
+  @override
+  String dcaHomeNextMistakeBody(int count) {
+    return 'अपनी $count पिछली गलतियाँ सुधारें और Prelims में पक्के अंक पाएँ।';
+  }
+
+  @override
+  String get dcaHomeNextMistakeCta => 'शुरू करें';
+
+  @override
+  String get dcaHomeNextPyqEyebrow => 'अगला कदम · PYQ DRILL';
+
+  @override
+  String get dcaHomeNextPyqTitle => 'PYQs का एक mini test';
+
+  @override
+  String get dcaHomeNextPyqBodyZero => '10 असली UPSC सवालों पर खुद को परखें।';
+
+  @override
+  String get dcaHomeNextPyqCta => 'शुरू करें';
+
+  @override
+  String get dcaHomePyqDrillTitle => 'UPSC PYQ Power Drill';
+
+  @override
+  String dcaHomePyqDrillLabel(int count) {
+    return '$count UPSC PYQs';
+  }
+
+  @override
+  String get dcaHomeNextOpens => 'अगला paper सुबह 6 बजे खुलेगा';
+
+  @override
+  String dcaHomeOpensIn(String time) {
+    return '$time में खुलेगा';
+  }
+
+  @override
+  String get dcaHomeSundayBody =>
+      'रविवार को paper नहीं — सोमवार सुबह 6 बजे फिर।';
+
+  @override
+  String get dcaHomePreparingTitle => 'आज का paper आ रहा है';
+
+  @override
+  String get dcaHomePreparingBody =>
+      'आम तौर पर सुबह 6 बजे तक live हो जाता है। Refresh के लिए नीचे खींचें।';
+
+  @override
+  String get dcaHomeTryYesterday => 'कल का CA करें';
+
+  @override
+  String get dcaHomePastPapers => 'पुराने papers करें';
+
+  @override
+  String get dcaHomeLeaderboardLink => 'Leaderboard और पुराने दिन';
+
+  @override
+  String dcaHomeStreak(int days) {
+    return '$days दिन की streak';
+  }
+
+  @override
+  String get homeContinueTitle => 'जहाँ छोड़ा था, वहीं से जारी रखें';
+
+  @override
+  String homeContinueProgress(int done, int total) {
+    return '$done/$total हल किए';
+  }
+
+  @override
+  String homePracticeSubtitle(int year) {
+    return 'Prelims $year के लिए 10-प्रश्न tests। Topic चुनिए, अगला test शुरू होगा।';
+  }
+
+  @override
+  String get homeSeeAllTopics => 'सभी topics';
+
+  @override
+  String homeSubjectAllTests(String subject) {
+    return 'सभी $subject tests';
+  }
+
+  @override
+  String homeTopicNextTest(int n) {
+    return 'Test $n शुरू करें';
+  }
+
+  @override
+  String homeTopicResume(int n) {
+    return 'Test $n जारी रखें';
+  }
+
+  @override
+  String get homeTopicAllDone => 'सभी tests हो गए';
 }

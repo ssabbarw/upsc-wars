@@ -40,7 +40,5 @@ Future<void> shareDailyCaPaper({String? isoDate}) async {
   }
 
   final text = '$headline\n$uri';
-  await SharePlus.instance.share(
-    ShareParams(text: text, title: headline),
-  );
+  await SharePlus.instance.share(ShareParams(text: text, title: headline));
 }

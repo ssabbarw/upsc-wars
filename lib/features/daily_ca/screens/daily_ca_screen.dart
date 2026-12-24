@@ -82,11 +82,12 @@ class DailyCaScreen extends HookConsumerWidget {
       if (launching.value) return;
       launching.value = true;
       try {
-        await openDailyCaTest(
+        await startDailyCaTest(
           context: context,
           ref: ref,
           isoDate: isoDate,
           isRevise: isRevise,
+          source: 'daily_ca_hub',
           onFinished: () {
             ref.invalidate(dailyCaLocalAttemptedDatesProvider);
             ref.invalidate(dailyCaDayCompletedProvider(isoDate));

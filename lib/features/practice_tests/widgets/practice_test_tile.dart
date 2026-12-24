@@ -7,12 +7,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/constants/subject_constants.dart';
+import '../../../core/domain/entities/session_config.dart';
+import '../../../core/providers/catalog_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/test_config_bottom_sheet.dart';
+import '../../../shared/widgets/top_snack_bar.dart';
 import '../domain/practice_scope.dart';
 import '../providers/practice_catalog_provider.dart';
 
@@ -93,7 +96,14 @@ class PracticeTestTile extends StatelessWidget {
   }
 }
 
+/// Learning-mode seconds per question when a test starts without the sheet;
+/// matches the sheet's default.
+const _quickStartSecsPerQuestion = 60;
+
 /// Opens a practice test: resume, review, or the config sheet.
+///
+/// [quickStart] skips the sheet for a fresh attempt and goes straight to
+/// question 1 in Learning mode with the sheet's default timer.
 Future<void> openPracticeTest(
   BuildContext context,
   WidgetRef ref, {
@@ -101,6 +111,7 @@ Future<void> openPracticeTest(
   required String? topic,
   required String title,
   required PracticeTest test,
+  bool quickStart = false,
 }) async {
   final resume = test.inProgressSessionId;
   if (resume != null && !test.isDone) {
@@ -124,6 +135,42 @@ Future<void> openPracticeTest(
     Analytics.track(ref, PracticeTestStartedEvent(testId: test.testId)),
   );
   if (!context.mounted) return;
+  if (quickStart) {
+    try {
+      final uc = await ref.read(createSessionUseCaseProvider.future);
+      final lang = await ref.read(appLanguageProvider.future);
+      final id = await uc.execute(
+        SessionConfig(
+          subject: subject,
+          topic: topic,
+          mode: 'learning',
+          questionCount: test.questionCount,
+          isTimed: true,
+          timeLimitSecs: _quickStartSecsPerQuestion,
+          language: lang,
+          specificQuestionUuids: test.uuids,
+          analyticsFeatureKey: 'practice_test',
+          practiceTestId: test.testId,
+        ),
+      );
+      ref.invalidate(practiceCatalogProvider);
+      if (!context.mounted) return;
+      await context.push('/test/$id');
+      ref.invalidate(practiceCatalogProvider);
+    } catch (_) {
+      if (!context.mounted) return;
+      showTopSnackBar(
+        context,
+        content: Text(
+          context.l10n.tcWentWrong,
+          style: AppTextStyles.bodyMd().copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      );
+    }
+    return;
+  }
   await showTestConfigBottomSheet(
     context: context,
     args: TestConfigSheetArgs(
@@ -212,7 +259,9 @@ class _AttemptedTestSheet extends StatelessWidget {
               icon: Icons.fact_check_outlined,
               color: AppColors.info,
               title: context.l10n.practiceReviewLast,
-              subtitle: context.l10n.practiceReviewLastBody,
+              subtitle: (completion?.carriedOver ?? false)
+                  ? context.l10n.practiceReviewCarriedOverBody
+                  : context.l10n.practiceReviewLastBody,
               borderColor: borderColor,
               onTap: () => Navigator.pop(context, 'review'),
             ),

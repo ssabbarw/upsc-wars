@@ -37,6 +37,37 @@ void main() {
   }
 
   group('ConfidencePromptPolicy.shouldPrompt', () {
+    test('returns false for current-affairs questions', () {
+      final q = buildTestQuestion(
+        uuid: 'q1',
+        sourceKind: 'current_affairs',
+      );
+      expect(
+        ConfidencePromptPolicy.shouldPrompt(
+          prefs: prefs,
+          question: q,
+          session: session(mode: 'learning'),
+          lifetimeScoredAttempts: 0,
+          weakTopicKeys: {},
+        ),
+        isFalse,
+      );
+    });
+
+    test('returns false for daily CA sessions', () {
+      final q = buildTestQuestion(uuid: 'q1');
+      expect(
+        ConfidencePromptPolicy.shouldPrompt(
+          prefs: prefs,
+          question: q,
+          session: session(subject: 'daily_ca', mode: 'learning'),
+          lifetimeScoredAttempts: 0,
+          weakTopicKeys: {},
+        ),
+        isFalse,
+      );
+    });
+
     test('returns false when global confidence toggle is off', () {
       prefs.confidenceTrackingEnabled = false;
       final q = buildTestQuestion(uuid: 'q1');

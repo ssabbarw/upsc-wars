@@ -3,10 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/topic_icon.dart';
 import '../domain/practice_scope.dart';
+import '../domain/practice_topic_visual.dart';
 import '../providers/practice_catalog_provider.dart';
 import '../providers/practice_subject_insights_provider.dart';
 import '../widgets/practice_snapshot_card.dart';
@@ -33,11 +36,36 @@ class PracticeTopicScreen extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
     final title = catalog.asData?.value.topicDisplayNames[topic] ?? topic;
+    final iconColor = isDark ? AppColors.correctTextDark : AppColors.primary;
 
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       appBar: AppBar(
-        title: Text(title),
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: isDark
+                    ? AppColors.primary.withValues(alpha: 0.22)
+                    : AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              alignment: Alignment.center,
+              child: TopicIcon(
+                topicKey: topic,
+                color: iconColor,
+                fallbackIcon: practiceTopicVisual(topic, isDark: isDark).icon,
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         backgroundColor: scheme.surfaceContainerLowest,
         surfaceTintColor: AppColors.transparent,
       ),

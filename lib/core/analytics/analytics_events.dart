@@ -359,7 +359,8 @@ final class PushPermissionGrantedEvent extends AnalyticsEvent {
 /// (`deferred_push_pre_prompt`), which has no `source`.
 ///
 /// **GA4:** `deferred_push_education_shown` with `source` (e.g. `post_first_test`,
-/// `daily_war_history`, `daily_ca_screen`, `community_screen`, `ca_card_not_live`).
+/// `return_visit`, `daily_war_history`, `daily_ca_screen`, `community_screen`,
+/// `ca_card_not_live`).
 final class DeferredPushEducationModalShownEvent extends AnalyticsEvent {
   const DeferredPushEducationModalShownEvent({required this.source});
 
@@ -371,7 +372,7 @@ final class DeferredPushEducationModalShownEvent extends AnalyticsEvent {
 ///
 /// **GA4:** `deferred_push_education_outcome` with:
 /// * `source` — screen or CTA, e.g. `daily_war_history`, `daily_ca_screen`,
-///   `community_screen`, `ca_card_not_live`, `post_first_test`;
+///   `community_screen`, `ca_card_not_live`, `post_first_test`, `return_visit`;
 /// * `modal_index` — 1 or 2 (max two education modals);
 /// * `tapped_enable` — 1 if the user chose “Turn on notifications”, else 0.
 final class DeferredPushEducationModalOutcomeEvent extends AnalyticsEvent {
@@ -725,7 +726,8 @@ final class ActivationJourneySnoozedEvent extends AnalyticsEvent {
 /// **User started or resumed the demo test** (START HERE / Check out).
 ///
 /// **GA4:** `demo_test_attempted` with `source`
-/// (`start_here_card` | `dismiss_pitch_checkout`).
+/// (`start_here_card` | `soft_demo_row` | `dismiss_pitch_checkout` |
+/// `explainer_sheet` | `explainer_fullscreen`).
 final class DemoTestAttemptedEvent extends AnalyticsEvent {
   const DemoTestAttemptedEvent({required this.source});
 
@@ -919,16 +921,35 @@ final class DailyWarSubmittedEvent extends AnalyticsEvent {
 /// taking the Daily CA test”. App-wide users remain [AppOpenedEvent] / GA4
 /// Active users.
 ///
-/// **GA4:** `daily_ca_attempted` with `date_id`, `mode` (`first`|`revise`).
+/// **GA4:** `daily_ca_attempted` with `date_id`, `mode` (`first`|`revise`),
+/// optional `source` (`home_card`, `hub`).
 /// Also sets user property `daily_ca_player` = `yes`.
 /// Also logs alias `daily_current_affairs_started` with the same parameters.
 final class DailyCaAttemptedEvent extends AnalyticsEvent {
-  const DailyCaAttemptedEvent({required this.dateId, required this.mode});
+  const DailyCaAttemptedEvent({
+    required this.dateId,
+    required this.mode,
+    this.source,
+  });
 
   final String dateId;
 
   /// `first` or `revise`.
   final String mode;
+
+  /// Where the start was tapped. Null for the hub flow's config sheet.
+  final String? source;
+}
+
+/// **The Daily CA card on Home was shown** — once per state per app run.
+///
+/// Pair with [DailyCaAttemptedEvent] `source=home_card` for saw → started.
+///
+/// **GA4:** `daily_ca_home_card_shown` with `state` (`live`|`done`|`closed`).
+final class DailyCaHomeCardShownEvent extends AnalyticsEvent {
+  const DailyCaHomeCardShownEvent({required this.state});
+
+  final String state;
 }
 
 /// **A Daily Current Affairs session was submitted** (completed, not abandoned).
@@ -1173,4 +1194,101 @@ final class AppLanguageSwitchedEvent extends AnalyticsEvent {
 
   final String fromLanguage;
   final String toLanguage;
+}
+
+/// **Understand UPSC Wars video sheet opened.**
+final class ExplainerSheetShownEvent extends AnalyticsEvent {
+  const ExplainerSheetShownEvent({
+    required this.source,
+    required this.language,
+    required this.videoId,
+    required this.videoVersion,
+  });
+
+  final String source;
+  final String language;
+  final String videoId;
+  final int videoVersion;
+}
+
+/// **User unmuted the explainer video inside the sheet.**
+final class ExplainerVideoUnmutedEvent extends AnalyticsEvent {
+  const ExplainerVideoUnmutedEvent({
+    required this.source,
+    required this.language,
+    required this.positionSec,
+  });
+
+  final String source;
+  final String language;
+  final int positionSec;
+}
+
+/// **Explainer video reached a watch progress milestone (25 / 50 / 85%).**
+final class ExplainerVideoProgressEvent extends AnalyticsEvent {
+  const ExplainerVideoProgressEvent({
+    required this.milestonePct,
+    required this.source,
+    required this.language,
+    required this.videoId,
+  });
+
+  final int milestonePct;
+  final String source;
+  final String language;
+  final String videoId;
+}
+
+/// **User dismissed the explainer video sheet.**
+final class ExplainerSheetDismissedEvent extends AnalyticsEvent {
+  const ExplainerSheetDismissedEvent({
+    required this.method,
+    required this.watchedPct,
+    required this.source,
+    required this.language,
+  });
+
+  final String method;
+  final int watchedPct;
+  final String source;
+  final String language;
+}
+
+/// **User tapped an end-of-video CTA in the explainer sheet or fullscreen.**
+final class ExplainerEndCtaClickedEvent extends AnalyticsEvent {
+  const ExplainerEndCtaClickedEvent({
+    required this.action,
+    required this.fromFullscreen,
+    required this.language,
+  });
+
+  final String action;
+  final bool fromFullscreen;
+  final String language;
+}
+
+/// **User responded to the founder-avatar skip confirmation sheet.**
+final class ExplainerSkipPromptActionEvent extends AnalyticsEvent {
+  const ExplainerSkipPromptActionEvent({
+    required this.choice,
+    required this.language,
+    required this.strikeCount,
+  });
+
+  final String choice;
+  final String language;
+  final int strikeCount;
+}
+
+/// **Explainer video failed to load or probe.**
+final class ExplainerVideoLoadFailedEvent extends AnalyticsEvent {
+  const ExplainerVideoLoadFailedEvent({
+    required this.stage,
+    required this.language,
+    required this.videoId,
+  });
+
+  final String stage;
+  final String language;
+  final String videoId;
 }

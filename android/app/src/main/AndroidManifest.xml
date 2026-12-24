@@ -162,7 +162,7 @@
 <meta-data android:name="com.posthog.posthog.PROJECT_TOKEN" android:value="phc_ux6vbQGG3kUrdwbE4Sgd4qH7U5WwUnCubAZQUqSyHDgD" />
   <meta-data android:name="com.posthog.posthog.POSTHOG_HOST" android:value="https://us.i.posthog.com" />
   <meta-data android:name="com.posthog.posthog.TRACK_APPLICATION_LIFECYCLE_EVENTS" android:value="true" />
-  <meta-data android:name="com.posthog.posthog.DEBUG" android:value="true" />
+  <meta-data android:name="com.posthog.posthog.DEBUG" android:value="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

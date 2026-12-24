@@ -46,6 +46,8 @@ app.*.map.json
 
 
 assets/db/upsc_wars_questions.db
+assets/db/upsc_wars_questions.db.enc
+tools/question_db_key.txt
 old
 android/key.properties
 android/app/key.properties

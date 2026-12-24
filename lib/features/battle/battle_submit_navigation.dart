@@ -34,6 +34,7 @@ Future<void> submitBattleWithOptionalSpectate(
   final battle = ui.battleSession;
   if (battle == null) return;
   if (ui.waitingForGuestToJoin) return;
+  if (ui.isSubmitting) return;
 
   final notifier = ref.read(battleSessionProvider(sessionId).notifier);
   final limitSecs = battle.baseSession.timeLimitSecs;

@@ -9,7 +9,10 @@ import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
+import '../../../core/providers/app_language_helpers.dart';
+import '../../../core/providers/home_page_video_provider.dart';
 import '../../../core/providers/prefs_provider.dart';
+import '../../../shared/utils/explainer_video_cache.dart';
 import '../../home/domain/demo_session_warmup.dart';
 import '../../mini_games/shared/revision_games_theme.dart';
 import '../widgets/onboarding_language_gate.dart';
@@ -28,14 +31,40 @@ String _onboardingStepIdForIndex(int i) {
 
 /// First-run onboarding: thesis → question depth.
 /// Language first (bilingual), then the intro pages in that language.
-class OnboardingFlowScreen extends HookWidget {
+class OnboardingFlowScreen extends HookConsumerWidget {
   const OnboardingFlowScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final languageReady = useState(false);
     if (!languageReady.value) {
-      return OnboardingLanguageGate(onChosen: () => languageReady.value = true);
+      return OnboardingLanguageGate(
+        onChosen: () => unawaited(() async {
+          final videoPayload = await ref.read(
+            homePageVideoPayloadProvider.future,
+          );
+          if (videoPayload != null) {
+            unawaited(
+              logActivationMilestoneOnce(
+                ref,
+                ActivationMilestones.onboardingFlowCompleted,
+              ),
+            );
+            final prefs = await ref.read(prefsServiceProvider.future);
+            final url = videoPayload.primaryVideo.effectiveStreamUrl(
+              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+            );
+            unawaited(ExplainerVideoCache.prewarm(url));
+            prefs.patternInterruptOnboardingSeen = true;
+            prefs.postOnboardingHomeStepPending = true;
+            ref.invalidate(prefsServiceProvider);
+            if (!context.mounted) return;
+            context.go('/');
+            return;
+          }
+          if (context.mounted) languageReady.value = true;
+        }()),
+      );
     }
     return const _OnboardingPagesScreen();
   }
@@ -238,7 +267,7 @@ Future<void> _complete(
   );
   final prefs = await ref.read(prefsServiceProvider.future);
   prefs.patternInterruptOnboardingSeen = true;
-  prefs.pushPermissionPromptPendingAfterOnboarding = true;
+  prefs.postOnboardingHomeStepPending = true;
   ref.invalidate(prefsServiceProvider);
   if (!context.mounted) return;
   context.go('/');

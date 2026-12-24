@@ -11,8 +11,12 @@ Future<File> _userDbFile() async {
 }
 
 /// Opens the on-device SQLite file (native platforms only).
+///
+/// Queries run on a background isolate so large reads never block frames.
 LazyDatabase openUserDb() {
-  return LazyDatabase(() async => NativeDatabase(await _userDbFile()));
+  return LazyDatabase(
+    () async => NativeDatabase.createInBackground(await _userDbFile()),
+  );
 }
 
 /// Absolute path of the on-device SQLite file, for background isolates that
