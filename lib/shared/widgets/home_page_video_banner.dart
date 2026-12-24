@@ -7,7 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
+import '../../core/analytics/analytics_events.dart';
 import '../../core/providers/app_language_helpers.dart';
+import '../../core/providers/prefs_provider.dart';
 import '../../core/providers/home_page_video_provider.dart';
 import '../../core/providers/understand_home_dismiss_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -64,13 +67,15 @@ class HomePageVideoBanner extends ConsumerWidget {
       error: (Object _, StackTrace _) => const SizedBox.shrink(),
       data: (payload) {
         if (payload == null) return const SizedBox.shrink();
-        Future<void> open() async {
+        Future<void> open({String source = 'home_card'}) async {
           final isHindi = watchAppLanguage(ref) == 'hi';
           final watched = await showUnderstandUpscWarsSheet(
             context,
             video: payload.primaryVideo,
             isHindi: isHindi,
             fromHomeCard: true,
+            source: source,
+            videoVersion: payload.version,
           );
           if (!context.mounted) return;
           if (watched) {
@@ -79,14 +84,37 @@ class HomePageVideoBanner extends ConsumerWidget {
         }
 
         Future<void> confirmDismiss() async {
+          final lang = watchAppLanguage(ref);
+          final prefs = ref.read(prefsServiceProvider).asData?.value;
+          final currentStrikes =
+              prefs?.understandHomeDismissCount(
+                UnderstandHomeDismissKeys.video(payload.version),
+              ) ??
+              0;
           final choice = await showSkipStoryConfirmSheet(
             context,
             duration: payload.primaryVideo.duration,
           );
           if (!context.mounted) return;
+          unawaited(
+            Analytics.track(
+              ref,
+              ExplainerSkipPromptActionEvent(
+                choice: switch (choice) {
+                  SkipStoryChoice.watch => 'watch',
+                  SkipStoryChoice.hide => 'skip',
+                  null => 'dismissed',
+                },
+                language: lang,
+                strikeCount: choice == SkipStoryChoice.hide
+                    ? currentStrikes + 1
+                    : currentStrikes,
+              ),
+            ),
+          );
           switch (choice) {
             case SkipStoryChoice.watch:
-              await open();
+              await open(source: 'skip_prompt_recovery');
             case SkipStoryChoice.hide:
               _dismiss(ref, payload.version);
             case null:

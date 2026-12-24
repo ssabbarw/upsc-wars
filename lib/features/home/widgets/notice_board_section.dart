@@ -90,23 +90,34 @@ class NoticeBoardHomeSection extends ConsumerWidget {
     if (notice == null) return const SizedBox.shrink();
 
     final scheme = Theme.of(context).colorScheme;
+    final lang = watchAppLanguage(ref);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fill = isDark
         ? scheme.surfaceContainerLow
         : Color.lerp(scheme.surface, AppColors.primary, 0.04)!;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.lg),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: borderColor, width: 0.5),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.lg),
+        Divider(height: 1, color: borderColor),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          lang == 'hi' ? NoticeBoardMessage.defaultTitleHi : 'Notice board',
+          style: AppTextStyles.h2().copyWith(color: scheme.onSurface),
         ),
-        child: _NoticeBoardContent(notice: notice),
-      ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: borderColor, width: 0.5),
+          ),
+          child: _NoticeBoardContent(notice: notice),
+        ),
+      ],
     );
   }
 }
@@ -162,22 +173,24 @@ class _NoticeBoardContent extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Icons.campaign_outlined, size: 20, color: AppColors.primary),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                resolvedTitle,
-                style: AppTextStyles.h2().copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w700,
+        if (resolvedTitle != null) ...[
+          Row(
+            children: [
+              Icon(Icons.campaign_outlined, size: 20, color: AppColors.primary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  resolvedTitle,
+                  style: AppTextStyles.h2().copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         HtmlWidget(
           LongHtmlDocument.forHtmlWidget(resolvedHtml),
           textStyle: AppTextStyles.bodyMd().copyWith(color: scheme.onSurface),

@@ -806,6 +806,110 @@ AnalyticsEventMapping mapAnalyticsEvent(AnalyticsEvent event) {
         ],
         userProperties: {'app_language': toLanguage},
       );
+    case ExplainerSheetShownEvent(
+      :final source,
+      :final language,
+      :final videoId,
+      :final videoVersion,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_sheet_shown', {
+            'source': source,
+            'language': language,
+            'video_id': videoId,
+            'video_version': videoVersion,
+          }),
+        ],
+      );
+    case ExplainerVideoUnmutedEvent(
+      :final source,
+      :final language,
+      :final positionSec,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_video_unmuted', {
+            'source': source,
+            'language': language,
+            'position_sec': positionSec,
+          }),
+        ],
+      );
+    case ExplainerVideoProgressEvent(
+      :final milestonePct,
+      :final source,
+      :final language,
+      :final videoId,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_video_progress', {
+            'milestone_pct': milestonePct,
+            'source': source,
+            'language': language,
+            'video_id': videoId,
+          }),
+        ],
+      );
+    case ExplainerSheetDismissedEvent(
+      :final method,
+      :final watchedPct,
+      :final source,
+      :final language,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_sheet_dismissed', {
+            'method': method,
+            'watched_pct': watchedPct,
+            'source': source,
+            'language': language,
+          }),
+        ],
+      );
+    case ExplainerEndCtaClickedEvent(
+      :final action,
+      :final fromFullscreen,
+      :final language,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_end_cta_clicked', {
+            'action': action,
+            'from_fullscreen': fromFullscreen ? 1 : 0,
+            'language': language,
+          }),
+        ],
+      );
+    case ExplainerSkipPromptActionEvent(
+      :final choice,
+      :final language,
+      :final strikeCount,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_skip_prompt_action', {
+            'choice': choice,
+            'language': language,
+            'strike_count': strikeCount,
+          }),
+        ],
+      );
+    case ExplainerVideoLoadFailedEvent(
+      :final stage,
+      :final language,
+      :final videoId,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_video_load_failed', {
+            'stage': stage,
+            'language': language,
+            'video_id': videoId,
+          }),
+        ],
+      );
   }
 }
 

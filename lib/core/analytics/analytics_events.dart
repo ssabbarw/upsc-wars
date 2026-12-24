@@ -1194,3 +1194,100 @@ final class AppLanguageSwitchedEvent extends AnalyticsEvent {
   final String fromLanguage;
   final String toLanguage;
 }
+
+/// **Understand UPSC Wars video sheet opened.**
+final class ExplainerSheetShownEvent extends AnalyticsEvent {
+  const ExplainerSheetShownEvent({
+    required this.source,
+    required this.language,
+    required this.videoId,
+    required this.videoVersion,
+  });
+
+  final String source;
+  final String language;
+  final String videoId;
+  final int videoVersion;
+}
+
+/// **User unmuted the explainer video inside the sheet.**
+final class ExplainerVideoUnmutedEvent extends AnalyticsEvent {
+  const ExplainerVideoUnmutedEvent({
+    required this.source,
+    required this.language,
+    required this.positionSec,
+  });
+
+  final String source;
+  final String language;
+  final int positionSec;
+}
+
+/// **Explainer video reached a watch progress milestone (25 / 50 / 85%).**
+final class ExplainerVideoProgressEvent extends AnalyticsEvent {
+  const ExplainerVideoProgressEvent({
+    required this.milestonePct,
+    required this.source,
+    required this.language,
+    required this.videoId,
+  });
+
+  final int milestonePct;
+  final String source;
+  final String language;
+  final String videoId;
+}
+
+/// **User dismissed the explainer video sheet.**
+final class ExplainerSheetDismissedEvent extends AnalyticsEvent {
+  const ExplainerSheetDismissedEvent({
+    required this.method,
+    required this.watchedPct,
+    required this.source,
+    required this.language,
+  });
+
+  final String method;
+  final int watchedPct;
+  final String source;
+  final String language;
+}
+
+/// **User tapped an end-of-video CTA in the explainer sheet or fullscreen.**
+final class ExplainerEndCtaClickedEvent extends AnalyticsEvent {
+  const ExplainerEndCtaClickedEvent({
+    required this.action,
+    required this.fromFullscreen,
+    required this.language,
+  });
+
+  final String action;
+  final bool fromFullscreen;
+  final String language;
+}
+
+/// **User responded to the founder-avatar skip confirmation sheet.**
+final class ExplainerSkipPromptActionEvent extends AnalyticsEvent {
+  const ExplainerSkipPromptActionEvent({
+    required this.choice,
+    required this.language,
+    required this.strikeCount,
+  });
+
+  final String choice;
+  final String language;
+  final int strikeCount;
+}
+
+/// **Explainer video failed to load or probe.**
+final class ExplainerVideoLoadFailedEvent extends AnalyticsEvent {
+  const ExplainerVideoLoadFailedEvent({
+    required this.stage,
+    required this.language,
+    required this.videoId,
+  });
+
+  final String stage;
+  final String language;
+  final String videoId;
+}

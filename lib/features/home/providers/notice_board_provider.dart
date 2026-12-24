@@ -121,8 +121,7 @@ final class NoticeBoardMessage {
 
   String resolveHtml(String lang) => html.resolve(lang) ?? '';
 
-  String resolveTitle(String lang) =>
-      title.resolve(lang) ?? (lang == 'hi' ? defaultTitleHi : defaultTitleEn);
+  String? resolveTitle(String lang) => title.resolve(lang);
 
   String resolveCtaLabel(String lang) {
     final custom = ctaLabel.resolve(lang);

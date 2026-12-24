@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../shared/utils/explainer_video_cache.dart';
 import '../../shared/utils/youtube_video_id.dart';
+import 'app_language_helpers.dart';
 import 'kill_switch_provider.dart';
 import 'prefs_provider.dart';
 import 'understand_home_dismiss_provider.dart';
@@ -254,6 +256,13 @@ Future<HomePageVideoPayload?> homePageVideoPayload(Ref ref) async {
   final parsed = HomePageVideoPayload.tryParse(raw);
   if (parsed == null) return null;
   if (!parsed.primaryVideo.hasValidSource) return null;
+  final prefs = await ref.watch(prefsServiceProvider.future);
+  final streamUrl = parsed.primaryVideo.effectiveStreamUrl(
+    isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+  );
+  if (streamUrl != null && !await ExplainerVideoCache.isAvailable(streamUrl)) {
+    return null;
+  }
   return parsed;
 }
 

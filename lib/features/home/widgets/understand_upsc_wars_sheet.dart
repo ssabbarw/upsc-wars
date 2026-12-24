@@ -8,6 +8,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../core/analytics/analytics.dart';
+import '../../../core/analytics/analytics_events.dart';
 import '../../../core/layout/system_insets.dart';
 import '../../../core/providers/home_page_video_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -31,13 +33,15 @@ Future<bool> showUnderstandUpscWarsSheet(
   required ExplainerVideoItem video,
   required bool isHindi,
   bool fromHomeCard = false,
+  String source = 'auto_onboarding',
+  int videoVersion = 0,
 }) {
   final done = Completer<bool>();
   unawaited(
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
-      isDismissible: false,
+      isDismissible: true,
       enableDrag: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -50,6 +54,8 @@ Future<bool> showUnderstandUpscWarsSheet(
         video: video,
         isHindi: isHindi,
         fromHomeCard: fromHomeCard,
+        source: source,
+        videoVersion: videoVersion,
         onDone: (watched) {
           if (!done.isCompleted) done.complete(watched);
         },
@@ -95,7 +101,7 @@ class _SheetCopy {
   final String forward10;
 
   static const en = _SheetCopy(
-    title: 'Understand UPSC Wars',
+    title: 'How UPSC Wars will help you clear Prelims this year.',
     later: 'Later',
     tapForSound: 'Tap for sound',
     nextStep: 'NEXT STEP · 5 MIN',
@@ -111,7 +117,9 @@ class _SheetCopy {
   );
 
   static const hi = _SheetCopy(
-    title: 'UPSC Wars को समझिए',
+    title:
+        'समझते हैं कि UPSC Wars आपको इस साल Prelims पास करने में '
+        'कैसे मदद करेगा।',
     later: 'बाद में',
     tapForSound: 'आवाज़ के लिए टैप करें',
     nextStep: 'अगला कदम · 5 मिनट',
@@ -132,12 +140,16 @@ class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
     required this.video,
     required this.isHindi,
     this.fromHomeCard = false,
+    this.source = 'auto_onboarding',
+    this.videoVersion = 0,
     required this.onDone,
   });
 
   final ExplainerVideoItem video;
   final bool isHindi;
   final bool fromHomeCard;
+  final String source;
+  final int videoVersion;
   final ValueChanged<bool> onDone;
 
   @override
@@ -148,6 +160,9 @@ class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
 class _UnderstandUpscWarsSheetState
     extends ConsumerState<_UnderstandUpscWarsSheet> {
   _SheetCopy get _copy => widget.isHindi ? _SheetCopy.hi : _SheetCopy.en;
+  String get _lang => widget.isHindi ? 'hi' : 'en';
+  final _loggedMilestones = <int>{};
+  bool _loggedUnmute = false;
   final _sheetKey = GlobalKey();
   final _videoKey = GlobalKey();
   VideoPlayerController? _controller;
@@ -173,6 +188,17 @@ class _UnderstandUpscWarsSheetState
   void initState() {
     super.initState();
     _muted = !widget.fromHomeCard;
+    unawaited(
+      Analytics.track(
+        ref,
+        ExplainerSheetShownEvent(
+          source: widget.source,
+          language: _lang,
+          videoId: widget.video.id,
+          videoVersion: widget.videoVersion,
+        ),
+      ),
+    );
     _incomingFlight = widget.fromHomeCard && ExplainerHomeFlight.hasTarget;
     if (_incomingFlight) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -235,6 +261,16 @@ class _UnderstandUpscWarsSheetState
       _scheduleHideControls();
     } on Object {
       if (!mounted) return;
+      unawaited(
+        Analytics.track(
+          ref,
+          ExplainerVideoLoadFailedEvent(
+            stage: 'player_init',
+            language: _lang,
+            videoId: widget.video.id,
+          ),
+        ),
+      );
       setState(() {
         _hasError = true;
         _closeVisible = true;
@@ -269,6 +305,21 @@ class _UnderstandUpscWarsSheetState
     final v = c.value;
     if (v.duration > Duration.zero) {
       final progress = v.position.inMilliseconds / v.duration.inMilliseconds;
+      for (final pct in const [25, 50, 85]) {
+        if (progress >= pct / 100 && _loggedMilestones.add(pct)) {
+          unawaited(
+            Analytics.track(
+              ref,
+              ExplainerVideoProgressEvent(
+                milestonePct: pct,
+                source: widget.source,
+                language: _lang,
+                videoId: widget.video.id,
+              ),
+            ),
+          );
+        }
+      }
       if (progress >= 0.85) _markWatched();
       if ((v.isCompleted || progress >= 0.995) && !_ended) {
         _markWatched();
@@ -301,6 +352,7 @@ class _UnderstandUpscWarsSheetState
     if (c == null || !_initialized) return;
     if (_ended) return _replay();
     if (_muted) {
+      _trackUnmute(c.value.position.inSeconds);
       await c.setVolume(1);
       // First unmute early on: rewind so they hear the story from the top.
       if (!_restartedForSound && c.value.position.inSeconds < 15) {
@@ -354,10 +406,40 @@ class _UnderstandUpscWarsSheetState
     _scheduleHideControls();
   }
 
+  void _trackUnmute(int positionSec) {
+    if (_loggedUnmute) return;
+    _loggedUnmute = true;
+    unawaited(
+      Analytics.track(
+        ref,
+        ExplainerVideoUnmutedEvent(
+          source: widget.source,
+          language: _lang,
+          positionSec: positionSec,
+        ),
+      ),
+    );
+  }
+
+  int _watchedPct() {
+    final c = _controller;
+    if (c == null ||
+        !c.value.isInitialized ||
+        c.value.duration <= Duration.zero) {
+      return 0;
+    }
+    return ((c.value.position.inMilliseconds /
+                c.value.duration.inMilliseconds) *
+            100)
+        .round()
+        .clamp(0, 100);
+  }
+
   Future<void> _toggleMute() async {
     final c = _controller;
     if (c == null || !_initialized) return;
     final next = !_muted;
+    if (!next) _trackUnmute(c.value.position.inSeconds);
     await c.setVolume(next ? 0 : 1);
     setState(() => _muted = next);
   }
@@ -391,6 +473,16 @@ class _UnderstandUpscWarsSheetState
     );
     if (!mounted) return;
     if (exit == ExplainerPlayerExit.startDemo) {
+      unawaited(
+        Analytics.track(
+          ref,
+          ExplainerEndCtaClickedEvent(
+            action: 'start_demo',
+            fromFullscreen: true,
+            language: _lang,
+          ),
+        ),
+      );
       _closing = true;
       Navigator.of(context).pop();
       widget.onDone(true);
@@ -419,6 +511,16 @@ class _UnderstandUpscWarsSheetState
   Future<void> _startDemo() async {
     if (_closing) return;
     _closing = true;
+    unawaited(
+      Analytics.track(
+        ref,
+        ExplainerEndCtaClickedEvent(
+          action: 'start_demo',
+          fromFullscreen: false,
+          language: _lang,
+        ),
+      ),
+    );
     HapticFeedback.selectionClick();
     await _controller?.pause();
     if (!mounted) return;
@@ -430,9 +532,33 @@ class _UnderstandUpscWarsSheetState
     }
   }
 
-  Future<void> _close() async {
+  Future<void> _close({String? endCtaAction}) async {
     if (_closing) return;
     _closing = true;
+    if (endCtaAction != null) {
+      unawaited(
+        Analytics.track(
+          ref,
+          ExplainerEndCtaClickedEvent(
+            action: endCtaAction,
+            fromFullscreen: false,
+            language: _lang,
+          ),
+        ),
+      );
+    } else {
+      unawaited(
+        Analytics.track(
+          ref,
+          ExplainerSheetDismissedEvent(
+            method: 'later_button',
+            watchedPct: _watchedPct(),
+            source: widget.source,
+            language: _lang,
+          ),
+        ),
+      );
+    }
     HapticFeedback.selectionClick();
     await _controller?.pause();
     final watched = _ended || _markedWatched;
@@ -479,6 +605,17 @@ class _UnderstandUpscWarsSheetState
       // User dragged the sheet down to dismiss: fire the hero flight from
       // where the video currently sits back into the Home card.
       _closing = true;
+      unawaited(
+        Analytics.track(
+          ref,
+          ExplainerSheetDismissedEvent(
+            method: 'drag_or_scrim',
+            watchedPct: _watchedPct(),
+            source: widget.source,
+            language: _lang,
+          ),
+        ),
+      );
       unawaited(_controller?.pause());
       final watched = _ended || _markedWatched;
       unawaited(
@@ -556,178 +693,205 @@ class _UnderstandUpscWarsSheetState
       aspectRatio = portrait ? 9 / 19.5 : 16 / 9;
     }
 
-    final glow = AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.12);
+    final glow = AppColors.primary.withValues(alpha: isDark ? 0.20 : 0.09);
     final screenH = MediaQuery.sizeOf(context).height;
     final topInset = MediaQuery.paddingOf(context).top;
-    final sheetH = (screenH - topInset - 8).clamp(0.0, screenH * 0.76);
+    final sheetH = (screenH - topInset - 8).clamp(0.0, screenH * 0.86);
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) HapticFeedback.lightImpact();
-      },
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: SizedBox(
-          key: _sheetKey,
-          height: sheetH,
-          width: double.infinity,
-          child: Material(
-            color: scheme.surface,
-            clipBehavior: Clip.antiAlias,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(_sheetRadius),
+    return SizedBox(
+      key: _sheetKey,
+      height: sheetH,
+      width: double.infinity,
+      child: Material(
+        color: scheme.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(_sheetRadius),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.center,
+              colors: [Color.alphaBlend(glow, scheme.surface), scheme.surface],
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.center,
-                  colors: [
-                    Color.alphaBlend(glow, scheme.surface),
-                    scheme.surface,
-                  ],
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              sheetBottomPadding(context, base: AppSpacing.md),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  sheetBottomPadding(context, base: AppSpacing.md),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(2),
+                _Staggered(
+                  index: 0,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _copy.title,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.h3().copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
+                            letterSpacing: -0.2,
+                          ),
                         ),
                       ),
-                    ),
-                    _Staggered(
-                      index: 0,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _copy.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.h2().copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
+                      if (!_ended) ...[
+                        const SizedBox(width: AppSpacing.md),
+                        AnimatedOpacity(
+                          opacity: _closeVisible ? 1 : 0,
+                          duration: const Duration(milliseconds: 400),
+                          child: IgnorePointer(
+                            ignoring: !_closeVisible,
+                            child: TextButton(
+                              onPressed: () => unawaited(_close()),
+                              style: TextButton.styleFrom(
+                                foregroundColor: scheme.onSurfaceVariant,
+                                backgroundColor: scheme.onSurface.withValues(
+                                  alpha: isDark ? 0.10 : 0.06,
+                                ),
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                _copy.later,
+                                style: AppTextStyles.labelSm().copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
-                          if (!_ended)
-                            AnimatedOpacity(
-                              opacity: _closeVisible ? 1 : 0,
-                              duration: const Duration(milliseconds: 400),
-                              child: IgnorePointer(
-                                ignoring: !_closeVisible,
-                                child: TextButton(
-                                  onPressed: () => unawaited(_close()),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: scheme.onSurfaceVariant,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.sm,
-                                      vertical: AppSpacing.xs,
-                                    ),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text(
-                                    _copy.later,
-                                    style: AppTextStyles.labelSm().copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Expanded(
+                  child: _Staggered(
+                    index: 1,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final w = (constraints.maxHeight * aspectRatio).clamp(
+                          0.0,
+                          constraints.maxWidth,
+                        );
+                        final h = w / aspectRatio;
+                        return Center(
+                          child: Opacity(
+                            opacity: _incomingFlight ? 0 : 1,
+                            child: AnimatedContainer(
+                              key: _videoKey,
+                              duration: const Duration(milliseconds: 320),
+                              curve: Curves.easeOutCubic,
+                              width: w,
+                              height: h,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  _videoRadius,
                                 ),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.14)
+                                      : Colors.black.withValues(alpha: 0.10),
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: isDark ? 0.40 : 0.14,
+                                    ),
+                                    blurRadius: 28,
+                                    offset: const Offset(0, 12),
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: isDark ? 0.20 : 0.06,
+                                    ),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  _videoRadius,
+                                ),
+                                child: _buildVideo(posterUrl),
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Expanded(
-                      child: _Staggered(
-                        index: 1,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final w = (constraints.maxHeight * aspectRatio)
-                                .clamp(0.0, constraints.maxWidth);
-                            final h = w / aspectRatio;
-                            return Center(
-                              child: Opacity(
-                                opacity: _incomingFlight ? 0 : 1,
-                                child: AnimatedContainer(
-                                  key: _videoKey,
-                                  duration: const Duration(milliseconds: 320),
-                                  curve: Curves.easeOutCubic,
-                                  width: w,
-                                  height: h,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      _videoRadius,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.22,
-                                        ),
-                                        blurRadius: 24,
-                                        offset: const Offset(0, 10),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      _videoRadius,
-                                    ),
-                                    child: _buildVideo(posterUrl),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    if (_ended) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Builder(
-                        builder: (context) {
-                          final journey = ref
-                              .watch(homeActivationJourneyProvider)
-                              .asData
-                              ?.value;
-                          final showDemo =
-                              !(journey?.demoOrFirstTestDone ?? false);
-                          return _FinishedActions(
-                            key: const ValueKey('finished'),
-                            copy: _copy,
-                            showDemo: showDemo,
-                            onStartDemo: () => unawaited(_startDemo()),
-                            onBegin: () => unawaited(_close()),
-                            onReplay: c == null
-                                ? null
-                                : () => unawaited(_replay()),
-                          );
-                        },
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
+                if (_ended) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Builder(
+                    builder: (context) {
+                      final journey = ref
+                          .watch(homeActivationJourneyProvider)
+                          .asData
+                          ?.value;
+                      final showDemo = !(journey?.demoOrFirstTestDone ?? false);
+                      return _FinishedActions(
+                        key: const ValueKey('finished'),
+                        copy: _copy,
+                        showDemo: showDemo,
+                        onStartDemo: () => unawaited(_startDemo()),
+                        onBegin: () => unawaited(
+                          _close(
+                            endCtaAction: showDemo
+                                ? 'maybe_later'
+                                : 'lets_begin',
+                          ),
+                        ),
+                        onReplay: c == null
+                            ? null
+                            : () {
+                                unawaited(
+                                  Analytics.track(
+                                    ref,
+                                    ExplainerEndCtaClickedEvent(
+                                      action: 'watch_again',
+                                      fromFullscreen: false,
+                                      language: _lang,
+                                    ),
+                                  ),
+                                );
+                                unawaited(_replay());
+                              },
+                      );
+                    },
+                  ),
+                ],
+              ],
             ),
           ),
         ),

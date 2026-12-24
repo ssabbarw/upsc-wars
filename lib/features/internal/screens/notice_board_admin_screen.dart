@@ -441,26 +441,29 @@ class NoticeBoardAdminScreen extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.campaign_outlined,
-                          size: 20,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            previewNotice.resolveTitle(previewLang.value),
-                            style: AppTextStyles.h2().copyWith(
-                              color: scheme.onSurface,
-                              fontWeight: FontWeight.w700,
+                    if (previewNotice.resolveTitle(previewLang.value)
+                        case final previewTitle?) ...[
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.campaign_outlined,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              previewTitle,
+                              style: AppTextStyles.h2().copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     HtmlWidget(
                       LongHtmlDocument.forHtmlWidget(
                         previewNotice.resolveHtml(previewLang.value),

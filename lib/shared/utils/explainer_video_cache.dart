@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -18,6 +19,39 @@ abstract final class ExplainerVideoCache {
   static String? _warmUrl;
   static VideoPlayerController? _warmController;
   static Future<void>? _warmInit;
+  static final Map<String, Future<bool>> _availability = {};
+
+  /// Returns true when [url] is already cached on disk or responds to a quick
+  /// HTTP HEAD request with 2xx (cached in memory for this session).
+  static Future<bool> isAvailable(String url) {
+    return _availability.putIfAbsent(url, () => _probeAvailable(url));
+  }
+
+  static Future<bool> _probeAvailable(String url) async {
+    if (kIsWeb) return false;
+    try {
+      final cached = await _cache.getFileFromCache(url);
+      if (cached != null && await cached.file.exists()) return true;
+    } on Object {
+      // Fall through to network probe.
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null) return false;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(milliseconds: 2500);
+    try {
+      final req = await client
+          .headUrl(uri)
+          .timeout(const Duration(milliseconds: 2500));
+      final res = await req.close().timeout(const Duration(milliseconds: 2500));
+      await res.drain<void>();
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } on Object {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   /// Pre-initializes a [VideoPlayerController] for [url] in the background and
   /// caches the MP4 to disk for instant repeat opens.
@@ -46,8 +80,9 @@ abstract final class ExplainerVideoCache {
 
   /// Transfers ownership of a pre-warmed controller for [url] to the caller,
   /// along with its initialization future (already completed if warm).
-  static ({VideoPlayerController controller, Future<void> init})?
-  takePrewarmed(String url) {
+  static ({VideoPlayerController controller, Future<void> init})? takePrewarmed(
+    String url,
+  ) {
     if (_warmUrl != url || _warmController == null || _warmInit == null) {
       return null;
     }
@@ -68,7 +103,9 @@ abstract final class ExplainerVideoCache {
           return VideoPlayerController.file(cached.file);
         }
         // Not cached yet: download in background so next open is instant.
-        unawaited(_cache.downloadFile(url).then((_) {}, onError: (Object _) {}));
+        unawaited(
+          _cache.downloadFile(url).then((_) {}, onError: (Object _) {}),
+        );
       } on Object {
         // Fall through to network playback.
       }

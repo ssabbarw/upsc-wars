@@ -127,11 +127,10 @@ class HomeScreen extends HookConsumerWidget {
     useEffect(() {
       if (!onHomeRoute) return null;
       unawaited(() async {
-        // Pre-warm the explainer video immediately during the settle delay so
-        // it starts on frame 1 when the bottom sheet rises.
+        // Pre-warm the explainer video only while the card is still active.
         unawaited(() async {
           final prefs = await ref.read(prefsServiceProvider.future);
-          final payload = await ref.read(homePageVideoPayloadProvider.future);
+          final payload = await ref.read(homePageVideoVisibleProvider.future);
           if (payload != null) {
             final url = payload.primaryVideo.effectiveStreamUrl(
               isHindi: normalizeAppLanguage(prefs.language) == 'hi',
@@ -146,7 +145,8 @@ class HomeScreen extends HookConsumerWidget {
           return;
         }
         final prefs = await ref.read(prefsServiceProvider.future);
-        if (prefs.postOnboardingHomeStepPending) {
+        final isPostOnboardingArrival = prefs.postOnboardingHomeStepPending;
+        if (isPostOnboardingArrival) {
           prefs.postOnboardingHomeStepPending = false;
           // Onboarding already asked; only ask here if that was skipped.
           if (!prefs.languageChosen && context.mounted) {
@@ -158,14 +158,18 @@ class HomeScreen extends HookConsumerWidget {
             );
           }
         }
-        if (!_explainerSheetShownThisLaunch && context.mounted) {
-          final payload = await ref.read(homePageVideoPayloadProvider.future);
+        if (isPostOnboardingArrival &&
+            !_explainerSheetShownThisLaunch &&
+            context.mounted) {
+          final payload = await ref.read(homePageVideoVisibleProvider.future);
           if (payload != null && context.mounted) {
             _explainerSheetShownThisLaunch = true;
             final watched = await showUnderstandUpscWarsSheet(
               context,
               video: payload.primaryVideo,
               isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+              source: 'auto_onboarding',
+              videoVersion: payload.version,
             );
             if (watched) _autoSheetWatchedVersion.value = payload.version;
             return;
