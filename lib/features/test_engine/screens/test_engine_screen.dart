@@ -753,6 +753,8 @@ class _TestEngineLoaded extends HookConsumerWidget {
               sessionId: sessionId,
               onPrev: notifier.movePrev,
               onNext: notifier.moveNext,
+              onSkip: notifier.skipQuestion,
+              onSubmit: () => _showTestPaletteSheet(context, ref, sessionId),
               onBookmark: () async {
                 final marked = await notifier.toggleBookmark();
                 if (!context.mounted) return;
@@ -2020,12 +2022,16 @@ class _BottomBar extends HookConsumerWidget {
     required this.sessionId,
     required this.onPrev,
     required this.onNext,
+    required this.onSkip,
+    required this.onSubmit,
     required this.onBookmark,
   });
 
   final String sessionId;
   final Future<void> Function() onPrev;
   final Future<void> Function() onNext;
+  final Future<void> Function() onSkip;
+  final Future<void> Function() onSubmit;
   final Future<void> Function() onBookmark;
 
   @override
@@ -2043,6 +2049,7 @@ class _BottomBar extends HookConsumerWidget {
           v.bookmarkedByUuid[s.questions[v.currentIndex].uuid] ?? false,
           s.questions[v.currentIndex].selectedOption != null ||
               s.questions[v.currentIndex].status == 'timed_out',
+          v.isSubmitting,
         );
       }),
     );
@@ -2056,6 +2063,7 @@ class _BottomBar extends HookConsumerWidget {
       furthestAnsweredIndex,
       currentBookmarked,
       currentQuestionAnswered,
+      isSubmitting,
     ) = snap;
     final last = currentIndex == qLen - 1;
     final canPrev = currentIndex > 0;
@@ -2089,12 +2097,27 @@ class _BottomBar extends HookConsumerWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: OutlinedButton.icon(
-              onPressed: canNext ? onNext : null,
-              iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.chevron_right, size: 18),
-              label: Text(context.l10n.testNext),
-            ),
+            child: last
+                ? ElevatedButton(
+                    onPressed: isSubmitting ? null : onSubmit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                    ),
+                    child: Text(context.l10n.testSubmit),
+                  )
+                : (mode == 'learning' && !canAdvanceLearning)
+                ? TextButton.icon(
+                    onPressed: onSkip,
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.skip_next_rounded, size: 18),
+                    label: Text(context.l10n.dwSkip),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: canNext ? onNext : null,
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.chevron_right, size: 18),
+                    label: Text(context.l10n.testNext),
+                  ),
           ),
         ],
       ),

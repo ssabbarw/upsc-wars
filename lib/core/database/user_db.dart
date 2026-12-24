@@ -1190,16 +1190,24 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return row.read<int?>('c') ?? 0;
   }
 
-  /// Completed sessions that should count toward first-test activation.
+  /// Completed non-CA sessions that should count toward first-test activation.
   ///
-  /// Debug [practice_demo_seed] rows fill Stats charts and must not hide
-  /// the post-onboarding demo CTA.
+  /// Excludes debug [practice_demo_seed] rows (which fill Stats charts) and
+  /// Current Affairs tests (which do not include confidence marking, so they
+  /// should not hide the demo test).
   Future<int> countCompletedSessionsForActivation() async {
     final row = await customSelect(
       "SELECT COUNT(*) AS c FROM sessions "
       "WHERE status = 'completed' "
+      "AND subject != 'daily_ca' "
+      "AND (topic IS NULL OR topic != 'current_affairs') "
       "AND (analytics_feature_key IS NULL "
-      "OR analytics_feature_key != 'practice_demo_seed')",
+      "OR analytics_feature_key NOT IN ("
+      "'practice_demo_seed', "
+      "'daily_current_affairs', "
+      "'daily_current_affairs_revise', "
+      "'subject_current_affairs'"
+      "))",
       readsFrom: {sessions},
     ).getSingle();
     return row.read<int?>('c') ?? 0;

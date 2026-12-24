@@ -726,7 +726,8 @@ final class ActivationJourneySnoozedEvent extends AnalyticsEvent {
 /// **User started or resumed the demo test** (START HERE / Check out).
 ///
 /// **GA4:** `demo_test_attempted` with `source`
-/// (`start_here_card` | `dismiss_pitch_checkout`).
+/// (`start_here_card` | `soft_demo_row` | `dismiss_pitch_checkout` |
+/// `explainer_sheet` | `explainer_fullscreen`).
 final class DemoTestAttemptedEvent extends AnalyticsEvent {
   const DemoTestAttemptedEvent({required this.source});
 

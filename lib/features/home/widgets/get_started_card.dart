@@ -122,7 +122,11 @@ Future<bool> launchGetStartedDiagnostic(
   return true;
 }
 
-Future<void> openGetStartedFromHome(BuildContext context, WidgetRef ref) async {
+Future<void> openGetStartedFromHome(
+  BuildContext context,
+  WidgetRef ref, {
+  String? source,
+}) async {
   final progress = await ref
       .read(userDatabaseProvider)
       .sessionsDao
@@ -131,10 +135,17 @@ Future<void> openGetStartedFromHome(BuildContext context, WidgetRef ref) async {
       );
   if (!context.mounted) return;
   if (progress != null && progress.done > 0) {
-    await launchGetStartedDiagnostic(context, ref, source: 'home_card');
+    await launchGetStartedDiagnostic(
+      context,
+      ref,
+      source: source ?? 'home_card',
+    );
     return;
   }
-  await showGetStartedDiagnosticIntroSheet(context);
+  await showGetStartedDiagnosticIntroSheet(
+    context,
+    source: source ?? 'intro_sheet',
+  );
 }
 
 Future<_DemoResumeChoice?> _showDemoResumeOrRestartSheet(
@@ -161,6 +172,7 @@ Future<_DemoResumeChoice?> _showDemoResumeOrRestartSheet(
 Future<bool?> showGetStartedDiagnosticIntroSheet(
   BuildContext context, {
   bool postOnboarding = false,
+  String source = 'intro_sheet',
 }) async {
   final started = await showModalBottomSheet<bool>(
     context: context,
@@ -176,7 +188,10 @@ Future<bool?> showGetStartedDiagnosticIntroSheet(
     ),
     builder: (ctx) => DismissOnScrimTap(
       child: _AnimatedSheetEntrance(
-        child: _GetStartedDiagnosticIntroSheet(postOnboarding: postOnboarding),
+        child: _GetStartedDiagnosticIntroSheet(
+          postOnboarding: postOnboarding,
+          source: source,
+        ),
       ),
     ),
   );
@@ -520,12 +535,15 @@ class _GetStartedSnoozeSheet extends ConsumerWidget {
 }
 
 class _GetStartedDiagnosticIntroSheet extends HookConsumerWidget {
-  const _GetStartedDiagnosticIntroSheet({this.postOnboarding = false});
+  const _GetStartedDiagnosticIntroSheet({
+    this.postOnboarding = false,
+    this.source = 'intro_sheet',
+  });
 
   final bool postOnboarding;
+  final String source;
 
-  String get _analyticsSource =>
-      postOnboarding ? 'post_onboarding' : 'intro_sheet';
+  String get _analyticsSource => postOnboarding ? 'post_onboarding' : source;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

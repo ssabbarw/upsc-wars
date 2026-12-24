@@ -432,6 +432,41 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
   }
 
+  Future<void> skipQuestion() async {
+    final current = state.asData?.value;
+    final s = current?.session;
+    if (current == null || s == null) return;
+    if (s.mode != 'learning') return;
+    if (current.currentIndex >= s.questions.length - 1) return;
+
+    await _persistCurrentQuestionTime();
+
+    final latest = state.asData?.value ?? current;
+    final latestSession = latest.session ?? s;
+    final nextIndex = latest.currentIndex + 1;
+    final nextQuestion = latestSession.questions[nextIndex];
+    final nextAnswered =
+        nextQuestion.selectedOption != null ||
+        nextQuestion.status == 'timed_out';
+    final nextVerdict = _learningVerdictFromStatus(nextQuestion.status);
+    state = AsyncData(
+      latest.copyWith(
+        currentIndex: nextIndex,
+        currentQuestionElapsedSecs: 0,
+        clearPendingOption: true,
+        confidencePromptVisible: false,
+        explanationVisible: nextAnswered,
+        learningVerdict: nextVerdict,
+        clearLearningVerdict: nextVerdict == null,
+        learningRemainingSecs: nextAnswered
+            ? latest.learningRemainingSecs
+            : (!latestSession.isTimed
+                  ? -1
+                  : (latestSession.timeLimitSecs ?? 60)),
+      ),
+    );
+  }
+
   Future<void> moveNext() async {
     await commitPendingOption();
     final current = state.asData?.value;

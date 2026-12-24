@@ -33,6 +33,7 @@ Future<ExplainerPlayerExit?> openExplainerVideo(
   VoidCallback? onOpenMoreVideos,
   bool offerDemoOnExit = false,
   VideoPlayerController? existingController,
+  String? demoSource,
 }) async {
   final isHindi = watchAppLanguage(ref) == 'hi';
   final streamUrl = video.effectiveStreamUrl(isHindi: isHindi);
@@ -64,7 +65,7 @@ Future<ExplainerPlayerExit?> openExplainerVideo(
     if (!context.mounted) return null;
     switch (exit) {
       case ExplainerPlayerExit.startDemo:
-        await openGetStartedFromHome(context, ref);
+        await openGetStartedFromHome(context, ref, source: demoSource);
       case ExplainerPlayerExit.moreVideos:
         onOpenMoreVideos?.call();
       case null:

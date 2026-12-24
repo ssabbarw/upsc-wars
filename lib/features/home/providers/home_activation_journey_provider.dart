@@ -33,7 +33,7 @@ class HomeActivationJourneyState {
     required this.demoInProgressTotal,
   });
 
-  /// Demo diagnostic submitted, or any completed session.
+  /// Demo diagnostic submitted, or any completed non-CA session.
   final bool demoOrFirstTestDone;
 
   /// Scored answers (correct + wrong).

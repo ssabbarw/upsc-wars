@@ -997,6 +997,13 @@ class _WebPlayerShellState extends State<WebPlayerShell>
     unawaited(_writeSaved());
   }
 
+  void _skip() {
+    if (_index >= _activeQuestions.length - 1) return;
+    setState(() => _index++);
+    _startQuestionTimer();
+    unawaited(_writeSaved());
+  }
+
   void _prev() {
     if (_index <= 0) return;
     setState(() => _index--);
@@ -1328,19 +1335,34 @@ class _WebPlayerShellState extends State<WebPlayerShell>
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: OutlinedButton.icon(
-                  style: WebPlayerUiTokens.outlineFullWidth(context),
-                  onPressed: _canGoNext(att) ? _next : null,
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.chevron_right, size: 18),
-                  label: Text(
-                    _sessionMode == 'exam' && !_reviewMode
-                        ? 'Next'
-                        : (_index >= _activeQuestions.length - 1
+                child: !_reviewMode && _index >= _activeQuestions.length - 1
+                    ? ElevatedButton(
+                        onPressed: _openQuestionGrid,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                        ),
+                        child: const Text('Submit'),
+                      )
+                    : (!_reviewMode &&
+                          _sessionMode == 'learning' &&
+                          !_canGoNext(att))
+                    ? TextButton.icon(
+                        onPressed: _skip,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.skip_next_rounded, size: 18),
+                        label: const Text('Skip'),
+                      )
+                    : OutlinedButton.icon(
+                        style: WebPlayerUiTokens.outlineFullWidth(context),
+                        onPressed: _canGoNext(att) ? _next : null,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.chevron_right, size: 18),
+                        label: Text(
+                          _reviewMode && _index >= _activeQuestions.length - 1
                               ? 'Finish'
-                              : 'Next'),
-                  ),
-                ),
+                              : 'Next',
+                        ),
+                      ),
               ),
             ],
           ),

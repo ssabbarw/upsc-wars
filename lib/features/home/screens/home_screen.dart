@@ -494,10 +494,8 @@ class _RightNowSection extends ConsumerStatefulWidget {
 
 class _RightNowSectionState extends ConsumerState<_RightNowSection>
     with SingleTickerProviderStateMixin {
-  int? _celebratingVersion;
   bool _dismissedLocally = false;
-  Timer? _celebrateDelayTimer;
-  Timer? _collapseTimer;
+  Timer? _retireDelayTimer;
   late final AnimationController _collapseController;
   late final Animation<double> _collapseCurve;
 
@@ -526,8 +524,7 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
   @override
   void dispose() {
     _autoSheetWatchedVersion.removeListener(_onAutoSheetWatched);
-    _celebrateDelayTimer?.cancel();
-    _collapseTimer?.cancel();
+    _retireDelayTimer?.cancel();
     _collapseController.dispose();
     super.dispose();
   }
@@ -544,7 +541,7 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
     int version, {
     required bool celebrate,
   }) {
-    if (_celebratingVersion != null || _dismissedLocally) return;
+    if (_dismissedLocally) return;
 
     if (!celebrate) {
       // User detoured into the demo test / guides after finishing the video.
@@ -555,49 +552,38 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       return;
     }
 
-    // Wait for the player's 220ms pop transition to finish so the user
-    // actually sees the card transform into the tick mark on Home.
-    _celebrateDelayTimer?.cancel();
-    _celebrateDelayTimer = Timer(const Duration(milliseconds: 350), () {
+    // Wait for the player's 220ms pop transition to finish, then directly
+    // transform into the demo card (when relevant) or collapse away.
+    _retireDelayTimer?.cancel();
+    _retireDelayTimer = Timer(const Duration(milliseconds: 280), () {
       if (!mounted) return;
-      setState(() => _celebratingVersion = version);
+      final journey = ref.read(homeActivationJourneyProvider).value;
+      final prefs = ref.read(prefsServiceProvider).asData?.value;
+      final sessionHidden = ref.read(understandHomeSessionHiddenProvider);
+      final demoNotDismissed = !isUnderstandHomeHidden(
+        prefs,
+        sessionHidden,
+        UnderstandHomeDismissKeys.demo,
+      );
+      final willShowDemo =
+          demoNotDismissed &&
+          ((journey?.shouldShowChecklist ?? false) ||
+              (journey?.showSoftDemoRow ?? false));
 
-      _collapseTimer?.cancel();
-      _collapseTimer = Timer(const Duration(milliseconds: 1500), () {
-        if (!mounted) return;
-        final journey = ref.read(homeActivationJourneyProvider).value;
-        final prefs = ref.read(prefsServiceProvider).asData?.value;
-        final sessionHidden = ref.read(understandHomeSessionHiddenProvider);
-        final demoNotDismissed = !isUnderstandHomeHidden(
-          prefs,
-          sessionHidden,
-          UnderstandHomeDismissKeys.demo,
-        );
-        final willShowDemo =
-            demoNotDismissed &&
-            ((journey?.shouldShowChecklist ?? false) ||
-                (journey?.showSoftDemoRow ?? false));
+      if (willShowDemo) {
+        // Retire the video and cross-fade straight into the demo card inside
+        // the same container instead of collapsing away.
+        unawaited(_persistVideoRetired(version));
+        return;
+      }
 
-        if (willShowDemo) {
-          // Retire the video and cross-fade straight into the demo card inside
-          // the same container instead of collapsing away.
-          unawaited(
-            _persistVideoRetired(version).then((_) {
-              if (!mounted) return;
-              setState(() => _celebratingVersion = null);
-            }),
-          );
-          return;
-        }
-
-        unawaited(
-          _collapseController.reverse().then((_) async {
-            if (!mounted) return;
-            setState(() => _dismissedLocally = true);
-            await _persistVideoRetired(version);
-          }),
-        );
-      });
+      unawaited(
+        _collapseController.reverse().then((_) async {
+          if (!mounted) return;
+          setState(() => _dismissedLocally = true);
+          await _persistVideoRetired(version);
+        }),
+      );
     });
   }
 
@@ -622,15 +608,13 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
     final videoWatched =
         hasExplainerVideo &&
         watchedVideoIds.contains(configuredVideo.primaryVideo.id);
-    final celebrating = _celebratingVersion != null;
     final videoVisible =
-        celebrating ||
-        (visibleVideo != null &&
-            !isUnderstandHomeHidden(
-              prefs,
-              sessionHidden,
-              UnderstandHomeDismissKeys.video(visibleVideo.version),
-            ));
+        visibleVideo != null &&
+        !isUnderstandHomeHidden(
+          prefs,
+          sessionHidden,
+          UnderstandHomeDismissKeys.video(visibleVideo.version),
+        );
     final demoNotDismissed = !isUnderstandHomeHidden(
       prefs,
       sessionHidden,
@@ -673,11 +657,9 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
               duration: const Duration(milliseconds: 300),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
-              child: celebrating
-                  ? const _VideoWatchedReadyCard(key: ValueKey('ready'))
-                  : Column(
-                      key: const ValueKey('content'),
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                key: ValueKey(videoVisible ? 'video' : 'demo'),
+                crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           context.l10n.homeRightNowTitle,
@@ -712,82 +694,6 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Brief celebration shown on Home right after the user finishes the explainer
-/// video, before the card smoothly collapses away.
-class _VideoWatchedReadyCard extends StatelessWidget {
-  const _VideoWatchedReadyCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 520),
-            curve: Curves.elasticOut,
-            builder: (context, t, child) =>
-                Transform.scale(scale: t.clamp(0.0, 1.25), child: child),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.primary.withValues(alpha: 0.14),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.45),
-                  width: 1.5,
-                ),
-              ),
-              child: const Icon(
-                Icons.check_rounded,
-                color: AppColors.primary,
-                size: 26,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 380),
-            curve: Curves.easeOutCubic,
-            builder: (context, t, child) => Opacity(
-              opacity: t,
-              child: Transform.translate(
-                offset: Offset(0, 8 * (1 - t)),
-                child: child,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'You’re ready!',
-                  style: AppTextStyles.h3().copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'All set to start your prep.',
-                  style: AppTextStyles.bodySm().copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

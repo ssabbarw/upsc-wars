@@ -470,6 +470,7 @@ class _UnderstandUpscWarsSheetState
       widget.video,
       offerDemoOnExit: true,
       existingController: c,
+      demoSource: 'explainer_fullscreen',
     );
     if (!mounted) return;
     if (exit == ExplainerPlayerExit.startDemo) {
@@ -481,6 +482,12 @@ class _UnderstandUpscWarsSheetState
             fromFullscreen: true,
             language: _lang,
           ),
+        ),
+      );
+      unawaited(
+        Analytics.track(
+          ref,
+          const DemoTestAttemptedEvent(source: 'explainer_fullscreen'),
         ),
       );
       _closing = true;
@@ -521,6 +528,12 @@ class _UnderstandUpscWarsSheetState
         ),
       ),
     );
+    unawaited(
+      Analytics.track(
+        ref,
+        const DemoTestAttemptedEvent(source: 'explainer_sheet'),
+      ),
+    );
     HapticFeedback.selectionClick();
     await _controller?.pause();
     if (!mounted) return;
@@ -528,7 +541,11 @@ class _UnderstandUpscWarsSheetState
     rootNav.pop();
     widget.onDone(true);
     if (rootNav.context.mounted) {
-      await openGetStartedFromHome(rootNav.context, ref);
+      await openGetStartedFromHome(
+        rootNav.context,
+        ref,
+        source: 'explainer_sheet',
+      );
     }
   }
 
