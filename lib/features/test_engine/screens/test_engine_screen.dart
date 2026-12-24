@@ -1881,17 +1881,67 @@ class _ExplanationCard extends HookConsumerWidget {
         : question.upscTrapExplanation;
 
     final cardRadius = BorderRadius.circular(AppRadius.lg);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Learning feedback stays visible while the explanation is read: the
+    // options above already turned green/red, but they scroll off-screen.
+    // A light tint plus a text label (never colour alone) carries the verdict.
+    // Timed out / unanswered stays neutral — no wrong answer was given.
+    final (
+      Color cardColor,
+      Color? accent,
+      Color? accentText,
+      IconData? icon,
+      String? label,
+    ) = switch (verdict) {
+      LearningVerdict.correct => (
+        isDark ? AppColors.correctBgDark : AppColors.correctBg,
+        AppColors.correct,
+        isDark ? AppColors.correctTextDark : AppColors.correctText,
+        Icons.check_circle_rounded,
+        context.l10n.testCorrect,
+      ),
+      LearningVerdict.incorrect => (
+        isDark ? AppColors.wrongBgDark : AppColors.wrongBg,
+        AppColors.wrong,
+        isDark ? AppColors.wrongTextDark : AppColors.wrongText,
+        Icons.cancel_rounded,
+        context.l10n.reviewIncorrect,
+      ),
+      LearningVerdict.timedOut ||
+      null => (scheme.surfaceContainerLow, null, null, null, null),
+    };
 
     return ClipRRect(
       borderRadius: cardRadius,
       clipBehavior: Clip.antiAlias,
       child: Container(
         key: ValueKey('${question.uuid}-${verdict?.name ?? 'none'}'),
-        decoration: BoxDecoration(color: scheme.surfaceContainerLow),
+        decoration: BoxDecoration(
+          color: cardColor,
+          border: accent == null
+              ? null
+              : Border.all(color: accent.withValues(alpha: 0.4), width: 0.5),
+        ),
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (icon != null && label != null) ...[
+              Row(
+                children: [
+                  Icon(icon, size: 18, color: accent),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    label,
+                    style: AppTextStyles.label().copyWith(
+                      color: accentText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             ExplanationCard(
               demoForceDeepDive: expandDeepDive ? true : null,
               analyticsSource: analyticsSource,

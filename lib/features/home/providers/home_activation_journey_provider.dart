@@ -27,6 +27,7 @@ class HomeActivationJourneyState {
     required this.demoOrFirstTestDone,
     required this.scoredAttempts,
     required this.shouldShowChecklist,
+    required this.showSoftDemoRow,
     required this.canSnoozeChecklist,
     required this.demoInProgressDone,
     required this.demoInProgressTotal,
@@ -38,8 +39,12 @@ class HomeActivationJourneyState {
   /// Scored answers (correct + wrong).
   final int scoredAttempts;
 
-  /// Loud START HERE card (demo still open).
+  /// Loud START HERE card (demo still open, no CA started yet).
   final bool shouldShowChecklist;
+
+  /// Quiet demo row for users who opened Daily CA but quit before completing
+  /// any test (so they haven't seen the learning/confidence loop yet).
+  final bool showSoftDemoRow;
 
   /// Snooze (X) only from the calendar day after START HERE first appeared.
   final bool canSnoozeChecklist;
@@ -102,6 +107,12 @@ final homeActivationJourneyProvider =
           !demoOrFirstTestDone &&
           !dailyCaStarted &&
           !checklistSnoozed;
+      final showSoftDemoRow =
+          stillActive &&
+          !demoOrFirstTestDone &&
+          dailyCaStarted &&
+          !demoStarted &&
+          !checklistSnoozed;
 
       var firstShownOn = prefs.activationJourneyFirstShownOn;
       if (shouldShowChecklist && firstShownOn.isEmpty) {
@@ -117,6 +128,7 @@ final homeActivationJourneyProvider =
         demoOrFirstTestDone: demoOrFirstTestDone,
         scoredAttempts: scoredAttempts,
         shouldShowChecklist: shouldShowChecklist,
+        showSoftDemoRow: showSoftDemoRow,
         canSnoozeChecklist: canSnoozeChecklist,
         demoInProgressDone: demoProgress?.done ?? 0,
         demoInProgressTotal: demoProgress?.total ?? 0,

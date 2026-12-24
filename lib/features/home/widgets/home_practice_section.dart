@@ -182,13 +182,10 @@ class HomePracticeSection extends HookConsumerWidget {
         (last != null && known.contains(last) ? last : _fallbackSubject);
     final catalog = ref.watch(practiceCatalogProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final panelFill = Color.lerp(
-      scheme.surface,
-      AppColors.primary,
-      isDark ? 0.12 : 0.07,
-    )!;
-    final subjectLabel =
-        SubjectConstants.bySlug(subject)?.displayName ?? subject;
+    final selectedDef =
+        SubjectConstants.bySlug(subject) ?? SubjectConstants.ordered.first;
+    final accent = selectedDef.accentColor;
+    final panelFill = Color.lerp(scheme.surface, accent, isDark ? 0.16 : 0.09)!;
     final subjectProgress = catalog.asData?.value.progressFor(
       PracticeScope.subject(subject),
     );
@@ -217,7 +214,9 @@ class HomePracticeSection extends HookConsumerWidget {
           notchColor: panelFill,
           onSelected: (slug) => picked.value = slug,
         ),
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
           width: double.infinity,
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
           decoration: BoxDecoration(
@@ -239,7 +238,7 @@ class HomePracticeSection extends HookConsumerWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        subjectLabel,
+                        selectedDef.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.label().copyWith(
@@ -258,6 +257,7 @@ class HomePracticeSection extends HookConsumerWidget {
                         ),
                         style: AppTextStyles.caption().copyWith(
                           color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -267,7 +267,7 @@ class HomePracticeSection extends HookConsumerWidget {
                         '/subject/${Uri.encodeComponent(subject)}/topics',
                       ),
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
+                        foregroundColor: accent,
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.sm,
                           vertical: AppSpacing.xs,
@@ -281,7 +281,7 @@ class HomePracticeSection extends HookConsumerWidget {
                           Text(
                             context.l10n.homeSeeAllTopics,
                             style: AppTextStyles.labelSm().copyWith(
-                              color: AppColors.primary,
+                              color: accent,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -308,6 +308,7 @@ class HomePracticeSection extends HookConsumerWidget {
                     subject: subject,
                     catalog: data,
                     borderColor: borderColor,
+                    accent: accent,
                   ),
                 ),
               ),
@@ -319,6 +320,9 @@ class HomePracticeSection extends HookConsumerWidget {
   }
 }
 
+/// Simple subject pill row. The selected pill auto-reveals into view, is
+/// filled with its subject's colour, and points a small notch into the
+/// tinted topic panel directly below so the two read as one unit.
 class _SubjectPills extends HookWidget {
   const _SubjectPills({
     required this.selected,
@@ -376,6 +380,7 @@ class _SubjectPills extends HookWidget {
     ColorScheme scheme,
     SubjectDefinition def,
   ) {
+    final isSelected = def.slug == selected;
     return Material(
       color: AppColors.transparent,
       child: InkWell(
@@ -383,27 +388,41 @@ class _SubjectPills extends HookWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         child: Ink(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
+            horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
           decoration: BoxDecoration(
-            color: def.slug == selected ? AppColors.primary : scheme.surface,
+            color: isSelected ? def.accentColor : scheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
-              color: def.slug == selected ? AppColors.primary : borderColor,
+              color: isSelected ? def.accentColor : borderColor,
               width: 0.5,
             ),
           ),
-          child: Text(
-            def.displayName,
-            style: AppTextStyles.labelSm().copyWith(
-              color: def.slug == selected
-                  ? AppColors.onPrimary
-                  : scheme.onSurfaceVariant,
-              fontWeight: def.slug == selected
-                  ? FontWeight.w700
-                  : FontWeight.w500,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!isSelected) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: def.accentColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs + 1),
+              ],
+              Text(
+                def.displayName,
+                style: AppTextStyles.labelSm().copyWith(
+                  color: isSelected
+                      ? AppColors.onPrimary
+                      : scheme.onSurfaceVariant,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -448,11 +467,13 @@ class _TopicRow extends ConsumerWidget {
     required this.subject,
     required this.catalog,
     required this.borderColor,
+    required this.accent,
   });
 
   final String subject;
   final PracticeCatalog catalog;
   final Color borderColor;
+  final Color accent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -485,7 +506,7 @@ class _TopicRow extends ConsumerWidget {
         progress: catalog.progressFor(subjectScope),
         next: nextPracticeTest(catalog.testsFor(subjectScope)),
         borderColor: borderColor,
-        accent: AppColors.info,
+        accent: accent,
         onOpen: (test) => openPracticeTest(
           context,
           ref,
@@ -504,7 +525,7 @@ class _TopicRow extends ConsumerWidget {
           progress: progress[topic] ?? PracticeScopeProgress.empty,
           next: nextPracticeTest(topics[topic]!),
           borderColor: borderColor,
-          accent: AppColors.primary,
+          accent: accent,
           onOpen: (test) => openPracticeTest(
             context,
             ref,

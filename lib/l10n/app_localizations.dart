@@ -782,6 +782,18 @@ abstract class AppLocalizations {
   /// **'Take the 5-minute demo test'**
   String get activationTakeDemo;
 
+  /// No description provided for @activationSoftDemoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New to practice tests?'**
+  String get activationSoftDemoTitle;
+
+  /// No description provided for @activationSoftDemoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'See how confidence + explanations work.'**
+  String get activationSoftDemoBody;
+
   /// No description provided for @activationPickUp.
   ///
   /// In en, this message translates to:

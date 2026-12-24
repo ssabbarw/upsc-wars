@@ -465,6 +465,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activationTakeDemo => 'Take the 5-minute demo test';
 
   @override
+  String get activationSoftDemoTitle => 'New to practice tests?';
+
+  @override
+  String get activationSoftDemoBody =>
+      'See how confidence + explanations work.';
+
+  @override
   String get activationPickUp => 'Pick up where you left off.';
 
   @override

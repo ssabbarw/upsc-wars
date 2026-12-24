@@ -128,5 +128,15 @@ class AppColors {
   static const onboardingWarningBarBg = Color(0xFFF5F7F9);
   static const onboardingWarningOrange = Color(0xFFE68A45);
 
+  // ── Subject accents (Home practice tabs & panels) ─────────────────────
+  static const subjectAncientHistory = Color(0xFFB45309);
+  static const subjectMedievalHistory = Color(0xFFB91C1C);
+  static const subjectModernHistory = Color(0xFF4338CA);
+  static const subjectArtAndCulture = Color(0xFFBE185D);
+  static const subjectGeography = Color(0xFF0369A1);
+  static const subjectEconomy = Color(0xFF0F766E);
+  static const subjectEnvironment = Color(0xFF15803D);
+  static const subjectPolity = Color(0xFF6D28D9);
+
   static const transparent = Color(0x00000000);
 }

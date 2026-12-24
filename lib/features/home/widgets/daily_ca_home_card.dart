@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
@@ -154,10 +155,14 @@ class DailyCaHomeCard extends HookConsumerWidget {
     final VoidCallback? onCta;
     switch (state) {
       case _CardState.live:
+        final newsDay = DateFormat(
+          'd MMM',
+          Localizations.localeOf(context).toString(),
+        ).format(DateTime.parse(paperIso!));
         title = l10n.dcaHomeLiveTitle;
-        body = '${l10n.dcaHomeMeta} · ${l10n.dcaHomeLiveFor(untilNextLabel)}';
+        body = l10n.dcaBasedOnNews(newsDay);
         cta = l10n.dcaHomeStart;
-        onCta = () => unawaited(start(paperIso!, isRevise: false));
+        onCta = () => unawaited(start(paperIso, isRevise: false));
       case _CardState.done:
         final score = latest != null && latest.isoDate == paperIso
             ? latest
@@ -196,6 +201,20 @@ class DailyCaHomeCard extends HookConsumerWidget {
     final bg = isDark ? AppColors.infoBgDark : AppColors.infoText;
     final muted = Colors.white.withValues(alpha: 0.72);
     final loading = launching.value || data.paperChecking;
+
+    if (state == _CardState.done) {
+      return _DoneStrip(
+        bg: bg,
+        muted: muted,
+        title: title,
+        subtitle: body,
+        streak: data.streak,
+        caShotsEnabled: data.caShotsEnabled,
+        onOpenResults: () => unawaited(openResults(paperIso!)),
+        onOpenHub: openHub,
+        onOpenCaShots: () => context.push('/ca-shot'),
+      );
+    }
 
     return Container(
       width: double.infinity,
@@ -343,6 +362,124 @@ String _formatHm(Duration d) {
   final h = total ~/ 60;
   final m = total % 60;
   return h > 0 ? '${h}h ${m}m' : '${m}m';
+}
+
+class _DoneStrip extends StatelessWidget {
+  const _DoneStrip({
+    required this.bg,
+    required this.muted,
+    required this.title,
+    required this.subtitle,
+    required this.streak,
+    required this.caShotsEnabled,
+    required this.onOpenResults,
+    required this.onOpenHub,
+    required this.onOpenCaShots,
+  });
+
+  final Color bg;
+  final Color muted;
+  final String title;
+  final String subtitle;
+  final int streak;
+  final bool caShotsEnabled;
+  final VoidCallback onOpenResults;
+  final VoidCallback onOpenHub;
+  final VoidCallback onOpenCaShots;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: AppColors.transparent,
+            child: InkWell(
+              onTap: onOpenResults,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.correct,
+                      size: 20,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.label().copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.caption().copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (streak > 0) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      _StreakChip(days: streak),
+                    ],
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(Icons.chevron_right, size: 20, color: muted),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _CardLink(
+                  label: l10n.dcaHomeLeaderboardLink,
+                  color: muted,
+                  onTap: onOpenHub,
+                ),
+                if (caShotsEnabled)
+                  _CardLink(
+                    label: l10n.todayQueueCaShots,
+                    icon: Icons.bolt_rounded,
+                    color: muted,
+                    onTap: onOpenCaShots,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CardLink extends StatelessWidget {
