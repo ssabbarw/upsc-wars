@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -19,7 +20,7 @@ final class CrashlyticsProviderObserver extends ProviderObserver {
   }
 
   void _report(Object error, StackTrace stackTrace, String reason) {
-    if (kIsWeb) return;
+    if (kIsWeb || Firebase.apps.isEmpty) return;
     unawaited(
       FirebaseCrashlytics.instance.recordError(
         error,
