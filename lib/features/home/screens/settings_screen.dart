@@ -14,6 +14,10 @@ import '../../../core/constants/prelims_countdown.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/providers/prelims_date_provider.dart';
+import '../../../core/providers/user_database_provider.dart';
+import '../../practice_tests/data/practice_demo_seed.dart';
+import '../../practice_tests/providers/practice_catalog_provider.dart';
+import '../../practice_tests/providers/practice_subject_insights_provider.dart';
 import '../../../core/services/prelims_surfaces_refresh.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -295,6 +299,40 @@ class SettingsScreen extends ConsumerWidget {
                       subtitle:
                           'Open the long HTML announcement as users see it',
                       onTap: () => context.push('/notification/long-html'),
+                    ),
+                  if (kDebugMode || isSuperUser)
+                    _NavTile(
+                      icon: Icons.science_outlined,
+                      iconBg: Color(0xFFE8F7F0),
+                      iconColor: Color(0xFF0F8F5E),
+                      title: 'Seed demo practice tests',
+                      subtitle:
+                          'Fill sample subject & topic attempts for Stats',
+                      onTap: () => unawaited(() async {
+                        final prelims =
+                            ref.read(prelimsDateProvider).value ??
+                            PrelimsCountdown.prelimsDate;
+                        final db = ref.read(userDatabaseProvider);
+                        final seeded = await seedPracticeDemoAttempts(
+                          db,
+                          prelimsDate: prelims,
+                        );
+                        final backfilled = await backfillEducatedGuessCorrect(
+                          db,
+                        );
+                        if (seeded || backfilled) {
+                          ref.invalidate(practiceCatalogProvider);
+                          ref.invalidate(practiceSubjectInsightsProvider);
+                          ref.invalidate(practiceTopicInsightsProvider);
+                        }
+                        if (!context.mounted) return;
+                        AppToast.showText(
+                          context,
+                          seeded || backfilled
+                              ? 'Demo practice tests seeded.'
+                              : 'Already seeded for this season.',
+                        );
+                      }()),
                     ),
                   if (kDebugMode || isSuperUser)
                     _NavTile(

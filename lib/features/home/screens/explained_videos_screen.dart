@@ -13,8 +13,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/utils/youtube_thumb_cache.dart';
 import '../../../shared/widgets/explainer_video_player_screen.dart';
-import '../providers/home_activation_journey_provider.dart';
-import '../widgets/get_started_card.dart';
 
 /// Opens the dedicated "UPSC Wars Explained" screen listing all explainer videos.
 Future<void> openExplainedVideosScreen(BuildContext context) async {
@@ -34,11 +32,6 @@ class ExplainedVideosScreen extends ConsumerWidget {
     final isHindi = watchAppLanguage(ref) == 'hi';
     final payloadAsync = ref.watch(homePageVideoPayloadProvider);
     final watchedIds = ref.watch(watchedExplainerVideosProvider);
-    final journey = ref.watch(homeActivationJourneyProvider).asData?.value;
-    final hasDoneAnyTest =
-        (journey?.demoOrFirstTestDone ?? false) ||
-        (journey?.scoredAttempts ?? 0) > 0;
-
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.homeRightNowTitle)),
       body: SafeArea(
@@ -88,62 +81,6 @@ class ExplainedVideosScreen extends ConsumerWidget {
                         unawaited(openExplainerVideo(context, ref, videos[i])),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                ],
-                if (!hasDoneAnyTest) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          context.l10n.activationTakeDemo,
-                          style: AppTextStyles.h3().copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          context.l10n.activationDemoPitch,
-                          style: AppTextStyles.bodySm().copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        SizedBox(
-                          height: 46,
-                          child: FilledButton(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              unawaited(openGetStartedFromHome(context, ref));
-                            },
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: AppColors.onPrimary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.pill,
-                                ),
-                              ),
-                            ),
-                            child: Text(
-                              context.l10n.activationStartTest,
-                              style: AppTextStyles.label().copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ],
             );

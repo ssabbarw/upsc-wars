@@ -24,9 +24,20 @@ import 'explainer_video_player_screen.dart';
 /// Landscape videos get a full-width cover; portrait (Shorts) videos get a
 /// tall thumbnail beside the text. `layout: compact` keeps the slim row.
 class HomePageVideoBanner extends ConsumerWidget {
-  const HomePageVideoBanner({super.key, required this.borderColor});
+  const HomePageVideoBanner({
+    super.key,
+    required this.borderColor,
+    this.onWatchedAndReturned,
+  });
 
   final Color borderColor;
+
+  /// Called after the user finishes the primary video and the player returns.
+  /// [celebrate] is true only when they came straight back to Home (no demo
+  /// test / guides detour) — the caller shows the tick-and-collapse animation
+  /// in that case, and retires the card silently otherwise.
+  final void Function(int version, {required bool celebrate})?
+  onWatchedAndReturned;
 
   static void _dismiss(WidgetRef ref, int version) {
     final key = UnderstandHomeDismissKeys.video(version);
@@ -57,16 +68,34 @@ class HomePageVideoBanner extends ConsumerWidget {
             child: _VideoCard(
               payload: payload,
               borderColor: borderColor,
-              onOpen: () => unawaited(
-                openExplainerVideo(
+              onOpen: () => unawaited(() async {
+                final exit = await openExplainerVideo(
                   context,
                   ref,
                   payload.primaryVideo,
                   onOpenMoreVideos: payload.hasMultipleVideos
                       ? () => unawaited(openExplainedVideosScreen(context))
                       : null,
-                ),
-              ),
+                  // Primary onboarding video only: its end screen may offer
+                  // the demo test to users who have done no test yet.
+                  offerDemoOnExit: true,
+                );
+                if (!context.mounted) return;
+                final watched = ref
+                    .read(watchedExplainerVideosProvider)
+                    .contains(payload.primaryVideo.id);
+                if (watched) {
+                  // Celebrate only on a straight return to Home. If the user
+                  // detoured into the demo test or the guides list, the home
+                  // animation would play unseen behind those routes — retire
+                  // the card silently instead; the demo's own completion
+                  // screen is the celebration.
+                  onWatchedAndReturned?.call(
+                    payload.version,
+                    celebrate: exit == null,
+                  );
+                }
+              }()),
               onDismiss: () => _dismiss(ref, payload.version),
             ),
           ),

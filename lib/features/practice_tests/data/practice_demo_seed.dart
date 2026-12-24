@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/subject_constants.dart';
@@ -12,12 +11,11 @@ import '../providers/practice_catalog_provider.dart';
 const _uuid = Uuid();
 
 /// Fills a few numbered tests with submitted answers so Stats has something
-/// to draw in a debug build. Runs once; real submits are left alone.
+/// to draw. Runs once per season; real submits are left alone.
 Future<bool> seedPracticeDemoAttempts(
   UserDatabase db, {
   required DateTime prelimsDate,
 }) async {
-  if (!kDebugMode) return false;
   final season = practiceSeasonAt(prelimsDate, DateTime.now());
   final already = await db.sessionsDao.hasCompletedPracticeTestsForSeason(
     season.year,
@@ -65,10 +63,9 @@ Future<bool> seedPracticeDemoAttempts(
 }
 
 /// Turns a few existing Sure-correct answers into Educated-guess correct so
-/// every subject has an "attempt more" topic in a debug build. Skips subjects
-/// that already qualify. Real new submits are left alone.
+/// every subject has an "attempt more" topic. Skips subjects that already
+/// qualify. Real new submits are left alone.
 Future<bool> backfillEducatedGuessCorrect(UserDatabase db) async {
-  if (!kDebugMode) return false;
   var changed = false;
   await db.transaction(() async {
     for (final def in SubjectConstants.ordered) {

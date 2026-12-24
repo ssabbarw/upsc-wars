@@ -20,7 +20,7 @@ import '../../../core/providers/app_bootstrap.dart';
 import '../../../core/providers/kill_switch_provider.dart';
 import '../../../core/providers/prelims_date_provider.dart';
 import '../../../core/providers/prefs_provider.dart';
-import '../../../core/providers/user_database_provider.dart';
+import '../../practice_tests/providers/practice_catalog_provider.dart';
 import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -33,9 +33,6 @@ import '../../../core/providers/understand_home_dismiss_provider.dart';
 import '../providers/daily_drill_provider.dart';
 import '../../daily_ca/providers/daily_ca_providers.dart';
 import '../../daily_war/providers/daily_war_providers.dart';
-import '../../practice_tests/data/practice_demo_seed.dart';
-import '../../practice_tests/providers/practice_catalog_provider.dart';
-import '../../practice_tests/providers/practice_subject_insights_provider.dart';
 import '../../practice_tests/widgets/practice_season_notice.dart';
 import '../widgets/revision_test_cards.dart';
 import '../widgets/today_queue_strip.dart';
@@ -95,23 +92,6 @@ class HomeScreen extends HookConsumerWidget {
         ref.invalidate(homeActivationProvider);
         ref.invalidate(homeActivationJourneyProvider);
         ref.invalidate(dailyDrillProvider);
-      });
-      return null;
-    }, const []);
-
-    useEffect(() {
-      if (!kDebugMode) return null;
-      Future(() async {
-        final prelims =
-            ref.read(prelimsDateProvider).value ?? PrelimsCountdown.prelimsDate;
-        final db = ref.read(userDatabaseProvider);
-        final seeded = await seedPracticeDemoAttempts(db, prelimsDate: prelims);
-        final backfilled = await backfillEducatedGuessCorrect(db);
-        if (seeded || backfilled) {
-          ref.invalidate(practiceCatalogProvider);
-          ref.invalidate(practiceSubjectInsightsProvider);
-          ref.invalidate(practiceTopicInsightsProvider);
-        }
       });
       return null;
     }, const []);
@@ -467,13 +447,94 @@ class HomeScreen extends HookConsumerWidget {
 
 /// Home onboarding tips: explainer video (when configured) or the dismissible
 /// demo START HERE card (when no explainer video is configured).
-class _RightNowSection extends ConsumerWidget {
+class _RightNowSection extends ConsumerStatefulWidget {
   const _RightNowSection({required this.borderColor});
 
   final Color borderColor;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_RightNowSection> createState() => _RightNowSectionState();
+}
+
+class _RightNowSectionState extends ConsumerState<_RightNowSection>
+    with SingleTickerProviderStateMixin {
+  int? _celebratingVersion;
+  bool _dismissedLocally = false;
+  Timer? _celebrateDelayTimer;
+  Timer? _collapseTimer;
+  late final AnimationController _collapseController;
+  late final Animation<double> _collapseCurve;
+
+  @override
+  void initState() {
+    super.initState();
+    _collapseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+      value: 1,
+    );
+    _collapseCurve = CurvedAnimation(
+      parent: _collapseController,
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _celebrateDelayTimer?.cancel();
+    _collapseTimer?.cancel();
+    _collapseController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _persistVideoRetired(int version) async {
+    final prefs = await ref.read(prefsServiceProvider.future);
+    if (prefs.homePageVideoDismissedVersion < version) {
+      prefs.homePageVideoDismissedVersion = version;
+    }
+    ref.invalidate(homePageVideoVisibleProvider);
+  }
+
+  void _startVideoCompletionCelebration(
+    int version, {
+    required bool celebrate,
+  }) {
+    if (_celebratingVersion != null || _dismissedLocally) return;
+
+    if (!celebrate) {
+      // User detoured into the demo test / guides after finishing the video.
+      // That flow has its own completion moment, and Home isn't visible right
+      // now anyway — just retire the card quietly so it's gone on return.
+      setState(() => _dismissedLocally = true);
+      unawaited(_persistVideoRetired(version));
+      return;
+    }
+
+    // Wait for the player's 220ms pop transition to finish so the user
+    // actually sees the card transform into the tick mark on Home.
+    _celebrateDelayTimer?.cancel();
+    _celebrateDelayTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      setState(() => _celebratingVersion = version);
+
+      _collapseTimer?.cancel();
+      _collapseTimer = Timer(const Duration(milliseconds: 1500), () {
+        if (!mounted) return;
+        unawaited(
+          _collapseController.reverse().then((_) async {
+            if (!mounted) return;
+            setState(() => _dismissedLocally = true);
+            await _persistVideoRetired(version);
+          }),
+        );
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_dismissedLocally) return const SizedBox.shrink();
+
     final scheme = Theme.of(context).colorScheme;
     final prefs = ref.watch(prefsServiceProvider).asData?.value;
     final sessionHidden = ref.watch(understandHomeSessionHiddenProvider);
@@ -487,13 +548,16 @@ class _RightNowSection extends ConsumerWidget {
     final softDemoEligible = journey?.showSoftDemoRow ?? false;
 
     final hasExplainerVideo = configuredVideo != null;
+    final celebrating = _celebratingVersion != null;
     final videoVisible =
-        visibleVideo != null &&
-        !isUnderstandHomeHidden(
-          prefs,
-          sessionHidden,
-          UnderstandHomeDismissKeys.video(visibleVideo.version),
-        );
+        celebrating ||
+        (visibleVideo != null &&
+            (kDebugMode ||
+                !isUnderstandHomeHidden(
+                  prefs,
+                  sessionHidden,
+                  UnderstandHomeDismissKeys.video(visibleVideo.version),
+                )));
     final demoNotDismissed = !isUnderstandHomeHidden(
       prefs,
       sessionHidden,
@@ -514,43 +578,140 @@ class _RightNowSection extends ConsumerWidget {
         ? scheme.surfaceContainerLow
         : Color.lerp(scheme.surface, AppColors.primary, 0.04)!;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: borderColor, width: 0.5),
+    return SizeTransition(
+      sizeFactor: _collapseCurve,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        opacity: _collapseCurve,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: widget.borderColor, width: 0.5),
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: celebrating
+                  ? const _VideoWatchedReadyCard(key: ValueKey('ready'))
+                  : Column(
+                      key: const ValueKey('content'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.l10n.homeRightNowTitle,
+                          style: AppTextStyles.h2().copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        if (videoVisible)
+                          HomePageVideoBanner(
+                            borderColor: widget.borderColor,
+                            onWatchedAndReturned:
+                                _startVideoCompletionCelebration,
+                          )
+                        else if (demoVisible && journey != null)
+                          ActivationJourneyCard(
+                            state: journey,
+                            onDismiss: () => unawaited(
+                              showDemoDismissPitchSheet(context, ref),
+                            ),
+                          )
+                        else if (softDemoVisible)
+                          SoftDemoRow(
+                            borderColor: widget.borderColor,
+                            onDismiss: () => unawaited(
+                              showDemoDismissPitchSheet(context, ref),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.homeRightNowTitle,
-              style: AppTextStyles.h2().copyWith(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
+/// Brief celebration shown on Home right after the user finishes the explainer
+/// video, before the card smoothly collapses away.
+class _VideoWatchedReadyCard extends StatelessWidget {
+  const _VideoWatchedReadyCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 520),
+            curve: Curves.elasticOut,
+            builder: (context, t, child) =>
+                Transform.scale(scale: t.clamp(0.0, 1.25), child: child),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primary.withValues(alpha: 0.14),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.45),
+                  width: 1.5,
+                ),
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                color: AppColors.primary,
+                size: 26,
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            if (videoVisible)
-              HomePageVideoBanner(borderColor: borderColor)
-            else if (demoVisible && journey != null)
-              ActivationJourneyCard(
-                state: journey,
-                onDismiss: () =>
-                    unawaited(showDemoDismissPitchSheet(context, ref)),
-              )
-            else if (softDemoVisible)
-              SoftDemoRow(
-                borderColor: borderColor,
-                onDismiss: () =>
-                    unawaited(showDemoDismissPitchSheet(context, ref)),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, 8 * (1 - t)),
+                child: child,
               ),
-          ],
-        ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'You’re ready!',
+                  style: AppTextStyles.h3().copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'All set to start your prep.',
+                  style: AppTextStyles.bodySm().copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
