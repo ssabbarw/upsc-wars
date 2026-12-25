@@ -49,6 +49,7 @@ Future<void> startHomePyqTest({
         questions: active.questions,
         title: context.l10n.homePyqHeroReviewTitle,
         progressRight: context.l10n.homePyqHeroReviewProgress,
+        solutionsOnly: true,
       ),
     );
     ref.invalidate(homePyqHeroDoneProvider);

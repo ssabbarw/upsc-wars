@@ -21,11 +21,15 @@ class QuestionListReviewArgs {
     required this.questions,
     this.title,
     this.progressRight,
+    this.solutionsOnly = false,
   });
 
   final List<TestQuestion> questions;
   final String? title;
   final String? progressRight;
+
+  /// Browse solutions without an attempt, so skipped/correct/wrong stay hidden.
+  final bool solutionsOnly;
 }
 
 /// Question review pager for an in-memory list (insight Revise, etc.).
@@ -106,6 +110,8 @@ class QuestionListReviewScreen extends HookConsumerWidget {
           total: total,
           isBookmarked: isBookmarked,
           isQueued: isQueued,
+          isRevisionMode: args.solutionsOnly,
+          hideVerdictStrip: args.solutionsOnly,
           confidenceSessionId: 'insight_revise',
           analyticsSource: 'insight_revise',
           onToggleBookmark: () async {

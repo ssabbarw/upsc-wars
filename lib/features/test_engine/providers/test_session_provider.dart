@@ -13,6 +13,7 @@ import 'package:upsc_wars/core/providers/prefs_provider.dart';
 import 'package:upsc_wars/core/providers/user_database_provider.dart';
 import 'package:upsc_wars/core/router/app_router.dart';
 import 'package:upsc_wars/core/theme/app_text_styles.dart';
+import 'package:upsc_wars/features/daily_ca/providers/daily_ca_providers.dart';
 import 'package:upsc_wars/features/home/domain/create_get_started_session_use_case.dart';
 import 'package:upsc_wars/features/home/providers/daily_drill_provider.dart';
 import 'package:upsc_wars/features/test_engine/domain/confidence_prompt_policy.dart';
@@ -566,6 +567,9 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       await _persistCurrentQuestionTime();
       final uc = await ref.read(submitSessionUseCaseProvider.future);
       final id = await uc.execute(s.id);
+      if (s.subject == QuestionSourceConstants.dailyCaSessionSubject) {
+        ref.read(dailyCaCompletionEpochProvider.notifier).bump();
+      }
       final now = state.asData?.value;
       if (now != null) {
         state = AsyncData(now.copyWith(isSubmitting: false));

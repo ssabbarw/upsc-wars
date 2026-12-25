@@ -122,6 +122,7 @@ class HomeScreen extends HookConsumerWidget {
         ref.invalidate(dailyCaDayCompletedProvider);
         ref.invalidate(dailyCaLatestAttemptProvider);
         ref.invalidate(homePyqHeroDoneProvider);
+        ref.read(dailyCaCompletionEpochProvider.notifier).bump();
       });
       return null;
     }, [onHomeRoute]);

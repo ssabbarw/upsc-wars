@@ -151,6 +151,7 @@ final todayHubProvider = Provider.autoDispose<TodayHubData>((ref) {
   final paperIso = paperDate == null || livePaperId == null
       ? null
       : livePaperId;
+  ref.watch(dailyCaCompletionEpochProvider);
   final paperCompleted = paperIso == null
       ? false
       : ref.watch(dailyCaDayCompletedProvider(paperIso)).asData?.value ?? false;

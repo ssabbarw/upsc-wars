@@ -68,8 +68,8 @@ class OnboardingPromisesPage extends HookWidget {
 
   final VoidCallback onContinue;
 
-  static const _firstDelayMs = 140;
-  static const _staggerMs = 110;
+  static const _firstDelayMs = 90;
+  static const _staggerMs = 75;
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +89,7 @@ class OnboardingPromisesPage extends HookWidget {
       timers.add(
         Timer(
           Duration(
-            milliseconds: _firstDelayMs + _staggerMs * promises.length + 80,
+            milliseconds: _firstDelayMs + _staggerMs * promises.length + 40,
           ),
           () => showCta.value = true,
         ),
@@ -147,7 +147,7 @@ class OnboardingPromisesPage extends HookWidget {
         SizedBox(height: onb(context, 12)),
         AnimatedOpacity(
           opacity: showCta.value ? 1 : 0,
-          duration: const Duration(milliseconds: 350),
+          duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
           child: IgnorePointer(
             ignoring: !showCta.value,

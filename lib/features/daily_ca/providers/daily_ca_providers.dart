@@ -103,8 +103,20 @@ final dailyCaCompletedDatesProvider = FutureProvider.autoDispose
       );
     });
 
+/// Bumped after a Daily CA session is submitted so Home reloads completion.
+class DailyCaCompletionEpoch extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final dailyCaCompletionEpochProvider =
+    NotifierProvider<DailyCaCompletionEpoch, int>(DailyCaCompletionEpoch.new);
+
 final dailyCaDayCompletedProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, isoDate) async {
+      ref.watch(dailyCaCompletionEpochProvider);
       final db = ref.watch(userDatabaseProvider);
       return db.sessionsDao.hasCompletedDailyCa(isoDate);
     });
@@ -125,6 +137,7 @@ class DailyCaLatestAttempt {
 
 final dailyCaLatestAttemptProvider =
     FutureProvider.autoDispose<DailyCaLatestAttempt?>((ref) async {
+      ref.watch(dailyCaCompletionEpochProvider);
       final db = ref.watch(userDatabaseProvider);
       final row = await db.sessionsDao.getLatestCompletedDailyCaSummary();
       if (row == null) return null;

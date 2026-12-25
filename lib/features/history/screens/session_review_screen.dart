@@ -544,6 +544,7 @@ class ReviewBody extends StatelessWidget {
     required this.onNext,
     this.onAddToRevision,
     this.isRevisionMode = false,
+    this.hideVerdictStrip = false,
     required this.uiLanguage,
     this.confidenceBanner,
     this.confidenceSessionId,
@@ -579,6 +580,10 @@ class ReviewBody extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback? onAddToRevision;
   final bool isRevisionMode;
+
+  /// Hide the correct/wrong/skipped banner. Used when browsing solutions
+  /// without an attempt.
+  final bool hideVerdictStrip;
   final String uiLanguage;
 
   /// Optional headline for Danger Zone style review.
@@ -710,8 +715,10 @@ class ReviewBody extends StatelessWidget {
         Expanded(
           child: _ReviewContentLayout(
             questionChildren: [
-              _VerdictStrip(question: question, status: status),
-              const SizedBox(height: 14),
+              if (!hideVerdictStrip) ...[
+                _VerdictStrip(question: question, status: status),
+                const SizedBox(height: 14),
+              ],
               Text(
                 context.l10n.reviewQuestionLabel,
                 style: TextStyle(

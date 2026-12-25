@@ -28,7 +28,7 @@ class OnboardingThesisPage extends HookWidget {
     // Hold the CTA back briefly so the screen settles before it appears.
     final showCta = useState(false);
     useEffect(() {
-      final t = Timer(const Duration(milliseconds: 300), () {
+      final t = Timer(const Duration(milliseconds: 180), () {
         showCta.value = true;
       });
       return t.cancel;
@@ -90,7 +90,7 @@ class OnboardingThesisPage extends HookWidget {
           SizedBox(height: onb(context, 12)),
           AnimatedOpacity(
             opacity: showCta.value ? 1 : 0,
-            duration: const Duration(milliseconds: 350),
+            duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
             child: IgnorePointer(
               ignoring: !showCta.value,
