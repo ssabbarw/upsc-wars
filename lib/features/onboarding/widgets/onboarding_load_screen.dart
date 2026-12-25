@@ -34,8 +34,8 @@ class OnboardingLoadScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.lg),
                   Text(
                     isHindi
-                        ? 'कृपया प्रतीक्षा करें, हम question bank लोड कर रहे हैं..'
-                        : 'Please wait while we load question bank..',
+                        ? 'कृपया प्रतीक्षा करें,\nहम question bank लोड कर रहे हैं..'
+                        : 'Please wait,\nLoading the question bank..',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.body().copyWith(
                       color: RgColors.ink,
