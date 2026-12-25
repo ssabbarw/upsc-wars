@@ -18,10 +18,15 @@ final qotdPostAttemptsProvider = StreamProvider.autoDispose
 
 /// [TestQuestion] plus catalog fields not on [TestQuestion] (e.g. subtopic).
 class QotdQuestionVm {
-  const QotdQuestionVm({required this.question, required this.subTopic});
+  const QotdQuestionVm({
+    required this.question,
+    required this.subTopic,
+    required this.gsSubject,
+  });
 
   final TestQuestion question;
   final String subTopic;
+  final String gsSubject;
 }
 
 final qotdRepositoryProvider = Provider<QotdRepository>((ref) {
@@ -55,7 +60,8 @@ final qotdQuestionByUuidProvider =
           .questionsDao
           .getByUuid(uuid);
       final sub = (row?.subTopic ?? '').trim();
-      return QotdQuestionVm(question: q, subTopic: sub);
+      final gs = (row?.gsSubject ?? '').trim();
+      return QotdQuestionVm(question: q, subTopic: sub, gsSubject: gs);
     });
 
 class QotdFeedView {

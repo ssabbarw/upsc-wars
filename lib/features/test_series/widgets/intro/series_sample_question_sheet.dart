@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../shared/widgets/question_stem_text.dart';
 import '../../../history/widgets/explanation_card.dart';
 import '../../providers/series_sample_question_provider.dart';
 import 'series_tone.dart';
@@ -100,7 +101,7 @@ class _SampleQuestionBody extends HookConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(content.stem, style: AppTextStyles.question()),
+        QuestionStemText(content.stem, style: AppTextStyles.question()),
         const SizedBox(height: AppSpacing.lg),
         for (final key in const ['a', 'b', 'c', 'd'])
           _OptionTile(

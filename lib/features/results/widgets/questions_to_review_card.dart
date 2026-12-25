@@ -26,6 +26,7 @@ class QuestionsToReviewCard extends ConsumerWidget {
     this.subject,
     this.weakestTopic,
     this.compact = false,
+    this.fillHeight = false,
     this.reviewCtaKey,
   });
 
@@ -36,6 +37,7 @@ class QuestionsToReviewCard extends ConsumerWidget {
   final String? subject;
   final String? weakestTopic;
   final bool compact;
+  final bool fillHeight;
   final GlobalKey? reviewCtaKey;
 
   int get _total => sureWrong + eduWrong;
@@ -61,134 +63,140 @@ class QuestionsToReviewCard extends ConsumerWidget {
         ? AppColors.wrongTextDark
         : AppColors.coachDangerTitleText;
 
-    return Container(
+    final card = Container(
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: border, width: 2),
       ),
       padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  context.l10n.resultsQrTitle,
-                  style: AppTextStyles.caption().copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
-                    color: accent,
-                  ),
-                ),
-              ),
-              Icon(Icons.warning_amber_rounded, color: accent, size: 22),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            _headline,
-            style: AppTextStyles.h3().copyWith(
-              fontSize: compact ? 18 : 20,
-              fontWeight: FontWeight.w800,
-              color: accent,
-              height: 1.25,
-            ),
-          ),
-          if (sureWrong > 0 || eduWrong > 0) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
+      child: _maybeScrollReviewCard(
+        fillHeight: fillHeight,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (sureWrong > 0)
-                  _MistakePill(
-                    icon: Icons.psychology_outlined,
-                    label: '$sureWrong sure · wrong',
-                    color: AppColors.wrong,
-                    isDark: isDark,
-                  ),
-                if (eduWrong > 0)
-                  _MistakePill(
-                    icon: Icons.help_outline,
-                    label: '$eduWrong guess · wrong',
-                    color: AppColors.summaryOrange,
-                    isDark: isDark,
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            key: reviewCtaKey,
-            height: 48,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.wrong,
-                foregroundColor: AppColors.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-              onPressed: () => _onReviewMistakes(context, ref),
-              icon: const Icon(Icons.medical_services_outlined, size: 20),
-              label: Text(
-                context.l10n.resultsReviewYourMistakes,
-                style: AppTextStyles.label().copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.onPrimary,
-                ),
-              ),
-            ),
-          ),
-          if (subject != null && weakestTopic != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            WeakestTopicPracticeLink(
-              subject: subject!,
-              topic: weakestTopic!,
-              color: accent,
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            context.l10n.resultsQrReveal,
-            style: AppTextStyles.bodySm().copyWith(
-              color: accent,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          for (final bullet in [
-            context.l10n.resultsQrBullet1,
-            context.l10n.resultsQrBullet2,
-            context.l10n.resultsQrBullet3,
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '•  ',
-                    style: AppTextStyles.bodySm().copyWith(color: accent),
-                  ),
-                  Expanded(
-                    child: Text(
-                      bullet,
-                      style: AppTextStyles.bodySm().copyWith(
-                        color: accent,
-                        height: 1.35,
-                      ),
+                Expanded(
+                  child: Text(
+                    context.l10n.resultsQrTitle,
+                    style: AppTextStyles.caption().copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: accent,
                     ),
                   ),
-                ],
+                ),
+                Icon(Icons.warning_amber_rounded, color: accent, size: 22),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              _headline,
+              style: AppTextStyles.h3().copyWith(
+                fontSize: compact ? 18 : 20,
+                fontWeight: FontWeight.w800,
+                color: accent,
+                height: 1.25,
               ),
             ),
-        ],
+            if (sureWrong > 0 || eduWrong > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  if (sureWrong > 0)
+                    _MistakePill(
+                      icon: Icons.psychology_outlined,
+                      label: '$sureWrong sure · wrong',
+                      color: AppColors.wrong,
+                      isDark: isDark,
+                    ),
+                  if (eduWrong > 0)
+                    _MistakePill(
+                      icon: Icons.help_outline,
+                      label: '$eduWrong guess · wrong',
+                      color: AppColors.summaryOrange,
+                      isDark: isDark,
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              key: reviewCtaKey,
+              height: 48,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.wrong,
+                  foregroundColor: AppColors.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                ),
+                onPressed: () => _onReviewMistakes(context, ref),
+                icon: const Icon(Icons.medical_services_outlined, size: 20),
+                label: Text(
+                  context.l10n.resultsReviewYourMistakes,
+                  style: AppTextStyles.label().copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+            if (subject != null && weakestTopic != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              WeakestTopicPracticeLink(
+                subject: subject!,
+                topic: weakestTopic!,
+                color: accent,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              context.l10n.resultsQrReveal,
+              style: AppTextStyles.bodySm().copyWith(
+                color: accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final bullet in [
+              context.l10n.resultsQrBullet1,
+              context.l10n.resultsQrBullet2,
+              context.l10n.resultsQrBullet3,
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '•  ',
+                      style: AppTextStyles.bodySm().copyWith(color: accent),
+                    ),
+                    Expanded(
+                      child: Text(
+                        bullet,
+                        style: AppTextStyles.bodySm().copyWith(
+                          color: accent,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
+    if (!fillHeight) return card;
+    return SizedBox.expand(child: card);
   }
 
   Future<void> _onReviewMistakes(BuildContext context, WidgetRef ref) async {
@@ -246,6 +254,17 @@ class _MistakePill extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _maybeScrollReviewCard({
+  required bool fillHeight,
+  required Widget child,
+}) {
+  if (!fillHeight) return child;
+  return SingleChildScrollView(
+    physics: const ClampingScrollPhysics(),
+    child: child,
+  );
 }
 
 /// One line under results that opens the next test list for [topic].

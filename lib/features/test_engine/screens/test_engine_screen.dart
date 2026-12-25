@@ -1,17 +1,22 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/debug/upsc_wars_trace.dart';
+import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
+import '../../../core/providers/analytics_provider.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/analytics/session_analytics_derive.dart';
+import '../../../core/constants/pyq_constants.dart';
 import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/domain/errors/app_errors.dart';
@@ -24,13 +29,17 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/reading_font_scale.dart';
 import '../../../shared/extensions/context_extensions.dart';
 import '../../../shared/widgets/pyq_badge.dart';
+import '../../../core/parsers/question_stem_formatter.dart';
+import '../../../shared/widgets/question_stem_text.dart';
 import '../../../shared/widgets/question_table_view.dart';
+import '../../../shared/widgets/reading_font_resize_button.dart';
 import '../../../shared/theme/dark_mode_toggle.dart';
 import '../../../shared/widgets/debug_correct_answer_banner.dart';
 import '../../../shared/widgets/dismissible_modal_sheet.dart';
-import '../../../shared/widgets/en_hi_language_toggle.dart';
 import '../../question_editor/widgets/question_editor_access.dart';
 import '../../../shared/widgets/selectable_copy_search_text.dart';
+import '../../../shared/widgets/side_drawer_host.dart';
+import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/top_snack_bar.dart';
 import '../../community/widgets/share_qotd_sheet.dart';
 import '../../history/widgets/explanation_card.dart';
@@ -40,30 +49,10 @@ import '../../practice_tests/domain/insight_improve.dart';
 import '../../push_spot_test/push_spot_test_constants.dart';
 import '../providers/test_session_provider.dart';
 import '../providers/test_session_state.dart';
-import '../widgets/demo_language_coach_overlay.dart';
 import '../widgets/exam_option_confidence_strip.dart';
+import '../widgets/explanation_blink_button.dart';
 import '../widgets/test_engine_question_shimmer.dart';
 import '../../../l10n/l10n.dart';
-
-Future<void> _maybeShowDemoConfidenceIntro(
-  BuildContext context,
-  WidgetRef ref,
-  String sessionId,
-) async {
-  final session = ref
-      .read(testSessionProvider(sessionId))
-      .asData
-      ?.value
-      .session;
-  if (session?.analyticsFeatureKey !=
-      CreateGetStartedSessionUseCase.analyticsKey) {
-    return;
-  }
-  final prefs = await ref.read(prefsServiceProvider.future);
-  if (prefs.demoConfidenceIntroSeen || !context.mounted) return;
-  await _showDemoConfidenceIntroSheet(context);
-  prefs.demoConfidenceIntroSeen = true;
-}
 
 void _openSessionResults(
   BuildContext context, {
@@ -76,6 +65,59 @@ void _openSessionResults(
   } else {
     context.go(route);
   }
+}
+
+Future<void> _showTimeOverSheet(BuildContext context) async {
+  final scheme = Theme.of(context).colorScheme;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: true,
+    enableDrag: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return DismissOnScrimTap(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: MediaQuery.paddingOf(ctx).bottom + AppSpacing.lg,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                border: Border.all(
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    context.l10n.testTimeOver,
+                    style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(context.l10n.testViewExplanation),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 Future<void> _showDemoExplanationCoachSheet(
@@ -146,120 +188,53 @@ Future<void> _showDemoExplanationCoachSheet(
   );
 }
 
-void _scrollToExplanation(GlobalKey key) {
+void _scrollToExplanation(GlobalKey key, {double alignment = 0.04}) {
   final target = key.currentContext;
   if (target == null) return;
   Scrollable.ensureVisible(
     target,
-    alignment: 0.04,
+    alignment: alignment,
     duration: const Duration(milliseconds: 320),
     curve: Curves.easeOutCubic,
   );
 }
 
-Future<void> _showDemoConfidenceIntroSheet(BuildContext context) async {
-  final scheme = Theme.of(context).colorScheme;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    isDismissible: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.only(
-          left: AppSpacing.lg,
-          right: AppSpacing.lg,
-          bottom: MediaQuery.paddingOf(ctx).bottom + AppSpacing.lg,
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(
-              color: isDark ? AppColors.borderDark : AppColors.borderLight,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.l10n.testConfidenceIntroTitle,
-                style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text.rich(
-                TextSpan(
-                  style: AppTextStyles.bodySm().copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.35,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: context.l10n.testConfidenceWhy,
-                      style: AppTextStyles.bodySm().copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                        height: 1.35,
-                      ),
-                    ),
-                    TextSpan(text: context.l10n.testConfidenceWhyBody),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(context.l10n.commonGotIt),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
+bool _isKeyOnScreen(GlobalKey key) {
+  final ctx = key.currentContext;
+  if (ctx == null) return false;
+  final box = ctx.findRenderObject();
+  if (box is! RenderBox || !box.hasSize || !box.attached) return false;
+  final viewport = RenderAbstractViewport.maybeOf(box);
+  if (viewport is RenderBox) {
+    final viewBox = viewport as RenderBox;
+    final top = box.localToGlobal(Offset.zero, ancestor: viewBox).dy;
+    // Reached once the explanation start has entered or passed the viewport.
+    return top < viewBox.size.height;
+  }
+  final top = box.localToGlobal(Offset.zero).dy;
+  return top < MediaQuery.sizeOf(ctx).height;
 }
 
-/// Learning: shown once an option is picked and confidence is being asked.
-/// Saves the pick without a tier; the reveal then scrolls to the explanation.
-class _RevealAnswerBar extends ConsumerWidget {
-  const _RevealAnswerBar({required this.sessionId});
-
-  final String sessionId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final visible = ref.watch(
-      testSessionProvider(
-        sessionId,
-      ).select((a) => a.asData?.value.confidencePromptVisible ?? false),
+Future<void> _remindDemoScrollToExplanation({
+  required BuildContext context,
+  required GlobalKey key,
+  required bool Function() isCancelled,
+}) async {
+  const wait = Duration(seconds: 2);
+  while (!isCancelled() && context.mounted) {
+    await Future<void>.delayed(wait);
+    if (isCancelled() || !context.mounted) return;
+    if (_isKeyOnScreen(key)) return;
+    final landscape = AppBreakpoints.isLandscapeTablet(
+      MediaQuery.sizeOf(context),
     );
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      child: !visible
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                0,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => ref
-                      .read(testSessionProvider(sessionId).notifier)
-                      .commitPendingOption(),
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                  label: Text(context.l10n.testShowExplanation),
-                ),
-              ),
-            ),
+    AppToast.showText(
+      context,
+      context.l10n.testScrollBelowForExplanation,
+      duration: wait,
+      top: false,
+      // Portrait keeps Prev / Next under the question, so lift the toast.
+      bottomMargin: landscape ? 12 : 88,
     );
   }
 }
@@ -378,7 +353,10 @@ class TestEngineScreen extends HookConsumerWidget {
         }
       },
       child: Scaffold(
-        body: SafeArea(child: _TestEngineAsyncBody(sessionId: sessionId)),
+        body: SafeArea(
+          bottom: !context.isLandscapeTablet,
+          child: _TestEngineAsyncBody(sessionId: sessionId),
+        ),
       ),
     );
   }
@@ -477,6 +455,7 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
     useEffect(() {
       if (!run) return null;
       var autoSubmitDone = false;
+      var learningTimeoutInFlight = false;
       Timer? timer;
       timer = Timer.periodic(const Duration(seconds: 1), (_) async {
         final notifier = ref.read(testSessionProvider(sessionId).notifier);
@@ -486,8 +465,32 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
         if (now == null || current == null) return;
 
         if (current.mode == 'learning') {
-          if (!now.explanationVisible && now.learningRemainingSecs == 0) {
-            await notifier.onLearningTimedOut();
+          final q = current.questions[now.currentIndex];
+          if (!now.explanationVisible &&
+              now.learningRemainingSecs == 0 &&
+              q.status != 'timed_out' &&
+              !learningTimeoutInFlight) {
+            learningTimeoutInFlight = true;
+            try {
+              await notifier.onLearningTimedOut();
+              if (!context.mounted) return;
+              final after = ref
+                  .read(testSessionProvider(sessionId))
+                  .asData
+                  ?.value;
+              final afterQ = after?.session?.questions[after.currentIndex];
+              if (afterQ?.status == 'timed_out' &&
+                  after?.explanationVisible != true) {
+                await _showTimeOverSheet(context);
+                if (context.mounted) {
+                  ref
+                      .read(testSessionProvider(sessionId).notifier)
+                      .revealTimedOutExplanation();
+                }
+              }
+            } finally {
+              learningTimeoutInFlight = false;
+            }
           }
         } else if (current.isTimed && current.timeLimitSecs != null) {
           final remain = current.timeLimitSecs! - now.totalElapsedSecs;
@@ -555,38 +558,6 @@ class _TestEngineLoaded extends HookConsumerWidget {
       demoCoachesResetForVisit.value = true;
     }
     final featureStartedSent = useRef(false);
-    final languageToggleKey = useMemoized(GlobalKey.new);
-    final languageCoachRequested = useRef(false);
-    useEffect(() {
-      if (languageCoachRequested.value) return null;
-      if (!isDemoSession || prefs == null) return null;
-      languageCoachRequested.value = true;
-      var cancelled = false;
-      OverlayEntry? entry;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (cancelled || !context.mounted) return;
-        if (prefs.demoLanguageCoachSeen) return;
-        prefs.demoLanguageCoachSeen = true;
-        void dismiss() {
-          final current = entry;
-          if (current == null || !current.mounted) return;
-          current.remove();
-        }
-
-        entry = OverlayEntry(
-          builder: (ctx) => DemoLanguageCoachOverlay(
-            toggleKey: languageToggleKey,
-            onDismiss: dismiss,
-          ),
-        );
-        Overlay.of(context).insert(entry!);
-      });
-      return () {
-        cancelled = true;
-        final current = entry;
-        if (current != null && current.mounted) current.remove();
-      };
-    }, [isDemoSession, prefs != null]);
     useEffect(() {
       final s = sessionForFx;
       if (s == null || featureStartedSent.value) return null;
@@ -647,17 +618,6 @@ class _TestEngineLoaded extends HookConsumerWidget {
       return null;
     }, [sessionForFx]);
 
-    ref.listen<AsyncValue<TestSessionState>>(testSessionProvider(sessionId), (
-      prev,
-      next,
-    ) {
-      final was = prev?.asData?.value.confidencePromptVisible ?? false;
-      final now = next.asData?.value.confidencePromptVisible ?? false;
-      if (!was && now) {
-        unawaited(_maybeShowDemoConfidenceIntro(context, ref, sessionId));
-      }
-    });
-
     final sessionLanguage =
         ref.watch(
           testSessionProvider(
@@ -665,8 +625,7 @@ class _TestEngineLoaded extends HookConsumerWidget {
           ).select((a) => a.asData?.value.session?.language),
         ) ??
         'en';
-    final preferredLanguage = watchAppLanguage(ref, fallback: sessionLanguage);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref, fallback: sessionLanguage);
     final showBanner = ref.watch(
       testSessionProvider(
         sessionId,
@@ -675,9 +634,8 @@ class _TestEngineLoaded extends HookConsumerWidget {
 
     final scheme = Theme.of(context).colorScheme;
     final isDark = context.isDarkMode;
-    final hPadding = AppBreakpoints.fullScreenHPadding(
-      MediaQuery.sizeOf(context).width,
-    );
+    final size = MediaQuery.sizeOf(context);
+    final isLandscape = AppBreakpoints.isLandscapeTablet(size);
 
     final isSingleQuestionTutorial = ref.watch(
       testSessionProvider(sessionId).select((a) {
@@ -688,93 +646,283 @@ class _TestEngineLoaded extends HookConsumerWidget {
             (s.analyticsFeatureKey == _kSingleQuestionTutorialKey);
       }),
     );
+    final paletteOpen = useState(false);
+    useEffect(() {
+      if (!isLandscape && paletteOpen.value) {
+        paletteOpen.value = false;
+      }
+      return null;
+    }, [isLandscape]);
 
-    return Padding(
-      padding: hPadding,
-      child: Column(
+    Future<void> openPalette() =>
+        _showTestPaletteSheet(context, ref, sessionId);
+    Future<void> confirmSubmit() => _confirmSubmit(context, ref, sessionId);
+    Future<void> toggleBookmark() async {
+      final marked = await notifier.toggleBookmark();
+      if (!context.mounted) return;
+      showTopSnackBar(
+        context,
+        content: Text(
+          marked
+              ? context.l10n.testBookmarked
+              : context.l10n.testBookmarkRemoved,
+          style: AppTextStyles.bodyMd().copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      );
+    }
+
+    final bottomBar = isSingleQuestionTutorial
+        ? null
+        : _BottomBar(
+            sessionId: sessionId,
+            onPrev: notifier.movePrev,
+            onNext: notifier.moveNext,
+            onSkip: notifier.skipQuestion,
+            onSubmit: confirmSubmit,
+            onBookmark: toggleBookmark,
+          );
+
+    final Widget header;
+    if (isLandscape) {
+      header = _TopBar(
+        sessionId: sessionId,
+        onBack: () => Navigator.of(context).maybePop(),
+        middle: isSingleQuestionTutorial
+            ? null
+            : _ExamStatusLabel(sessionId: sessionId),
+        trailing: isSingleQuestionTutorial
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _FlagButton(sessionId: sessionId),
+                  const SizedBox(width: AppSpacing.sm),
+                  _SubmitTestButton(onPressed: confirmSubmit),
+                ],
+              ),
+      );
+    } else {
+      header = Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _TestEngineTimerTicker(sessionId: sessionId),
-          if (showBanner)
-            Material(
-              color: AppColors.transparent,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.sm,
-                ),
-                color: scheme.surfaceContainerLow,
-                child: Text(
-                  context.l10n.testTimerPausedNotice,
-                  style: AppTextStyles.caption().copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+          _TopBar(
+            sessionId: sessionId,
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          if (!isSingleQuestionTutorial)
+            _ExamActionRow(
+              sessionId: sessionId,
+              singleRow: AppBreakpoints.isTabletSize(size),
+              onPalette: openPalette,
+              onSubmit: confirmSubmit,
+            ),
+        ],
+      );
+    }
+
+    final content = Column(
+      children: [
+        _TestEngineTimerTicker(sessionId: sessionId),
+        if (showBanner)
+          Material(
+            color: AppColors.transparent,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
+              color: scheme.surfaceContainerLow,
+              child: Text(
+                context.l10n.testTimerPausedNotice,
+                style: AppTextStyles.caption().copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
-          Material(
-            color: scheme.surface,
-            elevation: isDark ? 0 : 1,
-            shadowColor: scheme.shadow.withValues(alpha: isDark ? 0.5 : 0.12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TopBar(
-                  sessionId: sessionId,
-                  uiLanguage: uiLanguage.value,
-                  languageToggleKey: languageToggleKey,
-                  onLanguageChanged: (value) {
-                    uiLanguage.value = value;
-                    unawaited(switchAppLanguage(context, ref, value));
-                  },
-                  onBack: () => Navigator.of(context).maybePop(),
-                ),
-                if (!isSingleQuestionTutorial)
-                  _ExamActionRow(
-                    sessionId: sessionId,
-                    onPalette: () =>
-                        _showTestPaletteSheet(context, ref, sessionId),
-                    onSubmit: () =>
-                        _showTestPaletteSheet(context, ref, sessionId),
-                  ),
-              ],
-            ),
           ),
-          Expanded(
-            child: _QuestionArea(
-              sessionId: sessionId,
-              uiLanguage: uiLanguage.value,
-              onSelectOption: notifier.selectOption,
-            ),
+        Material(
+          color: scheme.surface,
+          elevation: isDark ? 0 : 1,
+          shadowColor: scheme.shadow.withValues(alpha: isDark ? 0.5 : 0.12),
+          child: header,
+        ),
+        Expanded(
+          child: _QuestionArea(
+            sessionId: sessionId,
+            uiLanguage: uiLanguage,
+            onSelectOption: notifier.selectOption,
+            twoColumn: isLandscape,
+            optionsFooter: isLandscape ? bottomBar : null,
           ),
-          _RevealAnswerBar(sessionId: sessionId),
-          if (!isSingleQuestionTutorial)
-            _BottomBar(
-              sessionId: sessionId,
-              onPrev: notifier.movePrev,
-              onNext: notifier.moveNext,
-              onSkip: notifier.skipQuestion,
-              onSubmit: () => _showTestPaletteSheet(context, ref, sessionId),
-              onBookmark: () async {
-                final marked = await notifier.toggleBookmark();
-                if (!context.mounted) return;
-                showTopSnackBar(
-                  context,
-                  content: Text(
-                    marked
-                        ? context.l10n.testBookmarked
-                        : context.l10n.testBookmarkRemoved,
-                    style: AppTextStyles.bodyMd().copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
+        ),
+        if (!isLandscape) ?bottomBar,
+      ],
+    );
+
+    if (!isLandscape) {
+      return Padding(
+        padding: AppBreakpoints.fullScreenHPadding(size.width),
+        child: content,
+      );
+    }
+    if (isSingleQuestionTutorial) return content;
+
+    void hidePalette() {
+      if (paletteOpen.value) paletteOpen.value = false;
+    }
+
+    return SideDrawerHost(
+      open: paletteOpen.value,
+      width: AppBreakpoints.dockedPaletteWidth,
+      panel: _DockedPalette(
+        sessionId: sessionId,
+        onClose: hidePalette,
+        onSubmit: () async {
+          hidePalette();
+          await confirmSubmit();
+        },
+      ),
+      railWidth: AppBreakpoints.paletteStripWidth,
+      rail: _PaletteStrip(
+        sessionId: sessionId,
+        onExpand: () => paletteOpen.value = true,
+      ),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => hidePalette(),
+        child: content,
       ),
     );
   }
+}
+
+({int attempted, int skipped, int flagged}) _paletteCounts(
+  List<TestQuestion> questions,
+) {
+  final attempted = questions.where((q) => q.status != 'unattempted').length;
+  return (
+    attempted: attempted,
+    skipped: questions.length - attempted,
+    flagged: questions.where((q) => q.flagged).length,
+  );
+}
+
+ButtonStyle _submitButtonStyle(ColorScheme scheme, bool isDark) =>
+    ElevatedButton.styleFrom(
+      backgroundColor: isDark ? scheme.errorContainer : AppColors.wrong,
+      foregroundColor: isDark ? scheme.onErrorContainer : null,
+    );
+
+/// Submits the session and routes to results. [onSubmitted] runs after a
+/// successful submit, before navigation (e.g. to close the confirming sheet).
+Future<void> _submitAndOpenResults(
+  BuildContext context,
+  WidgetRef ref,
+  String sessionId, {
+  required String source,
+  VoidCallback? onSubmitted,
+}) async {
+  try {
+    final id = await ref.read(testSessionProvider(sessionId).notifier).submit();
+    onSubmitted?.call();
+    if (!context.mounted) return;
+    final featureKey = ref
+        .read(testSessionProvider(sessionId))
+        .asData
+        ?.value
+        .session
+        ?.analyticsFeatureKey;
+    upscWarsTrace(
+      'TestEngine $source submit -> go '
+      '${sessionResultsRouteForKey(id, featureKey)}',
+    );
+    _openSessionResults(
+      context,
+      sessionId: id,
+      analyticsFeatureKey: featureKey,
+    );
+  } catch (e, st) {
+    upscWarsTrace('TestEngine $source submit FAILED', error: e, stackTrace: st);
+  }
+}
+
+/// Phones confirm submit from the question grid sheet; tablets get a dialog.
+Future<void> _confirmSubmit(
+  BuildContext context,
+  WidgetRef ref,
+  String sessionId,
+) {
+  if (context.isTabletDevice) {
+    return _showSubmitDialog(context, ref, sessionId);
+  }
+  return _showTestPaletteSheet(context, ref, sessionId);
+}
+
+Future<void> _showSubmitDialog(
+  BuildContext context,
+  WidgetRef ref,
+  String sessionId,
+) async {
+  final session = ref
+      .read(testSessionProvider(sessionId))
+      .asData
+      ?.value
+      .session;
+  if (session == null) return;
+  final isDark = context.isDarkMode;
+  final scheme = Theme.of(context).colorScheme;
+  final counts = _paletteCounts(session.questions);
+  var submitStarted = false;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(
+        session.mode == 'exam'
+            ? context.l10n.testSubmitTest
+            : context.l10n.testSubmit,
+        style: AppTextStyles.h3(),
+      ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: _PaletteCounts(
+          attempted: counts.attempted,
+          skipped: counts.skipped,
+          flagged: counts.flagged,
+          isDark: isDark,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(context.l10n.testGoBack),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            if (submitStarted) return;
+            submitStarted = true;
+            await _submitAndOpenResults(
+              context,
+              ref,
+              sessionId,
+              source: 'dialog',
+              onSubmitted: () {
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+            );
+          },
+          style: _submitButtonStyle(scheme, isDark),
+          child: Text(
+            session.mode == 'exam'
+                ? context.l10n.testSubmitTest
+                : context.l10n.testSubmit,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 Future<void> _showTestPaletteSheet(
@@ -789,13 +937,7 @@ Future<void> _showTestPaletteSheet(
   final session = state.session!;
   final isDark = context.isDarkMode;
   final scheme = Theme.of(context).colorScheme;
-  final attempted = session.questions
-      .where((q) => q.status != 'unattempted')
-      .length;
-  final flagged = session.questions.where((q) => q.flagged).length;
-  final skipped = session.questions
-      .where((q) => q.status == 'unattempted')
-      .length;
+  final counts = _paletteCounts(session.questions);
   var paletteSubmitStarted = false;
   await showModalBottomSheet<void>(
     context: context,
@@ -863,106 +1005,28 @@ Future<void> _showTestPaletteSheet(
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      Wrap(
-                        spacing: AppSpacing.md,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          _LegendItem(
-                            label: context.l10n.testGridCurrent,
-                            bg: AppColors.primary,
-                            fg: AppColors.onPrimary,
-                          ),
-                          _LegendItem(
-                            label: context.l10n.testGridAttempted,
-                            bg: isDark
-                                ? AppColors.correctBgDark
-                                : AppColors.correctBg,
-                            fg: isDark
-                                ? AppColors.correctTextDark
-                                : AppColors.correctText,
-                          ),
-                          _LegendItem(
-                            label: context.l10n.testGridFlagged,
-                            bg: isDark
-                                ? AppColors.warningBgDark
-                                : AppColors.warningBg,
-                            fg: isDark
-                                ? AppColors.warningTextDark
-                                : AppColors.warningText,
-                          ),
-                          _LegendItem(
-                            label: context.l10n.testGridNotVisited,
-                            bg: scheme.surfaceContainerLow,
-                            fg: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
+                      _PaletteLegend(isDark: isDark),
                       const SizedBox(height: AppSpacing.md),
                       Flexible(
                         fit: FlexFit.loose,
                         child: SingleChildScrollView(
-                          child: Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.sm,
-                            children: [
-                              for (var i = 0; i < session.questions.length; i++)
-                                GestureDetector(
-                                  onTap: () {
-                                    Navigator.of(ctx).pop();
-                                    notifier.jumpToIndex(i);
-                                  },
-                                  child: _PaletteCell(
-                                    index: i,
-                                    currentIndex: state.currentIndex,
-                                    q: session.questions[i],
-                                    isDark: isDark,
-                                  ),
-                                ),
-                            ],
+                          child: _PaletteGrid(
+                            questions: session.questions,
+                            currentIndex: state.currentIndex,
+                            isDark: isDark,
+                            onTap: (i) {
+                              Navigator.of(ctx).pop();
+                              notifier.jumpToIndex(i);
+                            },
                           ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(
-                            color: isDark
-                                ? AppColors.borderDark
-                                : AppColors.borderLight,
-                            width: 0.6,
-                          ),
-                        ),
-                        child: Table(
-                          border: TableBorder.symmetric(
-                            inside: BorderSide(
-                              color: isDark
-                                  ? AppColors.borderDark
-                                  : AppColors.borderLight,
-                              width: 0.6,
-                            ),
-                          ),
-                          children: [
-                            TableRow(
-                              children: [
-                                _CountCell(
-                                  label: context.l10n.testGridAttempted,
-                                  value: '$attempted',
-                                ),
-                                _CountCell(
-                                  label: context.l10n.testGridSkipped,
-                                  value: '$skipped',
-                                ),
-                                _CountCell(
-                                  label: context.l10n.testGridFlagged,
-                                  value: '$flagged',
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      _PaletteCounts(
+                        attempted: counts.attempted,
+                        skipped: counts.skipped,
+                        flagged: counts.flagged,
+                        isDark: isDark,
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Row(
@@ -979,41 +1043,17 @@ Future<void> _showTestPaletteSheet(
                               onPressed: () async {
                                 if (paletteSubmitStarted) return;
                                 paletteSubmitStarted = true;
-                                try {
-                                  final id = await notifier.submit();
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  if (!context.mounted) return;
-                                  final featureKey = ref
-                                      .read(testSessionProvider(sessionId))
-                                      .asData
-                                      ?.value
-                                      .session
-                                      ?.analyticsFeatureKey;
-                                  upscWarsTrace(
-                                    'TestEngine palette submit -> go '
-                                    '${sessionResultsRouteForKey(id, featureKey)}',
-                                  );
-                                  _openSessionResults(
-                                    context,
-                                    sessionId: id,
-                                    analyticsFeatureKey: featureKey,
-                                  );
-                                } catch (e, st) {
-                                  upscWarsTrace(
-                                    'TestEngine palette submit FAILED',
-                                    error: e,
-                                    stackTrace: st,
-                                  );
-                                }
+                                await _submitAndOpenResults(
+                                  context,
+                                  ref,
+                                  sessionId,
+                                  source: 'palette',
+                                  onSubmitted: () {
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                  },
+                                );
                               },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isDark
-                                    ? scheme.errorContainer
-                                    : AppColors.wrong,
-                                foregroundColor: isDark
-                                    ? scheme.onErrorContainer
-                                    : null,
-                              ),
+                              style: _submitButtonStyle(scheme, isDark),
                               child: Text(
                                 session.mode == 'exam'
                                     ? context.l10n.testSubmitTest
@@ -1033,6 +1073,341 @@ Future<void> _showTestPaletteSheet(
       );
     },
   );
+}
+
+class _PaletteLegend extends StatelessWidget {
+  const _PaletteLegend({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
+      children: [
+        _LegendItem(
+          label: context.l10n.testGridCurrent,
+          bg: AppColors.primary,
+          fg: AppColors.onPrimary,
+        ),
+        _LegendItem(
+          label: context.l10n.testGridAttempted,
+          bg: isDark ? AppColors.correctBgDark : AppColors.correctBg,
+          fg: isDark ? AppColors.correctTextDark : AppColors.correctText,
+        ),
+        _LegendItem(
+          label: context.l10n.testGridFlagged,
+          bg: isDark ? AppColors.warningBgDark : AppColors.warningBg,
+          fg: isDark ? AppColors.warningTextDark : AppColors.warningText,
+        ),
+        _LegendItem(
+          label: context.l10n.testGridNotVisited,
+          bg: scheme.surfaceContainerLow,
+          fg: scheme.onSurfaceVariant,
+        ),
+      ],
+    );
+  }
+}
+
+class _PaletteGrid extends StatelessWidget {
+  const _PaletteGrid({
+    required this.questions,
+    required this.currentIndex,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final List<TestQuestion> questions;
+  final int currentIndex;
+  final bool isDark;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        for (var i = 0; i < questions.length; i++)
+          GestureDetector(
+            onTap: () => onTap(i),
+            child: _PaletteCell(
+              index: i,
+              currentIndex: currentIndex,
+              q: questions[i],
+              isDark: isDark,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PaletteCounts extends StatelessWidget {
+  const _PaletteCounts({
+    required this.attempted,
+    required this.skipped,
+    required this.flagged,
+    required this.isDark,
+  });
+
+  final int attempted;
+  final int skipped;
+  final int flagged;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 0.6),
+      ),
+      child: Table(
+        border: TableBorder.symmetric(
+          inside: BorderSide(color: borderColor, width: 0.6),
+        ),
+        children: [
+          TableRow(
+            children: [
+              _CountCell(
+                label: context.l10n.testGridAttempted,
+                value: '$attempted',
+              ),
+              _CountCell(
+                label: context.l10n.testGridSkipped,
+                value: '$skipped',
+              ),
+              _CountCell(
+                label: context.l10n.testGridFlagged,
+                value: '$flagged',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Landscape tablet: collapsed left strip showing the current question number,
+/// a scrollable column of question numbers, and the open toggle.
+class _PaletteStrip extends HookConsumerWidget {
+  const _PaletteStrip({required this.sessionId, required this.onExpand});
+
+  final String sessionId;
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = context.isDarkMode;
+    final snap = ref.watch(
+      testSessionProvider(sessionId).select((a) {
+        final v = a.asData?.value;
+        final s = v?.session;
+        if (v == null || s == null) return null;
+        return (s.questions, v.currentIndex);
+      }),
+    );
+    if (snap == null) return const SizedBox.shrink();
+    final (questions, currentIndex) = snap;
+    final notifier = ref.read(testSessionProvider(sessionId).notifier);
+
+    return Material(
+      color: AppColors.transparent,
+      child: Column(
+        children: [
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '${currentIndex + 1}/${questions.length}',
+            style: AppTextStyles.caption().copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.sm,
+                horizontal: AppSpacing.sm,
+              ),
+              itemCount: questions.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+              itemBuilder: (context, i) => GestureDetector(
+                onTap: () => notifier.jumpToIndex(i),
+                child: _PaletteCell(
+                  index: i,
+                  currentIndex: currentIndex,
+                  q: questions[i],
+                  isDark: isDark,
+                ),
+              ),
+            ),
+          ),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          SideDrawerFooter(
+            icon: Icons.chevron_right,
+            tooltip: 'Question Grid',
+            onPressed: onExpand,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Landscape tablet: question grid drawer, live-updating.
+class _DockedPalette extends HookConsumerWidget {
+  const _DockedPalette({
+    required this.sessionId,
+    required this.onClose,
+    required this.onSubmit,
+  });
+
+  final String sessionId;
+  final VoidCallback onClose;
+  final Future<void> Function() onSubmit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = context.isDarkMode;
+    final snap = ref.watch(
+      testSessionProvider(sessionId).select((a) {
+        final v = a.asData?.value;
+        final s = v?.session;
+        if (v == null || s == null) return null;
+        return (s.questions, v.currentIndex, s.mode, v.isSubmitting);
+      }),
+    );
+    if (snap == null) return const SizedBox.shrink();
+    final (questions, currentIndex, mode, isSubmitting) = snap;
+    final counts = _paletteCounts(questions);
+
+    return _PaletteDrawerFrame(
+      onClose: onClose,
+      title: 'Question Grid',
+      submit: ElevatedButton(
+        onPressed: isSubmitting ? null : onSubmit,
+        style: _submitButtonStyle(scheme, isDark),
+        child: Text(
+          mode == 'exam'
+              ? context.l10n.testSubmitTest
+              : context.l10n.testSubmit,
+        ),
+      ),
+      counts: _PaletteCounts(
+        attempted: counts.attempted,
+        skipped: counts.skipped,
+        flagged: counts.flagged,
+        isDark: isDark,
+      ),
+      legend: _PaletteLegend(isDark: isDark),
+      grid: _PaletteGrid(
+        questions: questions,
+        currentIndex: currentIndex,
+        isDark: isDark,
+        onTap: (i) {
+          onClose();
+          ref.read(testSessionProvider(sessionId).notifier).jumpToIndex(i);
+        },
+      ),
+      dividerColor: scheme.outlineVariant.withValues(alpha: 0.5),
+    );
+  }
+}
+
+/// Drawer layout: title, counts, legend, scrolling grid, then Submit above the
+/// full-width close bar (mirrors the strip's footer).
+class _PaletteDrawerFrame extends StatelessWidget {
+  const _PaletteDrawerFrame({
+    required this.onClose,
+    required this.title,
+    required this.submit,
+    required this.counts,
+    required this.legend,
+    required this.grid,
+    required this.dividerColor,
+  });
+
+  final VoidCallback onClose;
+  final String title;
+  final Widget submit;
+  final Widget counts;
+  final Widget legend;
+  final Widget grid;
+  final Color dividerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              counts,
+              const SizedBox(height: AppSpacing.md),
+              legend,
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: grid,
+          ),
+        ),
+        Divider(height: 1, thickness: 0.5, color: dividerColor),
+        SideDrawerFooter(
+          icon: Icons.chevron_left,
+          tooltip: context.l10n.testGoBack,
+          onPressed: onClose,
+          submit: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: submit,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _CountCell extends HookConsumerWidget {
@@ -1113,17 +1488,17 @@ class _LegendItem extends HookConsumerWidget {
 class _TopBar extends HookConsumerWidget {
   const _TopBar({
     required this.sessionId,
-    required this.uiLanguage,
-    required this.onLanguageChanged,
     required this.onBack,
-    this.languageToggleKey,
+    this.middle,
+    this.trailing,
   });
 
   final String sessionId;
-  final String uiLanguage;
-  final ValueChanged<String> onLanguageChanged;
   final VoidCallback onBack;
-  final GlobalKey? languageToggleKey;
+
+  /// Fills the space between the question counter and the actions.
+  final Widget? middle;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1136,13 +1511,13 @@ class _TopBar extends HookConsumerWidget {
         final i = v.currentIndex;
         if (i < 0 || i >= s.questions.length) return null;
         final q = s.questions[i];
-        return (v.currentIndex, s.questions.length, q.flagged, q.uuid);
+        return (v.currentIndex, s.questions.length, q.uuid);
       }),
     );
 
     if (snap == null) return const SizedBox.shrink();
 
-    final (currentIndex, qLen, flagged, questionUuid) = snap;
+    final (currentIndex, qLen, questionUuid) = snap;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -1166,43 +1541,85 @@ class _TopBar extends HookConsumerWidget {
             context.l10n.testQuestionOfTotal(currentIndex + 1, qLen),
             style: AppTextStyles.label().copyWith(color: scheme.onSurface),
           ),
-          const Spacer(),
+          if (middle != null) ...[
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(child: middle!),
+            const SizedBox(width: AppSpacing.md),
+          ] else
+            const Spacer(),
           QuestionEditorIconButton(
             questionUuid: questionUuid,
             onReturned: () =>
                 ref.read(testSessionProvider(sessionId).notifier).reload(),
           ),
-          EnHiLanguageToggle(
-            key: languageToggleKey,
-            language: uiLanguage,
-            onChanged: onLanguageChanged,
-            minHeight: 28,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          InkWell(
-            onTap: () =>
-                ref.read(testSessionProvider(sessionId).notifier).toggleFlag(),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: flagged
-                    ? (context.isDarkMode
-                          ? AppColors.warningBgDark
-                          : AppColors.warningBg)
-                    : AppColors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Icon(
-                flagged ? Icons.flag : Icons.outlined_flag,
-                size: 18,
-                color: flagged ? AppColors.warning : scheme.onSurfaceVariant,
-              ),
+          const ReadingFontResizeButton(),
+          const SizedBox(width: AppSpacing.xs),
+          const _TopBarDarkModeToggle(),
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FlagButton extends HookConsumerWidget {
+  const _FlagButton({required this.sessionId});
+
+  final String sessionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final flagged = ref.watch(
+      testSessionProvider(sessionId).select((a) {
+        final v = a.asData?.value;
+        final s = v?.session;
+        if (v == null || s == null) return false;
+        final i = v.currentIndex;
+        if (i < 0 || i >= s.questions.length) return false;
+        return s.questions[i].flagged;
+      }),
+    );
+
+    return OutlinedButton(
+      onPressed: () async {
+        final marked = await ref
+            .read(testSessionProvider(sessionId).notifier)
+            .toggleFlag();
+        if (!context.mounted || !marked) return;
+        showTopSnackBar(
+          context,
+          content: Text(
+            context.l10n.testMarkedForReview,
+            style: AppTextStyles.bodyMd().copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          const _TopBarDarkModeToggle(),
-        ],
+        );
+      },
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        backgroundColor: flagged
+            ? (context.isDarkMode
+                  ? AppColors.warningBgDark
+                  : AppColors.warningBg)
+            : null,
+        side: BorderSide(
+          color: flagged
+              ? AppColors.warning
+              : (context.isDarkMode
+                    ? AppColors.borderDark
+                    : AppColors.borderLight),
+        ),
+      ),
+      child: Icon(
+        flagged ? Icons.flag : Icons.outlined_flag,
+        size: 18,
+        color: flagged ? AppColors.warning : scheme.onSurfaceVariant,
       ),
     );
   }
@@ -1257,16 +1674,92 @@ class _TopBarTimerLabel extends HookConsumerWidget {
               0,
               1 << 30,
             );
-            return ('et', remain, remain <= 300);
+            return ('et', remain, remain <= 300, v.currentIndex, false);
           }
-          return ('eu', v.totalElapsedSecs, false);
+          return ('eu', v.totalElapsedSecs, false, v.currentIndex, false);
         }
         if (v.learningRemainingSecs < 0) {
-          return ('lr', 0, false);
+          return ('lr', 0, false, v.currentIndex, v.explanationVisible);
         }
-        return ('l', v.learningRemainingSecs, false);
+        return (
+          'l',
+          v.learningRemainingSecs,
+          false,
+          v.currentIndex,
+          v.explanationVisible,
+        );
       }),
     );
+
+    final pulseController = useAnimationController(
+      duration: const Duration(milliseconds: 1100),
+    );
+    final pulseScale = useMemoized(
+      () => TweenSequence<double>([
+        TweenSequenceItem(
+          tween: Tween(
+            begin: 1.0,
+            end: 1.35,
+          ).chain(CurveTween(curve: Curves.easeOut)),
+          weight: 25,
+        ),
+        TweenSequenceItem(
+          tween: Tween(
+            begin: 1.35,
+            end: 1.0,
+          ).chain(CurveTween(curve: Curves.easeIn)),
+          weight: 25,
+        ),
+        TweenSequenceItem(
+          tween: Tween(
+            begin: 1.0,
+            end: 1.25,
+          ).chain(CurveTween(curve: Curves.easeOut)),
+          weight: 25,
+        ),
+        TweenSequenceItem(
+          tween: Tween(
+            begin: 1.25,
+            end: 1.0,
+          ).chain(CurveTween(curve: Curves.easeIn)),
+          weight: 25,
+        ),
+      ]).animate(pulseController),
+      [pulseController],
+    );
+
+    final learningLeft = t != null && t.$1 == 'l' ? t.$2 : null;
+    final explanationVisible = t?.$5 == true;
+    final timerLive =
+        learningLeft != null && learningLeft > 0 && !explanationVisible;
+    final urgentFlash = timerLive && learningLeft <= 10;
+    final warnFlash = timerLive && learningLeft == 15;
+    final currentIndex = t?.$4;
+    useEffect(() {
+      if (timerLive) pulseController.forward(from: 0);
+      return null;
+    }, [currentIndex, timerLive]);
+
+    useEffect(() {
+      if (!timerLive) {
+        if (pulseController.isAnimating) {
+          pulseController.stop();
+          pulseController.value = 0;
+        }
+        return null;
+      }
+      if (urgentFlash) {
+        pulseController.repeat();
+        return () {
+          pulseController.stop();
+          pulseController.value = 0;
+        };
+      }
+      if (warnFlash) {
+        pulseController.forward(from: 0);
+      }
+      return null;
+    }, [urgentFlash, warnFlash, timerLive]);
 
     if (t == null) return const SizedBox.shrink();
 
@@ -1298,9 +1791,12 @@ class _TopBarTimerLabel extends HookConsumerWidget {
         rightColor = scheme.onSurface;
     }
 
-    return Text(
-      rightLabel,
-      style: AppTextStyles.label().copyWith(color: rightColor),
+    return ScaleTransition(
+      scale: pulseScale,
+      child: Text(
+        rightLabel,
+        style: AppTextStyles.label().copyWith(color: rightColor),
+      ),
     );
   }
 }
@@ -1310,11 +1806,19 @@ class _QuestionArea extends HookConsumerWidget {
     required this.sessionId,
     required this.uiLanguage,
     required this.onSelectOption,
+    this.twoColumn = false,
+    this.optionsFooter,
   });
 
   final String sessionId;
   final String uiLanguage;
   final Future<void> Function(String option) onSelectOption;
+
+  /// Question and options side by side (landscape tablet).
+  final bool twoColumn;
+
+  /// Pinned under the options column in [twoColumn] mode.
+  final Widget? optionsFooter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1335,6 +1839,8 @@ class _QuestionArea extends HookConsumerWidget {
           s.analyticsFeatureKey,
           v.pendingSelectedOption,
           v.confidencePromptVisible,
+          v.currentIndex,
+          s.questions.length,
         );
       }),
     );
@@ -1349,6 +1855,8 @@ class _QuestionArea extends HookConsumerWidget {
       featureKey,
       pendingOption,
       askingConfidence,
+      currentIndex,
+      questionCount,
     ) = snap;
     final isDemoDiagnostic =
         featureKey == CreateGetStartedSessionUseCase.analyticsKey;
@@ -1363,19 +1871,57 @@ class _QuestionArea extends HookConsumerWidget {
       caExplanationExpanded.value = false;
       return null;
     }, [question.uuid]);
+    final caPromptShownUuids = useRef(<String>{});
+    final caExplanationOpenedUuids = useRef(<String>{});
+    final caSkipLoggedUuids = useRef(<String>{});
+    final caPromptShownAtByUuid = useRef(<String, DateTime>{});
     final explanationKey = useMemoized(GlobalKey.new);
+    final demoExplanationStartKey = useMemoized(GlobalKey.new);
+    final caExplanationPromptKey = useMemoized(GlobalKey.new);
     final explanationWasVisible = useRef<bool?>(null);
     useEffect(() {
       final was = explanationWasVisible.value;
       explanationWasVisible.value = explanationVisible;
       if (mode != 'learning' || !explanationVisible) return null;
-      if (isCurrentAffairs) return null;
+      // Daily CA keeps the explanation behind Show explanation. Count it
+      // only after that tap, not when the question is merely attempted.
+      if (!isCurrentAffairs) {
+        unawaited(
+          BattleMessagingService.noteExplanationSeen(
+            questionUuid: question.uuid,
+            source: 'learning_explanation',
+          ),
+        );
+      }
+      // Daily CA keeps the explanation behind Show explanation, so that
+      // prompt owns the later scroll. Demo CA reveals with the answer.
+      if (isCurrentAffairs && !isDemoDiagnostic) return null;
       final isInitialObservation = was == null;
       final justRevealed = was == false;
       if (!isInitialObservation && !justRevealed) return null;
       var cancelled = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(() async {
+          Future<void> scrollDemoOrDefault() async {
+            if (!isDemoDiagnostic) {
+              _scrollToExplanation(explanationKey);
+              return;
+            }
+            final prefs = await ref.read(prefsServiceProvider.future);
+            if (cancelled || !context.mounted) return;
+            if (prefs.demoExplanationAutoscrollCount < 3) {
+              _scrollToExplanation(demoExplanationStartKey, alignment: 0.5);
+              prefs.demoExplanationAutoscrollCount =
+                  prefs.demoExplanationAutoscrollCount + 1;
+              return;
+            }
+            await _remindDemoScrollToExplanation(
+              context: context,
+              key: demoExplanationStartKey,
+              isCancelled: () => cancelled,
+            );
+          }
+
           final showCoach =
               justRevealed &&
               isDemoDiagnostic &&
@@ -1395,17 +1941,38 @@ class _QuestionArea extends HookConsumerWidget {
                 prefs.demoExplanationCoachSeen = true;
               }
               if (cancelled || !context.mounted) return;
-              _scrollToExplanation(explanationKey);
+              await scrollDemoOrDefault();
               return;
             }
           }
-          await Future<void>.delayed(const Duration(milliseconds: 80));
+          // Wait for the explanation switcher to finish laying out.
+          await Future<void>.delayed(
+            Duration(milliseconds: isDemoDiagnostic ? 220 : 80),
+          );
           if (cancelled) return;
-          _scrollToExplanation(explanationKey);
+          await scrollDemoOrDefault();
         }());
       });
       return () => cancelled = true;
     }, [explanationVisible, question.uuid]);
+    useEffect(() {
+      if (mode != 'learning' ||
+          !isCurrentAffairs ||
+          isDemoDiagnostic ||
+          !explanationVisible ||
+          caExplanationExpanded.value) {
+        return null;
+      }
+      var cancelled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          if (cancelled) return;
+          _scrollToExplanation(caExplanationPromptKey);
+        }());
+      });
+      return () => cancelled = true;
+    }, [explanationVisible, question.uuid, caExplanationExpanded.value]);
     final isHindi = uiLanguage == 'hi';
     final displayText = isHindi ? question.displayTextHi : question.displayText;
     final optionA = isHindi ? question.optionAHi : question.optionA;
@@ -1423,7 +1990,7 @@ class _QuestionArea extends HookConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
         ],
         if (trimmedDisplayText.isNotEmpty && !question.hasTable)
-          SelectableCopySearchText(
+          QuestionStemText(
             trimmedDisplayText,
             style: context.readingFont(
               AppTextStyles.question().copyWith(color: scheme.onSurface),
@@ -1440,7 +2007,159 @@ class _QuestionArea extends HookConsumerWidget {
       ],
     );
 
-    Widget optionsContent = Column(
+    final showCaExplanationCta =
+        mode == 'learning' &&
+        isCurrentAffairs &&
+        !isDemoDiagnostic &&
+        explanationVisible &&
+        !caExplanationExpanded.value;
+
+    void revealCaExplanation() {
+      caExplanationExpanded.value = true;
+      if (caExplanationOpenedUuids.value.add(question.uuid)) {
+        final shownAt = caPromptShownAtByUuid.value[question.uuid];
+        final dwellMs = shownAt == null
+            ? 0
+            : DateTime.now().difference(shownAt).inMilliseconds;
+        unawaited(
+          Analytics.track(
+            ref,
+            CaExplanationOpenedEvent(
+              featureKey: featureKey ?? 'current_affairs',
+              questionIndex: currentIndex + 1,
+              questionCount: questionCount,
+              dwellMs: dwellMs,
+            ),
+          ),
+        );
+        unawaited(
+          logActivationMilestoneOnce(
+            ref,
+            ActivationMilestones.firstCaExplanationOpened,
+          ),
+        );
+      }
+      unawaited(
+        BattleMessagingService.noteExplanationSeen(
+          questionUuid: question.uuid,
+          source: 'learning_explanation',
+        ),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToExplanation(explanationKey);
+      });
+    }
+
+    useEffect(() {
+      if (!showCaExplanationCta) return null;
+      if (!caPromptShownUuids.value.add(question.uuid)) return null;
+      caPromptShownAtByUuid.value[question.uuid] = DateTime.now();
+      unawaited(
+        Analytics.track(
+          ref,
+          CaExplanationPromptShownEvent(
+            featureKey: featureKey ?? 'current_affairs',
+            questionIndex: currentIndex + 1,
+            questionCount: questionCount,
+          ),
+        ),
+      );
+      return null;
+    }, [showCaExplanationCta, question.uuid]);
+
+    useEffect(() {
+      if (mode != 'learning' || !isCurrentAffairs) return null;
+      final uuid = question.uuid;
+      final index = currentIndex;
+      final analytics = ref.read(analyticsServiceProvider);
+      return () {
+        if (!caPromptShownUuids.value.contains(uuid)) return;
+        if (caExplanationOpenedUuids.value.contains(uuid)) return;
+        if (!caSkipLoggedUuids.value.add(uuid)) return;
+        final shownAt = caPromptShownAtByUuid.value[uuid];
+        final dwellMs = shownAt == null
+            ? 0
+            : DateTime.now().difference(shownAt).inMilliseconds;
+        unawaited(
+          analytics.track(
+            CaExplanationSkippedEvent(
+              featureKey: featureKey ?? 'current_affairs',
+              questionIndex: index + 1,
+              questionCount: questionCount,
+              dwellMs: dwellMs,
+            ),
+          ),
+        );
+      };
+    }, [question.uuid, mode, isCurrentAffairs]);
+
+    final explanationBlock = mode == 'learning'
+        ? AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: !explanationVisible || showCaExplanationCta
+                ? const SizedBox.shrink()
+                : _ExplanationCard(
+                    question: question,
+                    uiLanguage: uiLanguage,
+                    verdict: learningVerdict,
+                    expandDeepDive: expandDeepDive,
+                    showPostQotd: !isDemoDiagnostic,
+                    analyticsSource: isDemoDiagnostic ? 'demo_test' : 'in_test',
+                  ),
+          )
+        : null;
+    final keyedExplanationBlock = explanationBlock == null
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isDemoDiagnostic)
+                KeyedSubtree(
+                  key: demoExplanationStartKey,
+                  child: const SizedBox(width: double.infinity, height: 1),
+                ),
+              explanationBlock,
+            ],
+          );
+
+    final isShortStem = QuestionStemFormatter.isShortStem(
+      trimmedDisplayText,
+      hasTable: question.hasTable,
+    );
+    final shortStemTwoCol = twoColumn && isShortStem;
+    final optionRowInteractive =
+        !shortStemTwoCol &&
+        !(mode == 'learning' &&
+            (explanationVisible || question.status == 'timed_out'));
+
+    Widget optionDRow = _OptionRow(
+      keyLabel: 'D',
+      optionKey: 'd',
+      optionText: optionD,
+      visual: _optionVisual(
+        mode,
+        question,
+        'd',
+        explanationVisible,
+        pendingOption,
+      ),
+      mode: mode,
+      explanationVisible: explanationVisible,
+      sessionId: sessionId,
+      question: question,
+      askConfidence:
+          !shortStemTwoCol && askingConfidence && pendingOption == 'd',
+      showConfidenceStrip: !shortStemTwoCol,
+      showCaExplanationPrompt:
+          !shortStemTwoCol &&
+          showCaExplanationCta &&
+          question.selectedOption?.toLowerCase() == 'd',
+      caExplanationPromptKey: caExplanationPromptKey,
+      onShowCaExplanation: revealCaExplanation,
+      onTap: optionRowInteractive ? () => onSelectOption('d') : null,
+    );
+
+    Widget optionsOnly = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _OptionRow(
@@ -1458,10 +2177,16 @@ class _QuestionArea extends HookConsumerWidget {
           explanationVisible: explanationVisible,
           sessionId: sessionId,
           question: question,
-          askConfidence: askingConfidence && pendingOption == 'a',
-          onTap: (mode == 'learning' && explanationVisible)
-              ? null
-              : () => onSelectOption('a'),
+          askConfidence:
+              !shortStemTwoCol && askingConfidence && pendingOption == 'a',
+          showConfidenceStrip: !shortStemTwoCol,
+          showCaExplanationPrompt:
+              !shortStemTwoCol &&
+              showCaExplanationCta &&
+              question.selectedOption?.toLowerCase() == 'a',
+          caExplanationPromptKey: caExplanationPromptKey,
+          onShowCaExplanation: revealCaExplanation,
+          onTap: optionRowInteractive ? () => onSelectOption('a') : null,
         ),
         const SizedBox(height: AppSpacing.sm),
         _OptionRow(
@@ -1479,10 +2204,16 @@ class _QuestionArea extends HookConsumerWidget {
           explanationVisible: explanationVisible,
           sessionId: sessionId,
           question: question,
-          askConfidence: askingConfidence && pendingOption == 'b',
-          onTap: (mode == 'learning' && explanationVisible)
-              ? null
-              : () => onSelectOption('b'),
+          askConfidence:
+              !shortStemTwoCol && askingConfidence && pendingOption == 'b',
+          showConfidenceStrip: !shortStemTwoCol,
+          showCaExplanationPrompt:
+              !shortStemTwoCol &&
+              showCaExplanationCta &&
+              question.selectedOption?.toLowerCase() == 'b',
+          caExplanationPromptKey: caExplanationPromptKey,
+          onShowCaExplanation: revealCaExplanation,
+          onTap: optionRowInteractive ? () => onSelectOption('b') : null,
         ),
         const SizedBox(height: AppSpacing.sm),
         _OptionRow(
@@ -1500,133 +2231,185 @@ class _QuestionArea extends HookConsumerWidget {
           explanationVisible: explanationVisible,
           sessionId: sessionId,
           question: question,
-          askConfidence: askingConfidence && pendingOption == 'c',
-          onTap: (mode == 'learning' && explanationVisible)
-              ? null
-              : () => onSelectOption('c'),
+          askConfidence:
+              !shortStemTwoCol && askingConfidence && pendingOption == 'c',
+          showConfidenceStrip: !shortStemTwoCol,
+          showCaExplanationPrompt:
+              !shortStemTwoCol &&
+              showCaExplanationCta &&
+              question.selectedOption?.toLowerCase() == 'c',
+          caExplanationPromptKey: caExplanationPromptKey,
+          onShowCaExplanation: revealCaExplanation,
+          onTap: optionRowInteractive ? () => onSelectOption('c') : null,
         ),
         const SizedBox(height: AppSpacing.sm),
-        // Key last option + explanation together so auto-scroll keeps D and
-        // the explanation start in view (instead of pinning only the body).
-        KeyedSubtree(
-          key: explanationKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _OptionRow(
-                keyLabel: 'D',
-                optionKey: 'd',
-                optionText: optionD,
-                visual: _optionVisual(
-                  mode,
-                  question,
-                  'd',
-                  explanationVisible,
-                  pendingOption,
-                ),
-                mode: mode,
-                explanationVisible: explanationVisible,
-                sessionId: sessionId,
-                question: question,
-                askConfidence: askingConfidence && pendingOption == 'd',
-                onTap: (mode == 'learning' && explanationVisible)
-                    ? null
-                    : () => onSelectOption('d'),
-              ),
-              if (!explanationVisible) ...[
-                const SizedBox(height: AppSpacing.sm),
-                DebugCorrectAnswerBanner(question: question),
+        if (shortStemTwoCol) ...[
+          optionDRow,
+          if (!explanationVisible) ...[
+            const SizedBox(height: AppSpacing.sm),
+            DebugCorrectAnswerBanner(question: question),
+          ],
+        ] else
+          // Key last option + explanation together so auto-scroll keeps D and
+          // the explanation start in view (instead of pinning only the body).
+          KeyedSubtree(
+            key: explanationKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                optionDRow,
+                if (!explanationVisible) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  DebugCorrectAnswerBanner(question: question),
+                ],
+                if (keyedExplanationBlock != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  keyedExplanationBlock,
+                ],
               ],
-              if (mode == 'learning') ...[
-                const SizedBox(height: AppSpacing.lg),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: !explanationVisible
-                      ? const SizedBox.shrink()
-                      : (isCurrentAffairs && !caExplanationExpanded.value)
-                      ? SizedBox(
-                          key: const ValueKey('show-explanation-cta'),
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: () {
-                              caExplanationExpanded.value = true;
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                _scrollToExplanation(explanationKey);
-                              });
-                            },
-                            iconAlignment: IconAlignment.end,
-                            icon: const Icon(
-                              Icons.arrow_downward_rounded,
-                              size: 18,
-                            ),
-                            label: Text(context.l10n.testShowExplanation),
-                          ),
-                        )
-                      : _ExplanationCard(
-                          question: question,
-                          uiLanguage: uiLanguage,
-                          verdict: learningVerdict,
-                          expandDeepDive: expandDeepDive,
-                          showPostQotd: !isDemoDiagnostic,
-                          analyticsSource: isDemoDiagnostic
-                              ? 'demo_test'
-                              : 'in_test',
-                        ),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
       ],
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isTwoColumn = constraints.maxWidth >= AppBreakpoints.largeTablet;
-        if (isTwoColumn) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 55,
-                child: SingleChildScrollView(
-                  key: ValueKey('q-${question.uuid}'),
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: questionContent,
-                ),
+    if (twoColumn && isShortStem) {
+      final locked =
+          mode == 'learning' &&
+          (explanationVisible || question.status == 'timed_out');
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 65,
+            child: SingleChildScrollView(
+              key: ValueKey('q-${question.uuid}'),
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  questionContent,
+                  const SizedBox(height: AppSpacing.lg),
+                  optionsOnly,
+                ],
               ),
-              VerticalDivider(
-                width: 1,
-                thickness: 0.5,
-                color: scheme.outlineVariant.withValues(alpha: 0.4),
-              ),
-              Expanded(
-                flex: 45,
-                child: SingleChildScrollView(
-                  key: ValueKey('opt-${question.uuid}'),
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: optionsContent,
-                ),
-              ),
-            ],
-          );
-        }
-        return SingleChildScrollView(
-          key: ValueKey(question.uuid),
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              questionContent,
-              const SizedBox(height: AppSpacing.lg),
-              optionsContent,
-            ],
+            ),
           ),
-        );
-      },
+          VerticalDivider(
+            width: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          Expanded(
+            flex: 35,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: ValueKey('opt-${question.uuid}'),
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ShortStemOptionPad(
+                          visualFor: (k) => _optionVisual(
+                            mode,
+                            question,
+                            k,
+                            explanationVisible,
+                            pendingOption,
+                          ),
+                          onSelect: locked ? null : onSelectOption,
+                          mode: mode,
+                          explanationVisible: explanationVisible,
+                          sessionId: sessionId,
+                          question: question,
+                          askConfidence:
+                              askingConfidence && pendingOption != null,
+                          showCaExplanationPrompt: showCaExplanationCta,
+                          caExplanationPromptKey: caExplanationPromptKey,
+                          onShowCaExplanation: revealCaExplanation,
+                        ),
+                        if (keyedExplanationBlock != null) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          KeyedSubtree(
+                            key: explanationKey,
+                            child: keyedExplanationBlock,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                ?optionsFooter,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (twoColumn) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 55,
+            child: SingleChildScrollView(
+              key: ValueKey('q-${question.uuid}'),
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: questionContent,
+            ),
+          ),
+          VerticalDivider(
+            width: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          Expanded(
+            flex: 45,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: ValueKey('opt-${question.uuid}'),
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: optionsOnly,
+                  ),
+                ),
+                ?optionsFooter,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return SingleChildScrollView(
+      key: ValueKey(question.uuid),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.readingMaxWidth,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                questionContent,
+                const SizedBox(height: AppSpacing.lg),
+                optionsOnly,
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1658,6 +2441,171 @@ class _QuestionArea extends HookConsumerWidget {
 
 enum _OptionVisual { unselected, selected, correct, wrong }
 
+/// Compact 2×2 A/B/C/D answer pad shown in the right pane for short stems
+/// when options are placed below the stem in the left pane.
+class _ShortStemOptionPad extends ConsumerWidget {
+  const _ShortStemOptionPad({
+    required this.visualFor,
+    required this.onSelect,
+    required this.mode,
+    required this.explanationVisible,
+    required this.sessionId,
+    required this.question,
+    this.askConfidence = false,
+    this.showCaExplanationPrompt = false,
+    this.caExplanationPromptKey,
+    this.onShowCaExplanation,
+  });
+
+  final _OptionVisual Function(String key) visualFor;
+  final ValueChanged<String>? onSelect;
+  final String mode;
+  final bool explanationVisible;
+  final String sessionId;
+  final TestQuestion question;
+  final bool askConfidence;
+  final bool showCaExplanationPrompt;
+  final Key? caExplanationPromptKey;
+  final VoidCallback? onShowCaExplanation;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = context.isDarkMode;
+    final prefs = ref.watch(prefsServiceProvider).value;
+
+    final scored = question.status == 'correct' || question.status == 'wrong';
+    final hasSelection = (question.selectedOption ?? '').isNotEmpty;
+    final showLearningConfidence =
+        mode == 'learning' && explanationVisible && scored && hasSelection;
+    final showExamConfidence = mode == 'exam' && scored && hasSelection;
+    final allowCaConfidence =
+        ref.watch(
+          testSessionProvider(sessionId).select(
+            (a) =>
+                a.asData?.value.session?.analyticsFeatureKey ==
+                CreateGetStartedSessionUseCase.analyticsKey,
+          ),
+        ) ==
+        true;
+    final showConfidenceStrip =
+        (allowCaConfidence ||
+            question.sourceKind !=
+                QuestionSourceConstants.kindCurrentAffairs) &&
+        (askConfidence ||
+            ((prefs?.confidenceTrackingEnabled ?? false) &&
+                (showExamConfidence || showLearningConfidence)));
+    final learningConfidenceLocked =
+        mode == 'learning' && explanationVisible && question.confidence != null;
+
+    Widget button(String key, String label) {
+      final visual = visualFor(key);
+      final (Color bg, Color border, Color fg) = switch (visual) {
+        _OptionVisual.unselected => (
+          scheme.surface,
+          isDark ? AppColors.borderDark : AppColors.borderLight,
+          scheme.onSurface,
+        ),
+        _OptionVisual.selected => (
+          isDark ? AppColors.primaryDeep : AppColors.primaryLight,
+          AppColors.primary,
+          isDark ? AppColors.onPrimary : AppColors.primaryDeep,
+        ),
+        _OptionVisual.correct => (
+          isDark ? AppColors.correctBgDark : AppColors.correctBg,
+          AppColors.correct,
+          isDark ? AppColors.correctTextDark : AppColors.correctText,
+        ),
+        _OptionVisual.wrong => (
+          isDark ? AppColors.wrongBgDark : AppColors.wrongBg,
+          AppColors.wrong,
+          isDark ? AppColors.wrongTextDark : AppColors.wrongText,
+        ),
+      };
+      final borderWidth = visual == _OptionVisual.unselected ? 0.5 : 2.0;
+
+      return Expanded(
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: BorderSide(color: border, width: borderWidth),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onSelect == null ? null : () => onSelect!(key),
+            child: SizedBox(
+              height: 52,
+              child: Center(
+                child: Text(
+                  label,
+                  style: AppTextStyles.label().copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            button('a', 'A'),
+            const SizedBox(width: AppSpacing.sm),
+            button('b', 'B'),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            button('c', 'C'),
+            const SizedBox(width: AppSpacing.sm),
+            button('d', 'D'),
+          ],
+        ),
+        if (showConfidenceStrip) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                width: 0.5,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: askConfidence
+                ? PendingConfidenceStrip(sessionId: sessionId)
+                : ExamOptionConfidenceStrip(
+                    liveSessionId: sessionId,
+                    question: question,
+                    interactionLocked: learningConfidenceLocked,
+                    allowCurrentAffairs: allowCaConfidence,
+                  ),
+          ),
+        ],
+        if (showCaExplanationPrompt && onShowCaExplanation != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          KeyedSubtree(
+            key: caExplanationPromptKey,
+            child: ExplanationBlinkButton(
+              label: context.l10n.testShowExplanation,
+              onPressed: onShowCaExplanation!,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _OptionRow extends HookConsumerWidget {
   const _OptionRow({
     required this.keyLabel,
@@ -1670,6 +2618,10 @@ class _OptionRow extends HookConsumerWidget {
     required this.sessionId,
     required this.question,
     this.askConfidence = false,
+    this.showConfidenceStrip = true,
+    this.showCaExplanationPrompt = false,
+    this.caExplanationPromptKey,
+    this.onShowCaExplanation,
   });
 
   final String keyLabel;
@@ -1684,6 +2636,14 @@ class _OptionRow extends HookConsumerWidget {
 
   /// Learning: this is the pending pick and confidence is asked under it.
   final bool askConfidence;
+
+  /// False when confidence is shown under [_ShortStemOptionPad] instead.
+  final bool showConfidenceStrip;
+
+  /// Current Affairs: flashing explanation CTA under the selected option.
+  final bool showCaExplanationPrompt;
+  final Key? caExplanationPromptKey;
+  final VoidCallback? onShowCaExplanation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1735,8 +2695,20 @@ class _OptionRow extends HookConsumerWidget {
     final showLearningConfidenceStrip =
         mode == 'learning' && explanationVisible && scored && selectedHere;
     final showExamConfidenceStrip = mode == 'exam' && scored && selectedHere;
+    final allowCaConfidence =
+        ref.watch(
+          testSessionProvider(sessionId).select(
+            (a) =>
+                a.asData?.value.session?.analyticsFeatureKey ==
+                CreateGetStartedSessionUseCase.analyticsKey,
+          ),
+        ) ==
+        true;
     final showOptionConfidenceStrip =
-        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs &&
+        showConfidenceStrip &&
+        (allowCaConfidence ||
+            question.sourceKind !=
+                QuestionSourceConstants.kindCurrentAffairs) &&
         (askConfidence ||
             ((prefs?.confidenceTrackingEnabled ?? false) &&
                 (showExamConfidenceStrip || showLearningConfidenceStrip)));
@@ -1765,7 +2737,8 @@ class _OptionRow extends HookConsumerWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: onTap,
-                    borderRadius: showOptionConfidenceStrip
+                    borderRadius:
+                        showOptionConfidenceStrip || showCaExplanationPrompt
                         ? const BorderRadius.vertical(
                             top: Radius.circular(AppRadius.md),
                           )
@@ -1793,6 +2766,7 @@ class _OptionRow extends HookConsumerWidget {
                                   keyLabel,
                                   style: AppTextStyles.labelSm().copyWith(
                                     color: badgeText,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -1802,12 +2776,16 @@ class _OptionRow extends HookConsumerWidget {
                           Expanded(
                             child: Text.rich(
                               TextSpan(
-                                style: AppTextStyles.option().copyWith(
-                                  color: text,
+                                style: context.readingFont(
+                                  AppTextStyles.option().copyWith(color: text),
                                 ),
                                 children: doubleAsteriskBoldInlineSpans(
                                   optionText,
-                                  AppTextStyles.option().copyWith(color: text),
+                                  context.readingFont(
+                                    AppTextStyles.option().copyWith(
+                                      color: text,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1839,6 +2817,7 @@ class _OptionRow extends HookConsumerWidget {
                               keyLabel,
                               style: AppTextStyles.labelSm().copyWith(
                                 color: badgeText,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -1848,7 +2827,9 @@ class _OptionRow extends HookConsumerWidget {
                       Expanded(
                         child: SelectableCopySearchText(
                           optionText,
-                          style: AppTextStyles.option().copyWith(color: text),
+                          style: context.readingFont(
+                            AppTextStyles.option().copyWith(color: text),
+                          ),
                         ),
                       ),
                     ],
@@ -1867,7 +2848,22 @@ class _OptionRow extends HookConsumerWidget {
                     liveSessionId: sessionId,
                     question: question,
                     interactionLocked: learningConfidenceInteractionLocked,
+                    allowCurrentAffairs: allowCaConfidence,
                   ),
+              ],
+              if (showCaExplanationPrompt && onShowCaExplanation != null) ...[
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: border.withValues(alpha: isDark ? 0.45 : 0.35),
+                ),
+                KeyedSubtree(
+                  key: caExplanationPromptKey,
+                  child: ExplanationBlinkButton(
+                    label: context.l10n.testShowExplanation,
+                    onPressed: onShowCaExplanation!,
+                  ),
+                ),
               ],
             ],
           ),
@@ -2050,7 +3046,8 @@ class _BottomBar extends HookConsumerWidget {
           v.furthestAnsweredIndex,
           v.bookmarkedByUuid[s.questions[v.currentIndex].uuid] ?? false,
           s.questions[v.currentIndex].selectedOption != null ||
-              s.questions[v.currentIndex].status == 'timed_out',
+              s.questions[v.currentIndex].status == 'timed_out' ||
+              (v.confidencePromptVisible && v.pendingSelectedOption != null),
           v.isSubmitting,
         );
       }),
@@ -2074,140 +3071,206 @@ class _BottomBar extends HookConsumerWidget {
     final canNext = mode == 'exam' ? !last : (!last && canAdvanceLearning);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.sm,
         AppSpacing.lg,
-        AppSpacing.lg,
+        context.isLandscapeTablet
+            ? math.max(AppSpacing.sm, MediaQuery.paddingOf(context).bottom / 2)
+            : AppSpacing.lg,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: canPrev ? onPrev : null,
-              icon: const Icon(Icons.chevron_left, size: 18),
-              label: Text(context.l10n.testPrev),
+      alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.buttonRowMaxWidth,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: canPrev ? onPrev : null,
+                icon: const Icon(Icons.chevron_left, size: 18),
+                label: Text(context.l10n.testPrev),
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton(
-            onPressed: onBookmark,
-            icon: Icon(
-              currentBookmarked ? Icons.bookmark : Icons.bookmark_border,
-              size: 20,
+            const SizedBox(width: AppSpacing.sm),
+            IconButton(
+              onPressed: onBookmark,
+              icon: Icon(
+                currentBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                size: 20,
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: last
-                ? ElevatedButton(
-                    onPressed: isSubmitting ? null : onSubmit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: last
+                  ? ElevatedButton(
+                      onPressed: isSubmitting ? null : onSubmit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                      ),
+                      child: Text(context.l10n.testSubmit),
+                    )
+                  : (mode == 'learning' && !canAdvanceLearning)
+                  ? TextButton.icon(
+                      onPressed: onSkip,
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Icons.skip_next_rounded, size: 18),
+                      label: Text(context.l10n.dwSkip),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: canNext ? onNext : null,
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Icons.chevron_right, size: 18),
+                      label: Text(context.l10n.testNext),
                     ),
-                    child: Text(context.l10n.testSubmit),
-                  )
-                : (mode == 'learning' && !canAdvanceLearning)
-                ? TextButton.icon(
-                    onPressed: onSkip,
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.skip_next_rounded, size: 18),
-                    label: Text(context.l10n.dwSkip),
-                  )
-                : OutlinedButton.icon(
-                    onPressed: canNext ? onNext : null,
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.chevron_right, size: 18),
-                    label: Text(context.l10n.testNext),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ExamActionRow extends HookConsumerWidget {
+class _PaletteButton extends StatelessWidget {
+  const _PaletteButton({required this.onPressed});
+
+  final Future<void> Function() onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      ),
+      child: const Icon(Icons.grid_view_outlined, size: 18),
+    );
+  }
+}
+
+class _SubmitTestButton extends StatelessWidget {
+  const _SubmitTestButton({required this.onPressed});
+
+  final Future<void> Function() onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = context.isDarkMode ? scheme.error : AppColors.wrong;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        visualDensity: VisualDensity.compact,
+        foregroundColor: color,
+        side: BorderSide(color: color),
+      ),
+      child: Text(context.l10n.testSubmit),
+    );
+  }
+}
+
+/// Topic (ellipsized) followed by the session timer.
+class _ExamStatusLabel extends HookConsumerWidget {
+  const _ExamStatusLabel({required this.sessionId});
+
+  final String sessionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final topic = ref.watch(
+      testSessionProvider(
+        sessionId,
+      ).select((a) => a.asData?.value.session?.topic),
+    );
+    final packIndex = PyqConstants.packIndexFromTopic(topic);
+    final topicLabel = packIndex != null
+        ? context.l10n.pyqTestN(packIndex + 1)
+        : topic;
+    return Row(
+      children: [
+        if (topicLabel != null && topicLabel.isNotEmpty)
+          Expanded(
+            child: Text(
+              topicLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          const Spacer(),
+        const SizedBox(width: AppSpacing.sm),
+        _TopBarTimerLabel(sessionId: sessionId),
+      ],
+    );
+  }
+}
+
+class _ExamActionRow extends StatelessWidget {
   const _ExamActionRow({
     required this.sessionId,
     required this.onPalette,
     required this.onSubmit,
+    this.singleRow = false,
   });
 
   final String sessionId;
   final Future<void> Function() onPalette;
   final Future<void> Function() onSubmit;
 
+  /// Tablet portrait: topic, timer, palette and submit on one line.
+  final bool singleRow;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = context.isDarkMode;
-    final topic = ref.watch(
-      testSessionProvider(
-        sessionId,
-      ).select((a) => a.asData?.value.session?.topic),
+  Widget build(BuildContext context) {
+    const padding = EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      0,
+      AppSpacing.lg,
+      AppSpacing.sm,
     );
+    if (singleRow) {
+      return Padding(
+        padding: padding,
+        child: Row(
+          children: [
+            Expanded(child: _ExamStatusLabel(sessionId: sessionId)),
+            const SizedBox(width: AppSpacing.md),
+            _FlagButton(sessionId: sessionId),
+            const SizedBox(width: AppSpacing.sm),
+            _PaletteButton(onPressed: onPalette),
+            const SizedBox(width: AppSpacing.sm),
+            _SubmitTestButton(onPressed: onSubmit),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.sm,
-      ),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              OutlinedButton(
-                onPressed: onPalette,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                ),
-                child: const Icon(Icons.grid_view_outlined, size: 18),
-              ),
+              _PaletteButton(onPressed: onPalette),
+              const SizedBox(width: AppSpacing.sm),
+              _FlagButton(sessionId: sessionId),
               const Spacer(),
-              OutlinedButton(
-                onPressed: onSubmit,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: isDark ? scheme.error : AppColors.wrong,
-                  side: BorderSide(
-                    color: isDark ? scheme.error : AppColors.wrong,
-                  ),
-                ),
-                child: Text(context.l10n.testSubmit),
-              ),
+              _SubmitTestButton(onPressed: onSubmit),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              if (topic != null && topic.isNotEmpty)
-                Expanded(
-                  child: Text(
-                    topic,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption().copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                )
-              else
-                const Spacer(),
-              const SizedBox(width: AppSpacing.sm),
-              _TopBarTimerLabel(sessionId: sessionId),
-            ],
-          ),
+          _ExamStatusLabel(sessionId: sessionId),
         ],
       ),
     );

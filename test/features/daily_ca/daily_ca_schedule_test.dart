@@ -442,5 +442,63 @@ void main() {
         '2026-08-06',
       ]);
     });
+
+    test('from 27 Dec 2026 Sunday serves Saturday news', () {
+      expect(
+        DailyCaSchedule.paperQuizPaperId(
+          referenceIst: DateTime(2026, 12, 27, 9),
+        ),
+        '2026-12-26',
+      );
+      expect(
+        DailyCaSchedule.calendarTapContentDate(DateTime(2026, 12, 27)),
+        DateTime(2026, 12, 26),
+      );
+      expect(
+        DailyCaSchedule.isPublishedForDate(
+          DateTime(2026, 12, 26),
+          referenceIst: DateTime(2026, 12, 27, 6),
+        ),
+        isTrue,
+      );
+    });
+
+    test('from 28 Dec 2026 Monday serves the weekly revision paper', () {
+      expect(
+        DailyCaSchedule.paperQuizPaperId(
+          referenceIst: DateTime(2026, 12, 28, 9),
+        ),
+        'weekly-2026-12-28',
+      );
+      expect(
+        DailyCaSchedule.paperQuizContentDate(
+          referenceIst: DateTime(2026, 12, 28, 9),
+        ),
+        isNull,
+      );
+      expect(
+        DailyCaSchedule.paperIdForQuizMorning(DateTime(2026, 12, 28)),
+        'weekly-2026-12-28',
+      );
+      expect(
+        DailyCaSchedule.previousPaperQuizContentDate(
+          referenceIst: DateTime(2026, 12, 28, 9),
+        ),
+        DateTime(2026, 12, 26),
+      );
+    });
+
+    test('pre-cutover Sundays still have no paper', () {
+      expect(
+        DailyCaSchedule.calendarTapContentDate(DateTime(2026, 12, 20)),
+        isNull,
+      );
+      expect(
+        DailyCaSchedule.paperQuizPaperId(
+          referenceIst: DateTime(2026, 12, 21, 9),
+        ),
+        '2026-12-19',
+      );
+    });
   });
 }

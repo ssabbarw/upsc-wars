@@ -7,6 +7,9 @@ import '../theme/app_text_styles.dart';
 class QuestionBankLoadingScreen extends HookConsumerWidget {
   const QuestionBankLoadingScreen({super.key});
 
+  static const _logoSize = 148.0;
+  static const _ringSize = 188.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
@@ -16,14 +19,29 @@ class QuestionBankLoadingScreen extends HookConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.correctTextDark,
+              width: _ringSize,
+              height: _ringSize,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: _ringSize,
+                    height: _ringSize,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: AppColors.correctTextDark,
+                    ),
+                  ),
+                  Image(
+                    image: AssetImage('assets/images/splash_logo.png'),
+                    width: _logoSize,
+                    height: _logoSize,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Text(
               'Welcome,\nPlease wait while we set up everything',
               textAlign: TextAlign.center,

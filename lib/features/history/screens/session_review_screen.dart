@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -6,19 +7,22 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:upsc_wars/core/analytics/activation_milestones.dart';
+import 'package:upsc_wars/core/services/battle_messaging_service.dart';
 import 'package:upsc_wars/core/constants/question_source_constants.dart';
 import 'package:upsc_wars/core/domain/entities/answer_confidence.dart';
 import 'package:upsc_wars/core/domain/entities/test_question.dart';
 import 'package:upsc_wars/core/providers/app_language_helpers.dart';
 import 'package:upsc_wars/core/providers/catalog_providers.dart';
+import 'package:upsc_wars/core/responsive/app_breakpoints.dart';
 import 'package:upsc_wars/core/theme/app_colors.dart';
 import 'package:upsc_wars/core/theme/reading_font_scale.dart';
 import 'package:upsc_wars/core/providers/prefs_provider.dart';
 import 'package:upsc_wars/core/providers/user_database_provider.dart';
 import 'package:upsc_wars/shared/extensions/context_extensions.dart';
 import 'package:upsc_wars/shared/theme/dark_mode_toggle.dart';
-import 'package:upsc_wars/shared/widgets/en_hi_language_toggle.dart';
+import 'package:upsc_wars/shared/widgets/question_stem_text.dart';
 import 'package:upsc_wars/shared/widgets/question_table_view.dart';
+import 'package:upsc_wars/shared/widgets/reading_font_resize_button.dart';
 import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
 import 'package:upsc_wars/features/daily_ca/providers/daily_ca_providers.dart';
 import 'package:upsc_wars/features/history/providers/review_session_provider.dart';
@@ -212,7 +216,6 @@ class SingleQuestionReviewScreen extends ConsumerStatefulWidget {
 
 class _SingleQuestionReviewScreenState
     extends ConsumerState<SingleQuestionReviewScreen> {
-  String _uiLanguage = 'en';
   bool _loadingMeta = true;
   Object? _metaError;
   bool _bookmarked = false;
@@ -221,25 +224,13 @@ class _SingleQuestionReviewScreenState
   @override
   void initState() {
     super.initState();
-    _uiLanguage = normalizeAppLanguage(widget.args.initialUiLanguage);
-    unawaited(_loadInitialLanguage());
     _loadMeta();
-  }
-
-  Future<void> _loadInitialLanguage() async {
-    final prefs = await ref.read(prefsServiceProvider.future);
-    if (!mounted) return;
-    final saved = normalizeAppLanguage(prefs.language);
-    if (saved != _uiLanguage) {
-      setState(() => _uiLanguage = saved);
-    }
   }
 
   @override
   void didUpdateWidget(covariant SingleQuestionReviewScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.args.question.uuid != widget.args.question.uuid) {
-      _uiLanguage = widget.args.initialUiLanguage;
       _loadMeta();
     }
   }
@@ -345,11 +336,7 @@ class _SingleQuestionReviewScreenState
             if (!mounted) return;
             setState(() => _queued = true);
           },
-          uiLanguage: _uiLanguage,
-          onLanguageChanged: (lang) {
-            setState(() => _uiLanguage = lang);
-            unawaited(switchAppLanguage(context, ref, lang));
-          },
+          uiLanguage: watchAppLanguage(ref),
         ),
       ),
     );
@@ -413,8 +400,7 @@ class SessionReviewScreen extends HookConsumerWidget {
           ),
           data: (state) {
             final index = useState(0);
-            final preferredLanguage = watchAppLanguage(ref);
-            final uiLanguage = useState(preferredLanguage);
+            final uiLanguage = watchAppLanguage(ref);
             final bookmarks = useState<Map<String, bool>>(
               state.bookmarkedByUuid,
             );
@@ -432,6 +418,16 @@ class SessionReviewScreen extends HookConsumerWidget {
                 .length;
             final isBookmarked = bookmarks.value[q.uuid] ?? false;
             final isQueued = queue.value[q.uuid] ?? false;
+
+            useEffect(() {
+              unawaited(
+                BattleMessagingService.noteExplanationSeen(
+                  questionUuid: q.uuid,
+                  source: 'session_review_explanation',
+                ),
+              );
+              return null;
+            }, [q.uuid]);
 
             useEffect(() {
               if (shareCoachRequested.value) return null;
@@ -523,11 +519,7 @@ class SessionReviewScreen extends HookConsumerWidget {
                 );
                 queue.value = {...queue.value, q.uuid: true};
               },
-              uiLanguage: uiLanguage.value,
-              onLanguageChanged: (lang) {
-                uiLanguage.value = lang;
-                unawaited(switchAppLanguage(context, ref, lang));
-              },
+              uiLanguage: uiLanguage,
             );
           },
         ),
@@ -552,8 +544,8 @@ class ReviewBody extends StatelessWidget {
     required this.onNext,
     this.onAddToRevision,
     this.isRevisionMode = false,
+    this.hideVerdictStrip = false,
     required this.uiLanguage,
-    required this.onLanguageChanged,
     this.confidenceBanner,
     this.confidenceSessionId,
     this.progressSummary,
@@ -588,8 +580,11 @@ class ReviewBody extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback? onAddToRevision;
   final bool isRevisionMode;
+
+  /// Hide the correct/wrong/skipped banner. Used when browsing solutions
+  /// without an attempt.
+  final bool hideVerdictStrip;
   final String uiLanguage;
-  final ValueChanged<String> onLanguageChanged;
 
   /// Optional headline for Danger Zone style review.
   final String? confidenceBanner;
@@ -609,7 +604,7 @@ class ReviewBody extends StatelessWidget {
     final isDark = context.isDarkMode;
     final progress = total == 0 ? 0.0 : current / total;
     final status = _statusFor(question.status, isRevisionMode, isDark);
-    final parsed = _parseStatements(displayText);
+    final stem = displayText.trim();
     final showDone = isLastPage ?? (current == total);
     return Column(
       children: [
@@ -618,8 +613,6 @@ class ReviewBody extends StatelessWidget {
           showRevisionBadge: showRevisionBadge,
           onShare: onShare,
           shareLayerLink: shareLayerLink,
-          uiLanguage: uiLanguage,
-          onLanguageChanged: onLanguageChanged,
           segmentLabel: segmentLabel,
           segmentColor: segmentColor,
         ),
@@ -720,11 +713,12 @@ class ReviewBody extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            children: [
-              _VerdictStrip(question: question, status: status),
-              const SizedBox(height: 14),
+          child: _ReviewContentLayout(
+            questionChildren: [
+              if (!hideVerdictStrip) ...[
+                _VerdictStrip(question: question, status: status),
+                const SizedBox(height: 14),
+              ],
               Text(
                 context.l10n.reviewQuestionLabel,
                 style: TextStyle(
@@ -735,9 +729,9 @@ class ReviewBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              if (parsed.stem.isNotEmpty && !question.hasTable)
-                SelectableCopySearchText(
-                  parsed.stem,
+              if (stem.isNotEmpty && !question.hasTable)
+                QuestionStemText(
+                  stem,
                   style: context.readingFont(
                     TextStyle(
                       fontSize: 13.5,
@@ -746,40 +740,8 @@ class ReviewBody extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (parsed.statements.isNotEmpty && !question.hasTable) ...[
-                const SizedBox(height: 10),
-                for (final st in parsed.statements)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color: scheme.outline.withValues(alpha: 0.5),
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: SelectableCopySearchText(
-                      st,
-                      style: context.readingFont(
-                        TextStyle(
-                          fontSize: 13,
-                          height: 1.55,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
               if (question.hasTable && tableData != null) ...[
-                SizedBox(
-                  height:
-                      parsed.stem.trim().isNotEmpty ||
-                          parsed.statements.isNotEmpty
-                      ? 10
-                      : 0,
-                ),
+                SizedBox(height: stem.isNotEmpty ? 10 : 0),
                 QuestionTableView(table: tableData),
               ],
               const SizedBox(height: 8),
@@ -789,7 +751,8 @@ class ReviewBody extends StatelessWidget {
                 uiLanguage: uiLanguage,
                 confidenceSessionId: confidenceSessionId,
               ),
-              const SizedBox(height: 10),
+            ],
+            explanationChildren: [
               const Text(
                 'EXPLANATION',
                 style: TextStyle(
@@ -840,46 +803,52 @@ class ReviewBody extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
+        Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: current == 1 ? null : onPrev,
-                  child: Text(context.l10n.reviewPrevArrow),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: isBookmarked
-                    ? context.l10n.reviewRemoveBookmark
-                    : context.l10n.srBookmark,
-                onPressed: onToggleBookmark,
-                icon: Icon(
-                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                  size: 20,
-                  color: isBookmarked
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                  ),
-                  onPressed: onNext,
-                  child: Text(
-                    showDone
-                        ? context.l10n.commonDone
-                        : context.l10n.reviewNextArrow,
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.buttonRowMaxWidth,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: current == 1 ? null : onPrev,
+                    child: Text(context.l10n.reviewPrevArrow),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: isBookmarked
+                      ? context.l10n.reviewRemoveBookmark
+                      : context.l10n.srBookmark,
+                  onPressed: onToggleBookmark,
+                  icon: Icon(
+                    isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                    size: 20,
+                    color: isBookmarked
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
+                    ),
+                    onPressed: onNext,
+                    child: Text(
+                      showDone
+                          ? context.l10n.commonDone
+                          : context.l10n.reviewNextArrow,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (!isRevisionMode)
@@ -911,14 +880,65 @@ class ReviewBody extends StatelessWidget {
   }
 }
 
+/// Landscape tablet: question + options beside the explanation. Otherwise one
+/// scrolling column, centred and capped at a readable width.
+class _ReviewContentLayout extends StatelessWidget {
+  const _ReviewContentLayout({
+    required this.questionChildren,
+    required this.explanationChildren,
+  });
+
+  final List<Widget> questionChildren;
+  final List<Widget> explanationChildren;
+
+  static const _padding = EdgeInsets.fromLTRB(16, 14, 16, 16);
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.isLandscapeTablet) {
+      final scheme = Theme.of(context).colorScheme;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(padding: _padding, children: questionChildren),
+          ),
+          VerticalDivider(
+            width: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          Expanded(
+            child: ListView(padding: _padding, children: explanationChildren),
+          ),
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = math.max(
+          _padding.left,
+          (constraints.maxWidth - AppBreakpoints.readingMaxWidth) / 2,
+        );
+        return ListView(
+          padding: _padding.copyWith(left: side, right: side),
+          children: [
+            ...questionChildren,
+            const SizedBox(height: 10),
+            ...explanationChildren,
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _TopBar extends HookConsumerWidget {
   const _TopBar({
     required this.title,
     required this.showRevisionBadge,
     this.onShare,
     this.shareLayerLink,
-    required this.uiLanguage,
-    required this.onLanguageChanged,
     this.segmentLabel,
     this.segmentColor,
   });
@@ -926,8 +946,6 @@ class _TopBar extends HookConsumerWidget {
   final bool showRevisionBadge;
   final VoidCallback? onShare;
   final LayerLink? shareLayerLink;
-  final String uiLanguage;
-  final ValueChanged<String> onLanguageChanged;
   final String? segmentLabel;
   final Color? segmentColor;
 
@@ -1026,12 +1044,8 @@ class _TopBar extends HookConsumerWidget {
               ),
             ),
           const SizedBox(width: 8),
-          EnHiLanguageToggle(
-            language: uiLanguage,
-            onChanged: onLanguageChanged,
-            minHeight: 24,
-          ),
-          const SizedBox(width: 8),
+          const ReadingFontResizeButton(),
+          const SizedBox(width: 4),
           InkWell(
             onTap: () async {
               await setDarkModeEnabled(ref: ref, darkModeEnabled: !isDark);
@@ -1166,7 +1180,8 @@ class _Options extends ConsumerWidget {
     final prefs = ref.watch(prefsServiceProvider).value;
     final confidenceOn =
         (prefs?.confidenceTrackingEnabled ?? false) &&
-        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs;
+        (question.sourceKind != QuestionSourceConstants.kindCurrentAffairs ||
+            question.confidence != null);
     final scored = question.status == 'correct' || question.status == 'wrong';
     final selected = question.selectedOption?.toLowerCase();
 
@@ -1258,7 +1273,7 @@ class _OptionRow extends StatelessWidget {
             letter,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w700,
               color: state.letterColor,
             ),
           ),
@@ -1266,10 +1281,8 @@ class _OptionRow extends StatelessWidget {
           Expanded(
             child: SelectableCopySearchText(
               text,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: state.textColor,
+              style: context.readingFont(
+                TextStyle(fontSize: 13, height: 1.5, color: state.textColor),
               ),
             ),
           ),
@@ -1327,27 +1340,6 @@ class _OptionRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ParsedStem {
-  const _ParsedStem({required this.stem, required this.statements});
-  final String stem;
-  final List<String> statements;
-}
-
-_ParsedStem _parseStatements(String displayText) {
-  final lines = displayText.split('\n');
-  final statements = <String>[];
-  final stem = <String>[];
-  final reg = RegExp(r'^\s*\d+\.\s+');
-  for (final line in lines) {
-    if (reg.hasMatch(line.trim())) {
-      statements.add(line.trim());
-    } else {
-      stem.add(line);
-    }
-  }
-  return _ParsedStem(stem: stem.join('\n').trim(), statements: statements);
 }
 
 class _VerdictStatus {

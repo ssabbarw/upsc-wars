@@ -18,12 +18,14 @@ class MemoryPairFlashDeck extends HookWidget {
     required this.lang,
     required this.accentColor,
     required this.onPlay,
+    this.showPlayButton = true,
   });
 
   final List<MemoryPair> pairs;
   final String lang;
   final Color accentColor;
   final VoidCallback onPlay;
+  final bool showPlayButton;
 
   static const _swipeThreshold = 64.0;
   static const _tapSlop = 8.0;
@@ -137,8 +139,8 @@ class MemoryPairFlashDeck extends HookWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final cardW = constraints.maxWidth * 0.82;
-                final cardH = math.min(constraints.maxHeight * 0.62, 300.0);
+                final cardW = math.min(constraints.maxWidth * 0.82, 420.0);
+                final cardH = math.min(constraints.maxHeight * 0.62, 320.0);
 
                 return Stack(
                   alignment: Alignment.center,
@@ -278,17 +280,18 @@ class MemoryPairFlashDeck extends HookWidget {
                   ),
                 ),
               ),
-              FilledButton.icon(
-                onPressed: onPlay,
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: Text(context.l10n.mpPlay),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
+              if (showPlayButton)
+                FilledButton.icon(
+                  onPressed: onPlay,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  label: Text(context.l10n.mpPlay),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.md,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ],

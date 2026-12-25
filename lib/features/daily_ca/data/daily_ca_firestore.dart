@@ -69,6 +69,13 @@ abstract final class DailyCaFirestore {
   }
 
   static const daysCollection = 'daily_ca_days';
+  static const weeklyCollection = 'daily_ca_weekly';
+
+  static DocumentReference<Map<String, dynamic>> weeklyDoc(String mondayIso) {
+    return FirebaseFirestore.instance
+        .collection(weeklyCollection)
+        .doc(mondayIso.trim());
+  }
 
   static DocumentReference<Map<String, dynamic>> rankDayDoc(String isoDate) {
     return FirebaseFirestore.instance

@@ -14,11 +14,10 @@ import '../../../core/constants/prelims_countdown.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/providers/prelims_date_provider.dart';
-import '../../../core/providers/user_database_provider.dart';
-import '../../practice_tests/data/practice_demo_seed.dart';
-import '../../practice_tests/providers/practice_catalog_provider.dart';
-import '../../practice_tests/providers/practice_subject_insights_provider.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/services/prelims_surfaces_refresh.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/reading_font_scale.dart';
@@ -39,6 +38,7 @@ import '../../../core/providers/app_language_helpers.dart';
 import '../../../shared/theme/dark_mode_toggle.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/en_hi_language_toggle.dart';
+import '../../../shared/widgets/reading_size_stepper.dart';
 import '../../../l10n/l10n.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -47,8 +47,11 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final size = MediaQuery.sizeOf(context);
+    final landscape =
+        AppBreakpoints.isLandscapeTablet(size) &&
+        size.width >= AppBreakpoints.largeTablet;
+    final portraitTablet = AppBreakpoints.isPortraitTablet(size);
     final isSuperUser = ref.watch(isSuperUserProvider);
     final generateConfig =
         ref.watch(dailyCaGenerateConfigProvider).asData?.value ??
@@ -59,357 +62,222 @@ class SettingsScreen extends ConsumerWidget {
     final isSignedIn = AuthSession.isAccountSignedIn(
       ref.watch(authStateChangesProvider).asData?.value,
     );
+    final showAdmin = kDebugMode || showQuestionEditor || isSuperUser;
+
+    final sections = _SettingsSections(
+      isSuperUser: isSuperUser,
+      showQuestionEditor: showQuestionEditor,
+      showAdmin: showAdmin,
+      isSignedIn: isSignedIn,
+      generateConfig: generateConfig,
+    );
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.settingsTitle)),
-      backgroundColor: isDark ? scheme.surface : const Color(0xFFF5F3EE),
+      backgroundColor: scheme.surfaceContainerLowest,
+      appBar: AppBar(
+        title: Text(context.l10n.settingsTitle),
+        backgroundColor: scheme.surfaceContainerLowest,
+        surfaceTintColor: AppColors.transparent,
+      ),
       body: SafeArea(
+        top: false,
+        child: landscape
+            ? _LandscapeSettings(sections: sections)
+            : _StackedSettings(
+                sections: sections,
+                portraitTablet: portraitTablet,
+              ),
+      ),
+    );
+  }
+}
+
+class _SettingsSections {
+  const _SettingsSections({
+    required this.isSuperUser,
+    required this.showQuestionEditor,
+    required this.showAdmin,
+    required this.isSignedIn,
+    required this.generateConfig,
+  });
+
+  final bool isSuperUser;
+  final bool showQuestionEditor;
+  final bool showAdmin;
+  final bool isSignedIn;
+  final DailyCaGenerateConfig generateConfig;
+
+  List<Widget> left({required bool includeHeader}) {
+    return [
+      if (includeHeader) ...[
+        const _Header(),
+        const SizedBox(height: AppSpacing.lg),
+      ],
+      const _PreferencesSection(),
+      const SizedBox(height: AppSpacing.lg),
+      const _Section(
+        title: 'Prelims',
+        children: [_PrelimsPersistentNotificationTile()],
+      ),
+      const _MyTestSeriesSection(),
+      if (isSignedIn) ...[
+        const SizedBox(height: AppSpacing.lg),
+        const _PrivacySection(),
+        const SizedBox(height: AppSpacing.lg),
+        const _AccountSection(),
+      ],
+    ];
+  }
+
+  List<Widget> right({bool includeFooter = true}) {
+    return [
+      const _SupportSection(),
+      const SizedBox(height: AppSpacing.lg),
+      const _AboutSection(),
+      if (showAdmin) ...[
+        const SizedBox(height: AppSpacing.lg),
+        _AdminSection(
+          isSuperUser: isSuperUser,
+          showQuestionEditor: showQuestionEditor,
+          generateConfig: generateConfig,
+        ),
+      ],
+      if (includeFooter) ...[
+        const SizedBox(height: AppSpacing.xl),
+        const _Footer(),
+      ],
+    ];
+  }
+
+  List<Widget> stacked() {
+    return [
+      ...left(includeHeader: true),
+      const SizedBox(height: AppSpacing.lg),
+      ...right(),
+    ];
+  }
+}
+
+class _StackedSettings extends StatelessWidget {
+  const _StackedSettings({
+    required this.sections,
+    required this.portraitTablet,
+  });
+
+  final _SettingsSections sections;
+  final bool portraitTablet;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final hPad = portraitTablet ? AppSpacing.xxl : AppSpacing.lg;
+    final maxWidth = portraitTablet
+        ? AppBreakpoints.readingMaxWidth
+        : double.infinity;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: ListView(
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
+            hPad,
+            AppSpacing.sm,
+            hPad,
             AppSpacing.xxxl + bottomInset,
           ),
-          children: [
-            _Header(scheme: scheme),
-            const SizedBox(height: AppSpacing.lg),
-
-            _Section(
-              title: context.l10n.settingsSectionPreferences,
-              children: const [
-                _ContentLanguageTile(),
-                _DarkModeTile(),
-                _ReadingSizeTile(),
-                _ConfidenceTrackingTile(),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            const _Section(
-              title: 'Prelims',
-              children: [_PrelimsPersistentNotificationTile()],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            const _MyTestSeriesSection(),
-
-            _Section(
-              title: context.l10n.settingsSectionSupport,
-              children: [
-                _ExternalLinkTile(
-                  icon: Icons.mark_email_unread_outlined,
-                  iconBg: Color(0xFFEAF1FF),
-                  iconColor: Color(0xFF2F6BFF),
-                  title: context.l10n.settingsSendFeedback,
-                  subtitle: CreatorContact.email,
-                  uriBuilder: CreatorContact.mailtoFeedbackUri,
-                ),
-                _ExternalLinkTile(
-                  icon: Icons.send_rounded,
-                  iconBg: Color(0xFFEAF1FF),
-                  iconColor: Color(0xFF2F6BFF),
-                  title: context.l10n.settingsTelegramDirect,
-                  subtitle: 't.me/upsc_wars_sachin',
-                  uriBuilder: _telegramDirectUri,
-                ),
-                _ExternalLinkTile(
-                  icon: Icons.groups_2_rounded,
-                  iconBg: Color(0xFFE8F7F0),
-                  iconColor: Color(0xFF0F8F5E),
-                  title: context.l10n.settingsTelegramGroup,
-                  subtitle: 't.me/upsc_wars_group',
-                  uriBuilder: _telegramGroupUri,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            _Section(
-              title: context.l10n.settingsSectionAbout,
-              children: [
-                _NavTile(
-                  icon: Icons.info_outline_rounded,
-                  iconBg: Color(0xFFF1F0FF),
-                  iconColor: Color(0xFF5A43FF),
-                  title: context.l10n.settingsAboutUs,
-                  subtitle: context.l10n.settingsAboutUsSubtitle,
-                  onTap: () => context.push('/about-us'),
-                ),
-                _NavTile(
-                  icon: Icons.star_rate_rounded,
-                  iconBg: Color(0xFFFFF4E6),
-                  iconColor: Color(0xFFB25A00),
-                  title: context.l10n.settingsRateApp,
-                  subtitle: defaultTargetPlatform == TargetPlatform.iOS
-                      ? context.l10n.settingsOpenAppStore
-                      : context.l10n.settingsOpenPlayStore,
-                  onTap: () => _openStore(context),
-                ),
-              ],
-            ),
-
-            if (kDebugMode || showQuestionEditor || isSuperUser) ...[
-              const SizedBox(height: AppSpacing.lg),
-              _Section(
-                title: isSuperUser && !kDebugMode ? 'Admin tools' : 'Internal',
-                children: [
-                  if (canAccessDailyCaReview(isSuperUser: isSuperUser)) ...[
-                    _NavTile(
-                      icon: Icons.bolt_rounded,
-                      iconBg: Color(0xFFFFF4E6),
-                      iconColor: Color(0xFFB25A00),
-                      title: 'Pulse composer',
-                      subtitle: 'Breaking news push MCQs',
-                      onTap: () =>
-                          context.push('/internal/fomo-pulse-composer'),
-                    ),
-                    if (isSuperUser)
-                      _NavTile(
-                        icon: Icons.smart_toy_outlined,
-                        iconBg: Color(0xFFF3E8FF),
-                        iconColor: Color(0xFF7C3AED),
-                        title: 'LLM & API keys',
-                        subtitle:
-                            'Models and Anthropic keys for Shots and Daily CA',
-                        onTap: () => context.push('/internal/llm-settings'),
-                      ),
-                    _NavTile(
-                      icon: Icons.newspaper_outlined,
-                      iconBg: Color(0xFFE7F0FF),
-                      iconColor: Color(0xFF1D4ED8),
-                      title: 'Daily CA review',
-                      subtitle: 'Pick 5–10 questions and publish',
-                      onTap: () => context.push(
-                        DailyCaAdminConstants.reviewPath(
-                          dailyCaReviewDateForNow(
-                            generateHourIst: generateConfig.hourIst,
-                            generateMinuteIst: generateConfig.minuteIst,
-                          ),
-                        ),
-                      ),
-                    ),
-                    _NavTile(
-                      icon: Icons.schedule_outlined,
-                      iconBg: Color(0xFFE7F0FF),
-                      iconColor: Color(0xFF1D4ED8),
-                      title: 'CA generate time',
-                      subtitle: generateConfig.labelIst,
-                      onTap: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay(
-                            hour: generateConfig.hourIst,
-                            minute: generateConfig.minuteIst,
-                          ),
-                        );
-                        if (picked == null) return;
-                        await DailyCaFirestore.saveGenerateClock(
-                          hourIst: picked.hour,
-                          minuteIst: picked.minute,
-                        );
-                        if (context.mounted) {
-                          AppToast.showText(
-                            context,
-                            'Generates at ${DailyCaGenerateConfig(hourIst: picked.hour, minuteIst: picked.minute).labelIst}',
-                          );
-                        }
-                      },
-                    ),
-                    _NavTile(
-                      icon: Icons.play_circle_outline_rounded,
-                      iconBg: Color(0xFFE8F7F0),
-                      iconColor: Color(0xFF0F8F5E),
-                      title: 'Generate CA test',
-                      subtitle: 'Run now if the scheduled draft is missing',
-                      onTap: () async {
-                        final date = dailyCaReviewDateForNow(
-                          generateHourIst: generateConfig.hourIst,
-                          generateMinuteIst: generateConfig.minuteIst,
-                        );
-                        final result = await confirmAndGenerateDailyCa(
-                          context: context,
-                          cloud: ref.read(dailyCaAdminCloudServiceProvider),
-                          isoDate: date,
-                        );
-                        if (!context.mounted || result == null) return;
-                        AppToast.showText(context, result.userMessage);
-                        if (result.wroteDraft ||
-                            result.reason == 'already_exists') {
-                          context.push(DailyCaAdminConstants.reviewPath(date));
-                        }
-                      },
-                    ),
-                  ],
-                  if (isSuperUser)
-                    _NavTile(
-                      icon: Icons.military_tech_outlined,
-                      iconBg: Color(0xFFE8F0FF),
-                      iconColor: Color(0xFF1D4ED8),
-                      title: 'Static War',
-                      subtitle: 'Generate, review, and publish tonight’s paper',
-                      onTap: () => context.push('/internal/daily-war-admin'),
-                    ),
-                  if (isSuperUser)
-                    _NavTile(
-                      icon: Icons.sports_kabaddi_outlined,
-                      iconBg: Color(0xFFEEF1F6),
-                      iconColor: Color(0xFF334155),
-                      title: 'Bot battles',
-                      subtitle: 'People who joined or finished vs Recents bots',
-                      onTap: () => context.push('/internal/bot-battles'),
-                    ),
-                  if (isSuperUser)
-                    _NavTile(
-                      icon: Icons.campaign_outlined,
-                      iconBg: Color(0xFFFCEBEB),
-                      iconColor: Color(0xFFC2103A),
-                      title: 'Broadcast',
-                      subtitle:
-                          'Notify everyone — update the app or a custom message',
-                      onTap: () => context.push('/internal/broadcast'),
-                    ),
-                  if (isSuperUser)
-                    _NavTile(
-                      icon: Icons.campaign_outlined,
-                      iconBg: Color(0xFFE6F1FB),
-                      iconColor: Color(0xFF185FA5),
-                      title: 'Notice Board',
-                      subtitle:
-                          'Post or edit home Notice Board messages & bell alerts',
-                      onTap: () => context.push('/internal/notice-board'),
-                    ),
-                  if (isSuperUser)
-                    _NavTile(
-                      icon: Icons.card_giftcard_rounded,
-                      iconBg: Color(0xFFE1F5EE),
-                      iconColor: Color(0xFF0F6E56),
-                      title: 'Offer codes',
-                      subtitle:
-                          'Free test series codes for influencers, with limits and expiry',
-                      onTap: () => context.push('/internal/test-series-promos'),
-                    ),
-                  if (isSuperUser)
-                    _NavTile(
-                      icon: Icons.html_rounded,
-                      iconBg: Color(0xFFFFF4E6),
-                      iconColor: Color(0xFFB25A00),
-                      title: 'HTML message preview',
-                      subtitle:
-                          'Open the long HTML announcement as users see it',
-                      onTap: () => context.push('/notification/long-html'),
-                    ),
-                  if (kDebugMode || isSuperUser)
-                    _NavTile(
-                      icon: Icons.science_outlined,
-                      iconBg: Color(0xFFE8F7F0),
-                      iconColor: Color(0xFF0F8F5E),
-                      title: 'Seed demo practice tests',
-                      subtitle:
-                          'Fill sample subject & topic attempts for Stats',
-                      onTap: () => unawaited(() async {
-                        final prelims =
-                            ref.read(prelimsDateProvider).value ??
-                            PrelimsCountdown.prelimsDate;
-                        final db = ref.read(userDatabaseProvider);
-                        final seeded = await seedPracticeDemoAttempts(
-                          db,
-                          prelimsDate: prelims,
-                        );
-                        final backfilled = await backfillEducatedGuessCorrect(
-                          db,
-                        );
-                        if (seeded || backfilled) {
-                          ref.invalidate(practiceCatalogProvider);
-                          ref.invalidate(practiceSubjectInsightsProvider);
-                          ref.invalidate(practiceTopicInsightsProvider);
-                        }
-                        if (!context.mounted) return;
-                        AppToast.showText(
-                          context,
-                          seeded || backfilled
-                              ? 'Demo practice tests seeded.'
-                              : 'Already seeded for this season.',
-                        );
-                      }()),
-                    ),
-                  if (kDebugMode || isSuperUser)
-                    _NavTile(
-                      icon: Icons.notifications_outlined,
-                      iconBg: Color(0xFFE8F0FF),
-                      iconColor: Color(0xFF1D4ED8),
-                      title: 'Push debug',
-                      subtitle:
-                          'Memory Pairs, revision game, and spot test launch',
-                      onTap: () => context.push('/internal/push-debug'),
-                    ),
-                  if (kDebugMode)
-                    _NavTile(
-                      icon: Icons.analytics_outlined,
-                      iconBg: Color(0xFFEEF1F6),
-                      iconColor: Color(0xFF334155),
-                      title: 'Feature health',
-                      subtitle: 'Local usage aggregates (SQLite)',
-                      onTap: () => context.push('/internal/feature-health'),
-                    ),
-                  if (kDebugMode)
-                    _NavTile(
-                      icon: Icons.notifications_active_outlined,
-                      iconBg: Color(0xFFFFF4E6),
-                      iconColor: Color(0xFFB25A00),
-                      title: 'Spot test composer',
-                      subtitle: 'Pick MCQ and send push to this device',
-                      onTap: () => context.push('/internal/spot-composer'),
-                    ),
-                  if (kDebugMode)
-                    _NavTile(
-                      icon: Icons.movie_creation_outlined,
-                      iconBg: Color(0xFFFFE8EC),
-                      iconColor: Color(0xFFC2103A),
-                      title: 'Play Store demo',
-                      subtitle: 'Swipe-through promo for screen recording',
-                      onTap: () => context.push('/internal/play-store-demo'),
-                    ),
-                  if (showQuestionEditor)
-                    _NavTile(
-                      icon: Icons.edit_note_outlined,
-                      iconBg: Color(0xFFE8F7F0),
-                      iconColor: Color(0xFF0F8F5E),
-                      title: 'Question editor',
-                      subtitle: 'Search, fix, and publish corrections',
-                      onTap: () => context.push('/internal/question-editor'),
-                    ),
-                ],
-              ),
-            ],
-            if (isSignedIn) ...[
-              const SizedBox(height: AppSpacing.lg),
-              _Section(
-                title: context.l10n.settingsSectionPrivacy,
-                children: [_BlockedUsersTile()],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              _Section(
-                title: context.l10n.settingsSectionAccount,
-                children: [_LogoutTile()],
-              ),
-            ],
-            const SizedBox(height: AppSpacing.xl),
-            const Center(child: ContactUsTextButton()),
-            const SizedBox(height: AppSpacing.md),
-            Center(
-              child: Text(
-                context.l10n.settingsFooter,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.caption().copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
+          children: sections.stacked(),
         ),
       ),
+    );
+  }
+}
+
+class _LandscapeSettings extends StatelessWidget {
+  const _LandscapeSettings({required this.sections});
+
+  final _SettingsSections sections;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final railWidth = MediaQuery.sizeOf(context).width >= 1100 ? 360.0 : 320.0;
+    final railFill = Color.lerp(
+      scheme.surfaceContainerLowest,
+      AppColors.primary,
+      isDark ? 0.12 : 0.06,
+    )!;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final paneWidth = MediaQuery.sizeOf(context).width - railWidth;
+    final twoColumns = paneWidth >= 720;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: railWidth,
+          child: ColoredBox(
+            color: railFill,
+            child: ListView(
+              primary: false,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xl + bottomInset,
+              ),
+              children: [
+                const _Header(compact: true),
+                const SizedBox(height: AppSpacing.xl),
+                const _Footer(),
+              ],
+            ),
+          ),
+        ),
+        VerticalDivider(width: 1, thickness: 0.5, color: borderColor),
+        Expanded(
+          child: ListView(
+            primary: false,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.xxl + bottomInset,
+            ),
+            children: [
+              if (twoColumns)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: sections.left(includeHeader: false),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: sections.right(includeFooter: false),
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                ...sections.left(includeHeader: false),
+                const SizedBox(height: AppSpacing.lg),
+                ...sections.right(includeFooter: false),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -434,66 +302,465 @@ Uri _telegramDirectUri() => Uri.parse(CreatorContact.telegramDirectUrl);
 Uri _telegramGroupUri() => Uri.parse(CreatorContact.telegramGroupUrl);
 
 class _Header extends StatelessWidget {
-  const _Header({required this.scheme});
+  const _Header({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconSize = compact ? 48.0 : 52.0;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 0.5,
+        ),
+      ),
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _HeaderMark(size: iconSize),
+                const SizedBox(height: AppSpacing.md),
+                _HeaderCopy(scheme: scheme),
+              ],
+            )
+          : Row(
+              children: [
+                _HeaderMark(size: iconSize),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: _HeaderCopy(scheme: scheme)),
+              ],
+            ),
+    );
+  }
+}
+
+class _HeaderMark extends StatelessWidget {
+  const _HeaderMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: AppColors.primary,
+      ),
+      child: Icon(
+        Icons.tune_rounded,
+        color: AppColors.onPrimary,
+        size: size * 0.5,
+      ),
+    );
+  }
+}
+
+class _HeaderCopy extends StatelessWidget {
+  const _HeaderCopy({required this.scheme});
 
   final ColorScheme scheme;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.06),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppConstants.appDisplayName.toUpperCase(),
+          style: AppTextStyles.labelSm().copyWith(
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+            letterSpacing: 1.0,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          context.l10n.settingsHeaderTagline,
+          style: AppTextStyles.h2().copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PreferencesSection extends StatelessWidget {
+  const _PreferencesSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: context.l10n.settingsSectionPreferences,
+      children: const [
+        _ContentLanguageTile(),
+        _DarkModeTile(),
+        _ReadingSizeTile(),
+        _ConfidenceTrackingTile(),
+      ],
+    );
+  }
+}
+
+class _SupportSection extends StatelessWidget {
+  const _SupportSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: context.l10n.settingsSectionSupport,
+      children: [
+        _ExternalLinkTile(
+          icon: Icons.mark_email_unread_outlined,
+          accent: AppColors.info,
+          lightBg: AppColors.infoBg,
+          darkBg: AppColors.infoBgDark,
+          title: context.l10n.settingsSendFeedback,
+          subtitle: CreatorContact.email,
+          uriBuilder: CreatorContact.mailtoFeedbackUri,
+        ),
+        _ExternalLinkTile(
+          icon: Icons.send_rounded,
+          accent: AppColors.info,
+          lightBg: AppColors.infoBg,
+          darkBg: AppColors.infoBgDark,
+          title: context.l10n.settingsTelegramDirect,
+          subtitle: 't.me/upsc_wars_sachin',
+          uriBuilder: _telegramDirectUri,
+        ),
+        _ExternalLinkTile(
+          icon: Icons.groups_2_rounded,
+          accent: AppColors.primary,
+          lightBg: AppColors.primaryLight,
+          darkBg: AppColors.correctBgDark,
+          title: context.l10n.settingsTelegramGroup,
+          subtitle: 't.me/upsc_wars_group',
+          uriBuilder: _telegramGroupUri,
+        ),
+      ],
+    );
+  }
+}
+
+class _AboutSection extends StatelessWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: context.l10n.settingsSectionAbout,
+      children: [
+        _NavTile(
+          icon: Icons.info_outline_rounded,
+          accent: AppColors.purple,
+          lightBg: AppColors.purpleBg,
+          darkBg: AppColors.purpleBgDark,
+          title: context.l10n.settingsAboutUs,
+          subtitle: context.l10n.settingsAboutUsSubtitle,
+          onTap: () => context.push('/about-us'),
+        ),
+        _NavTile(
+          icon: Icons.star_rate_rounded,
+          accent: AppColors.warning,
+          lightBg: AppColors.warningBg,
+          darkBg: AppColors.warningBgDark,
+          title: context.l10n.settingsRateApp,
+          subtitle: defaultTargetPlatform == TargetPlatform.iOS
+              ? context.l10n.settingsOpenAppStore
+              : context.l10n.settingsOpenPlayStore,
+          onTap: () => _openStore(context),
+        ),
+      ],
+    );
+  }
+}
+
+class _PrivacySection extends StatelessWidget {
+  const _PrivacySection();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: context.l10n.settingsSectionPrivacy,
+      children: const [_BlockedUsersTile()],
+    );
+  }
+}
+
+class _AccountSection extends StatelessWidget {
+  const _AccountSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: context.l10n.settingsSectionAccount,
+      children: const [_LogoutTile()],
+    );
+  }
+}
+
+class _AdminSection extends ConsumerWidget {
+  const _AdminSection({
+    required this.isSuperUser,
+    required this.showQuestionEditor,
+    required this.generateConfig,
+  });
+
+  final bool isSuperUser;
+  final bool showQuestionEditor;
+  final DailyCaGenerateConfig generateConfig;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _Section(
+      title: isSuperUser && !kDebugMode ? 'Admin tools' : 'Internal',
+      children: [
+        const _ShowCorrectAnswerTile(),
+        if (canAccessDailyCaReview(isSuperUser: isSuperUser)) ...[
+          _NavTile(
+            icon: Icons.bolt_rounded,
+            accent: AppColors.warning,
+            lightBg: AppColors.warningBg,
+            darkBg: AppColors.warningBgDark,
+            title: 'Pulse composer',
+            subtitle: 'Breaking news push MCQs',
+            onTap: () => context.push('/internal/fomo-pulse-composer'),
+          ),
+          if (isSuperUser)
+            _NavTile(
+              icon: Icons.smart_toy_outlined,
+              accent: AppColors.purple,
+              lightBg: AppColors.purpleBg,
+              darkBg: AppColors.purpleBgDark,
+              title: 'LLM & API keys',
+              subtitle: 'Models and Anthropic keys for Shots and Daily CA',
+              onTap: () => context.push('/internal/llm-settings'),
+            ),
+          _NavTile(
+            icon: Icons.newspaper_outlined,
+            accent: AppColors.info,
+            lightBg: AppColors.infoBg,
+            darkBg: AppColors.infoBgDark,
+            title: 'Daily CA review',
+            subtitle: 'Pick 5–10 questions and publish',
+            onTap: () => context.push(
+              DailyCaAdminConstants.reviewPath(
+                dailyCaReviewDateForNow(
+                  generateHourIst: generateConfig.hourIst,
+                  generateMinuteIst: generateConfig.minuteIst,
+                ),
+              ),
+            ),
+          ),
+          _NavTile(
+            icon: Icons.schedule_outlined,
+            accent: AppColors.info,
+            lightBg: AppColors.infoBg,
+            darkBg: AppColors.infoBgDark,
+            title: 'CA generate time',
+            subtitle: generateConfig.labelIst,
+            onTap: () async {
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay(
+                  hour: generateConfig.hourIst,
+                  minute: generateConfig.minuteIst,
+                ),
+              );
+              if (picked == null) return;
+              await DailyCaFirestore.saveGenerateClock(
+                hourIst: picked.hour,
+                minuteIst: picked.minute,
+              );
+              if (context.mounted) {
+                AppToast.showText(
+                  context,
+                  'Generates at ${DailyCaGenerateConfig(hourIst: picked.hour, minuteIst: picked.minute).labelIst}',
+                );
+              }
+            },
+          ),
+          _NavTile(
+            icon: Icons.play_circle_outline_rounded,
+            accent: AppColors.primary,
+            lightBg: AppColors.primaryLight,
+            darkBg: AppColors.correctBgDark,
+            title: 'Generate CA test',
+            subtitle: 'Run now if the scheduled draft is missing',
+            onTap: () async {
+              final date = dailyCaReviewDateForNow(
+                generateHourIst: generateConfig.hourIst,
+                generateMinuteIst: generateConfig.minuteIst,
+              );
+              final result = await confirmAndGenerateDailyCa(
+                context: context,
+                cloud: ref.read(dailyCaAdminCloudServiceProvider),
+                isoDate: date,
+              );
+              if (!context.mounted || result == null) return;
+              AppToast.showText(context, result.userMessage);
+              if (result.wroteDraft || result.reason == 'already_exists') {
+                context.push(DailyCaAdminConstants.reviewPath(date));
+              }
+            },
           ),
         ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              color: const Color(0xFF18A36B),
-            ),
-            child: const Icon(
-              Icons.tune_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
+        if (isSuperUser)
+          _NavTile(
+            icon: Icons.military_tech_outlined,
+            accent: AppColors.info,
+            lightBg: AppColors.infoBg,
+            darkBg: AppColors.infoBgDark,
+            title: 'Static War',
+            subtitle: 'Generate, review, and publish tonight’s paper',
+            onTap: () => context.push('/internal/daily-war-admin'),
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppConstants.appDisplayName.toUpperCase(),
-                  style: AppTextStyles.labelSm().copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                    letterSpacing: 1.0,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  context.l10n.settingsHeaderTagline,
-                  style: AppTextStyles.h2().copyWith(color: scheme.onSurface),
-                ),
-              ],
-            ),
+        if (isSuperUser)
+          _NavTile(
+            icon: Icons.sports_kabaddi_outlined,
+            accent: AppColors.gray800,
+            lightBg: AppColors.gray50,
+            darkBg: AppColors.surfaceTertiaryDark,
+            title: 'Bot battles',
+            subtitle: 'People who joined or finished vs Recents bots',
+            onTap: () => context.push('/internal/bot-battles'),
           ),
-        ],
-      ),
+        if (isSuperUser)
+          _NavTile(
+            icon: Icons.campaign_outlined,
+            accent: AppColors.wrong,
+            lightBg: AppColors.wrongBg,
+            darkBg: AppColors.wrongBgDark,
+            title: 'Broadcast',
+            subtitle: 'Notify everyone — update the app or a custom message',
+            onTap: () => context.push('/internal/broadcast'),
+          ),
+        if (isSuperUser)
+          _NavTile(
+            icon: Icons.campaign_outlined,
+            accent: AppColors.info,
+            lightBg: AppColors.infoBg,
+            darkBg: AppColors.infoBgDark,
+            title: 'Notice Board',
+            subtitle: 'Post or edit home Notice Board messages & bell alerts',
+            onTap: () => context.push('/internal/notice-board'),
+          ),
+        if (isSuperUser)
+          _NavTile(
+            icon: Icons.card_giftcard_rounded,
+            accent: AppColors.primaryDark,
+            lightBg: AppColors.primaryLight,
+            darkBg: AppColors.correctBgDark,
+            title: 'Offer codes',
+            subtitle:
+                'Free test series codes for influencers, with limits and expiry',
+            onTap: () => context.push('/internal/test-series-promos'),
+          ),
+        if (isSuperUser)
+          _NavTile(
+            icon: Icons.html_rounded,
+            accent: AppColors.warning,
+            lightBg: AppColors.warningBg,
+            darkBg: AppColors.warningBgDark,
+            title: 'HTML message preview',
+            subtitle: 'Open the long HTML announcement as users see it',
+            onTap: () => context.push('/notification/long-html'),
+          ),
+        if (kDebugMode || isSuperUser)
+          _NavTile(
+            icon: Icons.science_outlined,
+            accent: AppColors.primary,
+            lightBg: AppColors.primaryLight,
+            darkBg: AppColors.correctBgDark,
+            title: 'Seed practice data',
+            subtitle: 'Fill Stats with sample answers, or clear all',
+            onTap: () => context.push('/internal/practice-seed'),
+          ),
+        if (kDebugMode || isSuperUser)
+          _NavTile(
+            icon: Icons.notifications_outlined,
+            accent: AppColors.info,
+            lightBg: AppColors.infoBg,
+            darkBg: AppColors.infoBgDark,
+            title: 'Push debug',
+            subtitle: 'Memory Pairs, revision game, and spot test launch',
+            onTap: () => context.push('/internal/push-debug'),
+          ),
+        if (kDebugMode)
+          _NavTile(
+            icon: Icons.analytics_outlined,
+            accent: AppColors.gray800,
+            lightBg: AppColors.gray50,
+            darkBg: AppColors.surfaceTertiaryDark,
+            title: 'Feature health',
+            subtitle: 'Local usage aggregates (SQLite)',
+            onTap: () => context.push('/internal/feature-health'),
+          ),
+        if (kDebugMode)
+          _NavTile(
+            icon: Icons.notifications_active_outlined,
+            accent: AppColors.warning,
+            lightBg: AppColors.warningBg,
+            darkBg: AppColors.warningBgDark,
+            title: 'Spot test composer',
+            subtitle: 'Pick MCQ and send push to this device',
+            onTap: () => context.push('/internal/spot-composer'),
+          ),
+        if (kDebugMode)
+          _NavTile(
+            icon: Icons.movie_creation_outlined,
+            accent: AppColors.wrong,
+            lightBg: AppColors.wrongBg,
+            darkBg: AppColors.wrongBgDark,
+            title: 'Play Store demo',
+            subtitle: 'Swipe-through promo for screen recording',
+            onTap: () => context.push('/internal/play-store-demo'),
+          ),
+        if (showQuestionEditor)
+          _NavTile(
+            icon: Icons.edit_note_outlined,
+            accent: AppColors.primary,
+            lightBg: AppColors.primaryLight,
+            darkBg: AppColors.correctBgDark,
+            title: 'Question editor',
+            subtitle: 'Search, fix, and publish corrections',
+            onTap: () => context.push('/internal/question-editor'),
+          ),
+      ],
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        const Center(child: ContactUsTextButton()),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          context.l10n.settingsFooter,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.caption().copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -536,36 +803,31 @@ class _CardGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
       color: scheme.surface,
       clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: scheme.shadow.withValues(alpha: 0.05),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        side: BorderSide(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 0.5,
         ),
-        child: Column(
-          children: [
-            for (int i = 0; i < children.length; i++) ...[
-              children[i],
-              if (i != children.length - 1)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 72,
-                  endIndent: AppSpacing.lg,
-                  color: scheme.outlineVariant.withValues(alpha: 0.22),
-                ),
-            ],
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i != children.length - 1)
+              Divider(
+                height: 1,
+                thickness: 0.5,
+                indent: 72,
+                endIndent: AppSpacing.lg,
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -574,16 +836,18 @@ class _CardGroup extends StatelessWidget {
 class _NavTile extends StatelessWidget {
   const _NavTile({
     required this.icon,
-    required this.iconBg,
-    required this.iconColor,
+    required this.accent,
+    required this.lightBg,
+    required this.darkBg,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
+  final Color accent;
+  final Color lightBg;
+  final Color darkBg;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -596,7 +860,12 @@ class _NavTile extends StatelessWidget {
         await HapticFeedback.selectionClick();
         onTap();
       },
-      leading: _LeadingIcon(icon: icon, bg: iconBg, color: iconColor),
+      leading: _LeadingIcon(
+        icon: icon,
+        accent: accent,
+        lightBg: lightBg,
+        darkBg: darkBg,
+      ),
       title: Text(title, style: AppTextStyles.label()),
       subtitle: Text(
         subtitle,
@@ -624,20 +893,21 @@ class _MyTestSeriesSection extends ConsumerWidget {
     if (owned.isEmpty) return const SizedBox.shrink();
     return Column(
       children: [
+        const SizedBox(height: AppSpacing.lg),
         _Section(
           title: 'Test series',
           children: [
             _NavTile(
               icon: Icons.workspace_premium_outlined,
-              iconBg: const Color(0xFFFFF4E6),
-              iconColor: const Color(0xFFB25A00),
+              accent: AppColors.warning,
+              lightBg: AppColors.warningBg,
+              darkBg: AppColors.warningBgDark,
               title: 'My Test Series',
               subtitle: context.l10n.settingsSeriesUnlocked(owned.length),
               onTap: () => context.push('/my-test-series'),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.lg),
       ],
     );
   }
@@ -654,8 +924,9 @@ class _BlockedUsersTile extends ConsumerWidget {
         : context.l10n.settingsBlockedCount(count);
     return _NavTile(
       icon: Icons.block_outlined,
-      iconBg: const Color(0xFFFFE8EC),
-      iconColor: const Color(0xFFC2103A),
+      accent: AppColors.wrong,
+      lightBg: AppColors.wrongBg,
+      darkBg: AppColors.wrongBgDark,
       title: context.l10n.settingsBlockedUsers,
       subtitle: subtitle,
       onTap: () => context.push('/settings/blocked-users'),
@@ -676,14 +947,16 @@ class _LogoutTile extends ConsumerWidget {
           ? null
           : () async {
               await HapticFeedback.selectionClick();
+              if (!context.mounted) return;
               final shouldLogout = await _confirmLogout(context);
               if (!shouldLogout) return;
               await ref.read(authActionsProvider.notifier).signOut();
             },
       leading: const _LeadingIcon(
         icon: Icons.logout_rounded,
-        bg: Color(0xFFFFE8EC),
-        color: Color(0xFFC2103A),
+        accent: AppColors.wrong,
+        lightBg: AppColors.wrongBg,
+        darkBg: AppColors.wrongBgDark,
       ),
       title: Text(
         isBusy ? context.l10n.settingsLoggingOut : context.l10n.commonLogOut,
@@ -727,16 +1000,18 @@ Future<bool> _confirmLogout(BuildContext context) async {
 class _ExternalLinkTile extends StatelessWidget {
   const _ExternalLinkTile({
     required this.icon,
-    required this.iconBg,
-    required this.iconColor,
+    required this.accent,
+    required this.lightBg,
+    required this.darkBg,
     required this.title,
     required this.subtitle,
     required this.uriBuilder,
   });
 
   final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
+  final Color accent;
+  final Color lightBg;
+  final Color darkBg;
   final String title;
   final String subtitle;
   final Uri Function() uriBuilder;
@@ -757,7 +1032,12 @@ class _ExternalLinkTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       onTap: () => _launch(context),
-      leading: _LeadingIcon(icon: icon, bg: iconBg, color: iconColor),
+      leading: _LeadingIcon(
+        icon: icon,
+        accent: accent,
+        lightBg: lightBg,
+        darkBg: darkBg,
+      ),
       title: Text(title, style: AppTextStyles.label()),
       subtitle: Text(
         subtitle,
@@ -779,25 +1059,31 @@ class _ExternalLinkTile extends StatelessWidget {
 class _LeadingIcon extends StatelessWidget {
   const _LeadingIcon({
     required this.icon,
-    required this.bg,
-    required this.color,
+    required this.accent,
+    required this.lightBg,
+    required this.darkBg,
   });
 
   final IconData icon;
-  final Color bg;
-  final Color color;
+  final Color accent;
+  final Color lightBg;
+  final Color darkBg;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconColor = isDark && accent == AppColors.gray800
+        ? AppColors.gray100
+        : accent;
     return Container(
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
+        color: isDark ? darkBg : lightBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       alignment: Alignment.center,
-      child: Icon(icon, color: color, size: 22),
+      child: Icon(icon, color: iconColor, size: 22),
     );
   }
 }
@@ -814,8 +1100,9 @@ class _ContentLanguageTile extends ConsumerWidget {
     return ListTile(
       leading: const _LeadingIcon(
         icon: Icons.translate_rounded,
-        bg: Color(0xFFE1F5EE),
-        color: Color(0xFF0F6E56),
+        accent: AppColors.primaryDark,
+        lightBg: AppColors.primaryLight,
+        darkBg: AppColors.correctBgDark,
       ),
       title: Text(
         context.l10n.settingsLanguageTitle,
@@ -858,8 +1145,9 @@ class _DarkModeTile extends ConsumerWidget {
                 icon: prefs.darkModeEnabled
                     ? Icons.dark_mode_rounded
                     : Icons.light_mode_rounded,
-                bg: const Color(0xFFEEF1F6),
-                color: const Color(0xFF334155),
+                accent: AppColors.gray800,
+                lightBg: AppColors.gray50,
+                darkBg: AppColors.surfaceTertiaryDark,
               ),
               title: Text(
                 context.l10n.settingsDarkMode,
@@ -877,24 +1165,8 @@ class _DarkModeTile extends ConsumerWidget {
               ),
             );
           },
-          loading: () => const ListTile(
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xs,
-            ),
-            title: SizedBox(
-              height: 18,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
-          ),
-          error: (_, __) => const SizedBox.shrink(),
+          loading: () => const _SettingsLoadingTile(),
+          error: (_, _) => const SizedBox.shrink(),
         );
   }
 }
@@ -926,8 +1198,9 @@ class _ReadingSizeTile extends ConsumerWidget {
             children: [
               const _LeadingIcon(
                 icon: Icons.format_size_rounded,
-                bg: Color(0xFFF3E8FF),
-                color: Color(0xFF7C3AED),
+                accent: AppColors.purple,
+                lightBg: AppColors.purpleBg,
+                darkBg: AppColors.purpleBgDark,
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -953,33 +1226,9 @@ class _ReadingSizeTile extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: context.l10n.settingsReadingSmaller,
-                onPressed: index == 0 ? null : () => setIndex(index - 1),
-                icon: const Icon(Icons.text_decrease_rounded, size: 22),
-              ),
-              Expanded(
-                child: Slider(
-                  value: index.toDouble(),
-                  min: 0,
-                  max: last.toDouble(),
-                  divisions: last,
-                  label: readingSizeLabel(context, index),
-                  onChanged: (v) => setIndex(v.round()),
-                ),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: context.l10n.settingsReadingLarger,
-                onPressed: index == last ? null : () => setIndex(index + 1),
-                icon: const Icon(Icons.text_increase_rounded, size: 22),
-              ),
-            ],
-          ),
+          const SizedBox(height: AppSpacing.md),
+          ReadingSizeStepper(index: index, onChanged: setIndex),
+          const SizedBox(height: AppSpacing.md),
           const _ReadingSizePreview(),
         ],
       ),
@@ -998,6 +1247,7 @@ class _ReadingSizePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final caption = AppTextStyles.caption().copyWith(
       color: scheme.onSurfaceVariant,
       letterSpacing: 0.4,
@@ -1008,7 +1258,11 @@ class _ReadingSizePreview extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 0.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1031,6 +1285,48 @@ class _ReadingSizePreview extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _ShowCorrectAnswerTile extends ConsumerWidget {
+  const _ShowCorrectAnswerTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return ref
+        .watch(prefsServiceProvider)
+        .when(
+          data: (prefs) {
+            return SwitchListTile(
+              value: prefs.showCorrectAnswerOnQuestion,
+              onChanged: (v) async {
+                final s = await ref.read(prefsServiceProvider.future);
+                s.showCorrectAnswerOnQuestion = v;
+                ref.invalidate(prefsServiceProvider);
+              },
+              secondary: const _LeadingIcon(
+                icon: Icons.fact_check_outlined,
+                accent: AppColors.warning,
+                lightBg: AppColors.warningBg,
+                darkBg: AppColors.warningBgDark,
+              ),
+              title: Text('Show correct option', style: AppTextStyles.label()),
+              subtitle: Text(
+                'Reveal the keyed answer on the question screen',
+                style: AppTextStyles.bodySm().copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: 10,
+              ),
+            );
+          },
+          loading: () => const _SettingsLoadingTile(),
+          error: (_, _) => const SizedBox.shrink(),
+        );
   }
 }
 
@@ -1057,8 +1353,9 @@ class _ConfidenceTrackingTile extends ConsumerWidget {
               },
               secondary: const _LeadingIcon(
                 icon: Icons.psychology_alt_rounded,
-                bg: Color(0xFFE8F7F0),
-                color: Color(0xFF0F8F5E),
+                accent: AppColors.primary,
+                lightBg: AppColors.primaryLight,
+                darkBg: AppColors.correctBgDark,
               ),
               title: Text(
                 context.l10n.settingsConfidenceTitle,
@@ -1076,24 +1373,8 @@ class _ConfidenceTrackingTile extends ConsumerWidget {
               ),
             );
           },
-          loading: () => const ListTile(
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xs,
-            ),
-            title: SizedBox(
-              height: 18,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
-          ),
-          error: (_, __) => const SizedBox.shrink(),
+          loading: () => const _SettingsLoadingTile(),
+          error: (_, _) => const SizedBox.shrink(),
         );
   }
 }
@@ -1109,8 +1390,9 @@ class _PrelimsPersistentNotificationTile extends ConsumerWidget {
       return ListTile(
         leading: const _LeadingIcon(
           icon: Icons.notifications_active_outlined,
-          bg: Color(0xFFE8F7F0),
-          color: Color(0xFF0F8F5E),
+          accent: AppColors.primary,
+          lightBg: AppColors.primaryLight,
+          darkBg: AppColors.correctBgDark,
         ),
         title: Text(
           context.l10n.settingsStatusBarReminder,
@@ -1148,8 +1430,9 @@ class _PrelimsPersistentNotificationTile extends ConsumerWidget {
                     },
                     secondary: const _LeadingIcon(
                       icon: Icons.notifications_active_outlined,
-                      bg: Color(0xFFE8F7F0),
-                      color: Color(0xFF0F8F5E),
+                      accent: AppColors.primary,
+                      lightBg: AppColors.primaryLight,
+                      darkBg: AppColors.correctBgDark,
                     ),
                     title: Text(
                       context.l10n.settingsStatusBarReminder,
@@ -1189,25 +1472,34 @@ class _PrelimsPersistentNotificationTile extends ConsumerWidget {
               ),
             );
           },
-          loading: () => const ListTile(
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xs,
-            ),
-            title: SizedBox(
-              height: 18,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
-          ),
-          error: (_, __) => const SizedBox.shrink(),
+          loading: () => const _SettingsLoadingTile(),
+          error: (_, _) => const SizedBox.shrink(),
         );
+  }
+}
+
+class _SettingsLoadingTile extends StatelessWidget {
+  const _SettingsLoadingTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ListTile(
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
+      title: SizedBox(
+        height: 18,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1227,9 +1519,9 @@ class _AndroidPrelimsNotificationPreview extends ConsumerWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return Material(
       elevation: 4,
-      shadowColor: Colors.black38,
+      shadowColor: AppColors.gray900.withValues(alpha: 0.38),
       borderRadius: BorderRadius.circular(22),
-      color: const Color(0xFF26211C),
+      color: AppColors.gray900,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
         child: Row(
@@ -1239,16 +1531,19 @@ class _AndroidPrelimsNotificationPreview extends ConsumerWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [primary, Color.lerp(primary, Colors.black, 0.22)!],
+                  colors: [
+                    primary,
+                    Color.lerp(primary, AppColors.gray900, 0.22)!,
+                  ],
                 ),
               ),
               child: const Icon(
                 Icons.event_available_rounded,
-                color: Colors.white,
+                color: AppColors.onPrimary,
                 size: 26,
               ),
             ),
@@ -1260,7 +1555,7 @@ class _AndroidPrelimsNotificationPreview extends ConsumerWidget {
                   Text(
                     'UPSC Prelims',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.55),
+                      color: AppColors.onPrimary.withValues(alpha: 0.55),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
@@ -1270,7 +1565,7 @@ class _AndroidPrelimsNotificationPreview extends ConsumerWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.onPrimary,
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                       height: 1.05,
@@ -1281,7 +1576,7 @@ class _AndroidPrelimsNotificationPreview extends ConsumerWidget {
                   Text(
                     body,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: AppColors.onPrimary.withValues(alpha: 0.9),
                       fontSize: 14,
                       height: 1.4,
                     ),

@@ -244,8 +244,8 @@ HomePageVideoOrientation _parseOrientation(String raw) {
   };
 }
 
-/// Null when RC is empty or has no playable source; onboarding then falls back
-/// to the full intro pages instead of the video flow.
+/// Null when RC is empty or has no playable source. Home then hides the
+/// Understand UPSC Wars video card.
 @Riverpod(keepAlive: true)
 Future<HomePageVideoPayload?> homePageVideoPayload(Ref ref) async {
   if (kIsWeb) return null;

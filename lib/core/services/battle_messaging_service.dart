@@ -777,13 +777,53 @@ class BattleMessagingService {
     return notificationAuthorizationAllowsPush(settings.authorizationStatus);
   }
 
-  /// Community/home banner: only when permission was explicitly denied.
+  /// Home / community reminder after an OS deny, or after both sheet tries.
   static Future<bool> shouldShowPushDeniedBanner() async {
     if (kIsWeb) return false;
-    if (await notificationsAreEnabled()) return false;
-    final status = await notificationAuthorizationStatus();
-    return status == AuthorizationStatus.denied ||
-        status == AuthorizationStatus.deniedPermanently;
+    final prefs = PrefsService(await SharedPreferences.getInstance());
+    _stampLegacyCampaignShownDay(prefs);
+    return NotificationPromptPolicy.shouldShowPermissionReminder(
+      notificationsEnabled: await notificationsAreEnabled(),
+      osDenied: await _osPushDenied(prefs),
+      campaignShownCount: _campaignShownCount(prefs),
+    );
+  }
+
+  static int _campaignShownCount(PrefsService prefs) {
+    return NotificationPromptPolicy.campaignShownCount(
+      storedCount: prefs.pushAskSheetShownCount,
+      explanationAskShown: prefs.postFirstTestPushAskShown,
+      returnVisitAskShown: prefs.returnVisitPushAskShown,
+    );
+  }
+
+  /// Older installs only stored the one-shot flags. Treat that as one show
+  /// and wait until the next calendar day before offering the second sheet.
+  static void _stampLegacyCampaignShownDay(PrefsService prefs) {
+    if (_campaignShownCount(prefs) < 1) return;
+    if (prefs.pushAskLastShownDay != null) return;
+    prefs.pushAskLastShownDay = _localDayKey(DateTime.now());
+  }
+
+  static void _recordCampaignSheetShown(PrefsService prefs) {
+    prefs.pushAskSheetShownCount = _campaignShownCount(prefs) + 1;
+    prefs.pushAskLastShownDay = _localDayKey(DateTime.now());
+  }
+
+  /// iOS can report a real deny. Android 13+ maps “notifications off” to
+  /// denied even before the first system prompt, so Android uses the flag
+  /// set after our OS dialog.
+  static Future<bool> _osPushDenied(PrefsService prefs) async {
+    if (prefs.pushPermissionExplicitlyDenied) return true;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final status = await notificationAuthorizationStatus();
+      if (status == AuthorizationStatus.denied ||
+          status == AuthorizationStatus.deniedPermanently) {
+        prefs.pushPermissionExplicitlyDenied = true;
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Stable label for [AnalyticsEvent] payloads (not i18n).
@@ -800,11 +840,12 @@ class BattleMessagingService {
 
   static Future<void>? _returnVisitAsk;
 
-  /// Home visit on a later calendar day than the first one, for people the
-  /// post-first-test sheet never reached. Records the first day on day one.
+  /// Home visit: later-day fallback if the third-explanation sheet never
+  /// appeared, or a second sheet on the next calendar day after **Not now**.
+  /// Automatic asks wait until the first-run demo test has been submitted.
   ///
-  /// Whichever of this and [maybeAskPushAfterFirstFinishedQuiz] runs first
-  /// wins; neither asks after a deny or once push is allowed.
+  /// A real OS deny skips the sheet; the Home reminder sends those people
+  /// to Settings.
   static Future<void> maybeAskPushOnReturnVisit() {
     final existing = _returnVisitAsk;
     if (existing != null) return existing;
@@ -818,48 +859,47 @@ class BattleMessagingService {
       if (kIsWeb) return;
       final prefs = PrefsService(await SharedPreferences.getInstance());
       final today = _localDayKey(DateTime.now());
-      final firstDay = prefs.firstHomeVisitDay;
-      if (firstDay == null) {
-        prefs.firstHomeVisitDay = today;
+      prefs.firstHomeVisitDay ??= today;
+      _stampLegacyCampaignShownDay(prefs);
+      if (!NotificationPromptPolicy.canOfferAutomaticAsk(
+        demoSubmitted: prefs.getStartedDiagnosticAttempted,
+        firstTestDone: prefs.hasActivationMilestone(
+          ActivationMilestones.firstTestDone,
+        ),
+      )) {
         return;
       }
-      if (firstDay == today) return;
-      if (prefs.returnVisitPushAskShown || prefs.postFirstTestPushAskShown) {
-        return;
-      }
-      if (prefs.pushPermissionExplicitlyDenied) return;
       if (await notificationsAreEnabled()) {
         prefs.returnVisitPushAskShown = true;
         return;
       }
+      if (await _osPushDenied(prefs)) return;
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         final status = await notificationAuthorizationStatus();
-        if (status == AuthorizationStatus.denied ||
-            status == AuthorizationStatus.deniedPermanently) {
-          prefs.pushPermissionExplicitlyDenied = true;
-          prefs.returnVisitPushAskShown = true;
-          return;
-        }
         if (status != AuthorizationStatus.notDetermined) {
           prefs.returnVisitPushAskShown = true;
           return;
         }
       }
-      if (!NotificationPromptPolicy.shouldShowAutomatic(
-        automaticShownCount: prefs.deferredPushModalShownCountV2,
-        lastAutomaticShownAt: prefs.deferredPushLastAutomaticShownAt,
-        now: DateTime.now(),
+      if (!NotificationPromptPolicy.shouldOfferHomeCampaignSheet(
+        shownCount: _campaignShownCount(prefs),
+        lastShownDay: prefs.pushAskLastShownDay,
+        today: today,
+        firstHomeDay: prefs.firstHomeVisitDay,
       )) {
         return;
       }
       final ctx = rootNavigatorKey.currentContext;
       if (ctx == null || !ctx.mounted) return;
+      final shownCount = _campaignShownCount(prefs);
+      _recordCampaignSheetShown(prefs);
       prefs.returnVisitPushAskShown = true;
       await requestPushAuthorizationIfNotDetermined(
-        source: 'return_visit',
+        source: shownCount == 0 ? 'return_visit' : 'return_visit_retry',
         surface: NotificationPromptSurface.dailyCa,
-        kind: NotificationPromptKind.automatic,
+        kind: NotificationPromptKind.explicit,
       );
+      _notifyNotificationPermissionMayHaveChanged();
     } catch (e, st) {
       debugPrint('maybeAskPushOnReturnVisit: $e');
       debugPrintStack(stackTrace: st);
@@ -873,44 +913,80 @@ class BattleMessagingService {
 
   static Future<void>? _postFirstTestAsk;
 
-  /// Once, after the first finished quiz, for people who have not denied.
+  /// Record that an explanation is on screen. The permission sheet waits
+  /// until [NotificationPromptPolicy.explanationsBeforeAsk] distinct questions.
+  static Future<void> noteExplanationSeen({
+    required String questionUuid,
+    required String source,
+  }) async {
+    if (kIsWeb) return;
+    final uuid = questionUuid.trim();
+    if (uuid.isEmpty) return;
+    try {
+      final prefs = PrefsService(await SharedPreferences.getInstance());
+      if (_campaignShownCount(prefs) > 0) return;
+      final seen = [...prefs.pushAskExplanationUuids];
+      if (!seen.contains(uuid)) {
+        seen.add(uuid);
+        prefs.pushAskExplanationUuids = seen;
+      }
+      if (seen.length < NotificationPromptPolicy.explanationsBeforeAsk) {
+        return;
+      }
+      await maybeAskPushAfterFirstFinishedQuiz(source: source);
+    } catch (e, st) {
+      debugPrint('noteExplanationSeen: $e');
+      debugPrintStack(stackTrace: st);
+    }
+  }
+
+  /// First sheet, after the user has seen the third explanation.
+  /// Does not appear until the demo test has been submitted.
   ///
-  /// This is the main ask, tied to tomorrow's Daily CA. People who never
-  /// finish a test are covered by [maybeAskPushOnReturnVisit]. An explicit
-  /// deny stays on the home banner, which can open system settings.
-  static Future<void> maybeAskPushAfterFirstFinishedQuiz() {
+  /// People who never open three explanations are covered by
+  /// [maybeAskPushOnReturnVisit]. After **Not now**, that same Home path
+  /// can offer one more sheet on a later day. An OS deny stays on the
+  /// Home reminder, which can open system settings.
+  static Future<void> maybeAskPushAfterFirstFinishedQuiz({
+    String source = 'third_explanation',
+  }) {
     final existing = _postFirstTestAsk;
     if (existing != null) return existing;
-    final future = _maybeAskPushAfterFirstFinishedQuizBody();
+    final future = _maybeAskPushAfterFirstFinishedQuizBody(source: source);
     _postFirstTestAsk = future;
     return future;
   }
 
-  static Future<void> _maybeAskPushAfterFirstFinishedQuizBody() async {
+  static Future<void> _maybeAskPushAfterFirstFinishedQuizBody({
+    required String source,
+  }) async {
     try {
       if (kIsWeb) return;
       final prefs = PrefsService(await SharedPreferences.getInstance());
-      if (prefs.postFirstTestPushAskShown) return;
-      if (!prefs.hasActivationMilestone(ActivationMilestones.firstTestDone)) {
+      if (!NotificationPromptPolicy.canOfferAutomaticAsk(
+        demoSubmitted: prefs.getStartedDiagnosticAttempted,
+        firstTestDone: prefs.hasActivationMilestone(
+          ActivationMilestones.firstTestDone,
+        ),
+      )) {
         _postFirstTestAsk = null;
         return;
       }
+      if (_campaignShownCount(prefs) > 0) return;
+      await Future<void>.delayed(
+        NotificationPromptPolicy.explanationSettleDelay,
+      );
+      if (_campaignShownCount(prefs) > 0) return;
       if (await notificationsAreEnabled()) {
         prefs.postFirstTestPushAskShown = true;
         return;
       }
-      if (prefs.pushPermissionExplicitlyDenied) {
+      if (await _osPushDenied(prefs)) {
         prefs.postFirstTestPushAskShown = true;
         return;
       }
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         final status = await notificationAuthorizationStatus();
-        if (status == AuthorizationStatus.denied ||
-            status == AuthorizationStatus.deniedPermanently) {
-          prefs.pushPermissionExplicitlyDenied = true;
-          prefs.postFirstTestPushAskShown = true;
-          return;
-        }
         if (status != AuthorizationStatus.notDetermined) {
           prefs.postFirstTestPushAskShown = true;
           return;
@@ -921,12 +997,14 @@ class BattleMessagingService {
         _postFirstTestAsk = null;
         return;
       }
+      _recordCampaignSheetShown(prefs);
       prefs.postFirstTestPushAskShown = true;
       await requestPushAuthorizationIfNotDetermined(
-        source: 'post_first_test',
+        source: source,
         surface: NotificationPromptSurface.dailyCa,
         kind: NotificationPromptKind.explicit,
       );
+      _notifyNotificationPermissionMayHaveChanged();
     } catch (e, st) {
       _postFirstTestAsk = null;
       debugPrint('maybeAskPushAfterFirstFinishedQuiz: $e');

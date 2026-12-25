@@ -21,7 +21,10 @@ class WebPlayerDangerZoneReviewScreen extends StatefulWidget {
 class _WebPlayerDangerZoneReviewScreenState
     extends State<WebPlayerDangerZoneReviewScreen> {
   int _index = 0;
-  String _uiLang = 'en';
+  late final String _uiLang =
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'hi'
+      ? 'hi'
+      : 'en';
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +98,6 @@ class _WebPlayerDangerZoneReviewScreenState
           onAddToRevision: null,
           isRevisionMode: true,
           uiLanguage: _uiLang,
-          onLanguageChanged: (lang) => setState(() => _uiLang = lang),
           confidenceBanner: 'You were $confLabel',
         ),
       ),

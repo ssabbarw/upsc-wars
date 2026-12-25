@@ -17,6 +17,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/providers/catalog_providers.dart';
 import '../../../core/providers/user_database_provider.dart';
 import '../../../shared/widgets/dismissible_modal_sheet.dart';
+import '../../../shared/widgets/top_snack_bar.dart';
 import '../../test_engine/providers/test_session_provider.dart';
 import '../domain/create_get_started_session_use_case.dart';
 import '../domain/demo_session_warmup.dart';
@@ -26,7 +27,7 @@ import '../../../l10n/l10n.dart';
 
 enum _DemoResumeChoice { resume, restart }
 
-/// Creates a new mixed Get Started diagnostic (returns session id or null).
+/// Creates a new mixed Get Started diagnostic. Throws if the session cannot start.
 Future<String?> createGetStartedDiagnosticSession(
   WidgetRef ref, {
   String source = 'home_card',
@@ -46,9 +47,10 @@ Future<String?> createGetStartedDiagnosticSession(
       final id = await uc.executeMixed();
       await ref.read(testSessionProvider(id).future);
       return id;
-    });
+    }).timeout(const Duration(seconds: 20));
   } on Object {
-    return null;
+    DemoSessionWarmup.reset();
+    rethrow;
   }
 }
 
@@ -91,7 +93,7 @@ Future<String?> _resolveGetStartedDiagnosticSession(
       DemoSessionWarmup.reset();
       ref.invalidate(homeActivationJourneyProvider);
     } on Object {
-      return null;
+      rethrow;
     }
   }
   if (!context.mounted) return null;
@@ -105,11 +107,22 @@ Future<bool> launchGetStartedDiagnostic(
   String source = 'home_card',
   bool replaceRoute = false,
 }) async {
-  final sessionId = await _resolveGetStartedDiagnosticSession(
-    context,
-    ref,
-    source: source,
-  );
+  final String? sessionId;
+  try {
+    sessionId = await _resolveGetStartedDiagnosticSession(
+      context,
+      ref,
+      source: source,
+    );
+  } on Object {
+    if (context.mounted) {
+      showTopSnackBar(
+        context,
+        content: Text(context.l10n.demoLoadFailed),
+      );
+    }
+    return false;
+  }
   if (!context.mounted) return false;
   if (sessionId == null) {
     return false;
@@ -574,18 +587,27 @@ class _GetStartedDiagnosticIntroSheet extends HookConsumerWidget {
     Future<void> start() async {
       if (loading.value) return;
       loading.value = true;
-      final sessionId = await _resolveGetStartedDiagnosticSession(
-        context,
-        ref,
-        source: _analyticsSource,
-      );
-      if (!context.mounted) return;
-      if (sessionId == null) {
-        loading.value = false;
-        return;
+      try {
+        final sessionId = await _resolveGetStartedDiagnosticSession(
+          context,
+          ref,
+          source: _analyticsSource,
+        );
+        if (!context.mounted) return;
+        if (sessionId == null) return;
+        final router = GoRouter.of(context);
+        Navigator.pop(context, true);
+        router.push('/test/$sessionId');
+      } on Object {
+        if (context.mounted) {
+          showTopSnackBar(
+            context,
+            content: Text(context.l10n.demoLoadFailed),
+          );
+        }
+      } finally {
+        if (context.mounted) loading.value = false;
       }
-      Navigator.pop(context, true);
-      context.push('/test/$sessionId');
     }
 
     return Padding(

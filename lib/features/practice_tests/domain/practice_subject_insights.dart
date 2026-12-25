@@ -190,6 +190,22 @@ class PracticeSubjectInsights {
   double? get sureRightPercent =>
       sureTotal == 0 ? null : 100 * sureCorrect / sureTotal;
 
+  /// Educated-guess topics clearing the attempt-more accuracy bar (≥70% right).
+  List<LensTopic> get accurateGuessTopics => [
+    for (final t in guessTopics)
+      if (t.correct > 0 &&
+          t.rightRate >= PracticeInsightRules.attemptMoreMinPercent)
+        t,
+  ]..sort(_byRightRate);
+
+  /// Sure topics holding strong accuracy (<20% wrong, i.e. >80% right).
+  List<LensTopic> get confidentlyAccurateTopics => [
+    for (final t in sureTopics)
+      if (t.correct > 0 &&
+          t.wrongRate < PracticeInsightRules.sureGoodWrongPercent)
+        t,
+  ]..sort(_byRightRate);
+
   static const empty = PracticeSubjectInsights(mistakes: [], attemptMore: []);
 
   /// Same totals, with Sure and Educated-guess rows ordered by most wrongs.
@@ -287,6 +303,14 @@ int guessCorrectNeeded(int guessWrong) {
 int _byWrongRate(LensTopic a, LensTopic b) {
   final byWrong = b.wrongRate.compareTo(a.wrongRate);
   if (byWrong != 0) return byWrong;
+  return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
+}
+
+int _byRightRate(LensTopic a, LensTopic b) {
+  final byRight = b.rightRate.compareTo(a.rightRate);
+  if (byRight != 0) return byRight;
+  final byVolume = b.correct.compareTo(a.correct);
+  if (byVolume != 0) return byVolume;
   return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
 }
 

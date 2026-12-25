@@ -104,8 +104,7 @@ class _MistakeReviewFlow extends HookConsumerWidget {
         : _MistakeReviewPhase.eduGuess;
     final phase = useState(initialPhase);
     final index = useState(0);
-    final preferredLanguage = watchAppLanguage(ref);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref);
     final bookmarks = useState<Map<String, bool>>({});
 
     final activeQuestions = switch (phase.value) {
@@ -220,11 +219,7 @@ class _MistakeReviewFlow extends HookConsumerWidget {
         context.go('/results/$sessionId');
       },
       onAddToRevision: null,
-      uiLanguage: uiLanguage.value,
-      onLanguageChanged: (lang) {
-        uiLanguage.value = lang;
-        unawaited(switchAppLanguage(context, ref, lang));
-      },
+      uiLanguage: uiLanguage,
     );
   }
 }

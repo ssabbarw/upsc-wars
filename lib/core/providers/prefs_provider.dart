@@ -47,6 +47,10 @@ abstract final class PrefKeys {
   /// Ask confidence before reveal in practice (adaptive); default on.
   static const confidenceTrackingEnabled = 'confidence_tracking_enabled';
 
+  /// Internal: show the keyed correct option on the question screen.
+  static const showCorrectAnswerOnQuestionV1 =
+      'show_correct_answer_on_question_v1';
+
   /// Multiplier for question statements and explanation copy.
   static const readingFontScale = 'reading_font_scale';
 
@@ -77,18 +81,35 @@ abstract final class PrefKeys {
   static const postFirstTestPushAskShownV1 =
       'post_first_test_push_ask_shown_v1';
 
+  /// How many times the Daily CA permission sheet was shown (max 2).
+  static const pushAskSheetShownCountV1 = 'push_ask_sheet_shown_count_v1';
+
+  /// Local calendar day (yyyy-MM-dd) of the last Daily CA permission sheet.
+  static const pushAskLastShownDayV1 = 'push_ask_last_shown_day_v1';
+
+  /// Unique question ids whose explanation was seen before the permission ask.
+  static const pushAskExplanationUuidsV1 = 'push_ask_explanation_uuids_v1';
+
   /// User submitted the 7-question Get Started demo (widget or intro sheet).
   static const getStartedDiagnosticAttemptedV1 =
       'get_started_diagnostic_attempted_v1';
-
-  /// Demo Q3+ intro sheet before the first confidence ask.
-  static const demoConfidenceIntroSeenV1 = 'demo_confidence_intro_seen_v1';
 
   /// Demo overlay pointing at the EN | हि language toggle.
   static const demoLanguageCoachSeenV1 = 'demo_language_coach_seen_v1';
 
   /// Demo Q1 sheet: verdict + read the explanation (once).
   static const demoExplanationCoachSeenV1 = 'demo_explanation_coach_seen_v1';
+
+  /// How many times the demo test has auto-scrolled to the explanation.
+  static const demoExplanationAutoscrollCountV1 =
+      'demo_explanation_autoscroll_count_v1';
+
+  /// User tapped the blinking Show explanation control at least once.
+  static const explanationBlinkLearnedV1 = 'explanation_blink_learned_v1';
+
+  /// User used the blinking confidence hint at least once.
+  static const confidenceHintBlinkLearnedV1 =
+      'confidence_hint_blink_learned_v1';
 
   /// Demo results overlay: review mistakes vs review all.
   static const demoResultsReviewCoachSeenV1 =
@@ -250,6 +271,10 @@ abstract final class PrefKeys {
   /// JSON list of [DailyRitualIds] the user has opened at least once.
   static const dailyRitualsOpenedIdsV1 = 'daily_rituals_opened_ids_v1';
 
+  /// Home PYQ hero: user opened the first 10 solved 2025 PYQ explanations.
+  static const homePyqHeroExplanationsOpenedV1 =
+      'home_pyq_hero_explanations_opened_v1';
+
   /// Last [ReleaseVersion] string the user dismissed on the soft-update banner.
   static const softUpdateDismissedVersionV1 =
       'soft_update_dismissed_version_v1';
@@ -393,6 +418,11 @@ class PrefsService {
   set confidenceTrackingEnabled(bool v) =>
       _p.setBool(PrefKeys.confidenceTrackingEnabled, v);
 
+  bool get showCorrectAnswerOnQuestion =>
+      _p.getBool(PrefKeys.showCorrectAnswerOnQuestionV1) ?? false;
+  set showCorrectAnswerOnQuestion(bool v) =>
+      _p.setBool(PrefKeys.showCorrectAnswerOnQuestionV1, v);
+
   /// 1.0 is the designed size. The settings slider snaps this to fixed steps.
   double get readingFontScale => _p.getDouble(PrefKeys.readingFontScale) ?? 1.0;
   set readingFontScale(double v) => _p.setDouble(PrefKeys.readingFontScale, v);
@@ -436,15 +466,30 @@ class PrefsService {
   set postFirstTestPushAskShown(bool v) =>
       _p.setBool(PrefKeys.postFirstTestPushAskShownV1, v);
 
+  List<String> get pushAskExplanationUuids =>
+      _p.getStringList(PrefKeys.pushAskExplanationUuidsV1) ?? const [];
+  set pushAskExplanationUuids(List<String> v) =>
+      _p.setStringList(PrefKeys.pushAskExplanationUuidsV1, v);
+
+  int get pushAskSheetShownCount =>
+      _p.getInt(PrefKeys.pushAskSheetShownCountV1) ?? 0;
+  set pushAskSheetShownCount(int v) =>
+      _p.setInt(PrefKeys.pushAskSheetShownCountV1, v);
+
+  String? get pushAskLastShownDay =>
+      _p.getString(PrefKeys.pushAskLastShownDayV1);
+  set pushAskLastShownDay(String? v) {
+    if (v == null) {
+      _p.remove(PrefKeys.pushAskLastShownDayV1);
+    } else {
+      _p.setString(PrefKeys.pushAskLastShownDayV1, v);
+    }
+  }
+
   bool get getStartedDiagnosticAttempted =>
       _p.getBool(PrefKeys.getStartedDiagnosticAttemptedV1) ?? false;
   set getStartedDiagnosticAttempted(bool v) =>
       _p.setBool(PrefKeys.getStartedDiagnosticAttemptedV1, v);
-
-  bool get demoConfidenceIntroSeen =>
-      _p.getBool(PrefKeys.demoConfidenceIntroSeenV1) ?? false;
-  set demoConfidenceIntroSeen(bool v) =>
-      _p.setBool(PrefKeys.demoConfidenceIntroSeenV1, v);
 
   bool get demoLanguageCoachSeen =>
       _p.getBool(PrefKeys.demoLanguageCoachSeenV1) ?? false;
@@ -456,17 +501,32 @@ class PrefsService {
   set demoExplanationCoachSeen(bool v) =>
       _p.setBool(PrefKeys.demoExplanationCoachSeenV1, v);
 
+  int get demoExplanationAutoscrollCount =>
+      _p.getInt(PrefKeys.demoExplanationAutoscrollCountV1) ?? 0;
+  set demoExplanationAutoscrollCount(int v) =>
+      _p.setInt(PrefKeys.demoExplanationAutoscrollCountV1, v);
+
+  bool get explanationBlinkLearned =>
+      _p.getBool(PrefKeys.explanationBlinkLearnedV1) ?? false;
+  set explanationBlinkLearned(bool v) =>
+      _p.setBool(PrefKeys.explanationBlinkLearnedV1, v);
+
+  bool get confidenceHintBlinkLearned =>
+      _p.getBool(PrefKeys.confidenceHintBlinkLearnedV1) ?? false;
+  set confidenceHintBlinkLearned(bool v) =>
+      _p.setBool(PrefKeys.confidenceHintBlinkLearnedV1, v);
+
   bool get demoResultsReviewCoachSeen =>
       _p.getBool(PrefKeys.demoResultsReviewCoachSeenV1) ?? false;
   set demoResultsReviewCoachSeen(bool v) =>
       _p.setBool(PrefKeys.demoResultsReviewCoachSeenV1, v);
 
-  /// Language, explanation, confidence intro, and results coaches — once per
-  /// demo visit. Call when opening a demo (resume or a new attempt).
+  /// Language, explanation, and results coaches — once per demo visit.
+  /// Call when opening a demo (resume or a new attempt).
   void resetDemoCoachPrompts() {
     demoLanguageCoachSeen = false;
     demoExplanationCoachSeen = false;
-    demoConfidenceIntroSeen = false;
+    demoExplanationAutoscrollCount = 0;
     demoResultsReviewCoachSeen = false;
   }
 
@@ -861,6 +921,11 @@ class PrefsService {
       (_p.getString(PrefKeys.softUpdateDismissedVersionV1) ?? '').trim();
   set softUpdateDismissedVersion(String v) =>
       _p.setString(PrefKeys.softUpdateDismissedVersionV1, v.trim());
+
+  bool get homePyqHeroExplanationsOpened =>
+      _p.getBool(PrefKeys.homePyqHeroExplanationsOpenedV1) ?? false;
+  set homePyqHeroExplanationsOpened(bool v) =>
+      _p.setBool(PrefKeys.homePyqHeroExplanationsOpenedV1, v);
 }
 
 @Riverpod(keepAlive: true)

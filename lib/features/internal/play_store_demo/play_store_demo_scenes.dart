@@ -298,19 +298,6 @@ class _DemoExamConfidenceStrip extends StatelessWidget {
                     isDark: isDark,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _DemoTierToggle(
-                    label: 'Pure guess',
-                    selected: selectedTier == AnswerConfidence.guessing,
-                    accent: AppColors.info,
-                    onSurface: AppColors.onPrimary,
-                    labelUnselected: isDark
-                        ? AppColors.infoTextDark
-                        : AppColors.infoText,
-                    isDark: isDark,
-                  ),
-                ),
               ],
             ),
           ),

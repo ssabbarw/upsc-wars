@@ -332,6 +332,7 @@ class WebPlayerOptionTile extends StatelessWidget {
                             keyLabel,
                             style: AppTextStyles.labelSm().copyWith(
                               color: badgeText,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -375,6 +376,7 @@ class WebPlayerOptionTile extends StatelessWidget {
                         keyLabel,
                         style: AppTextStyles.labelSm().copyWith(
                           color: badgeText,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -515,22 +517,6 @@ class WebPlayerExamConfidenceStrip extends StatelessWidget {
                 isDark: isDark,
                 enabled: enabled,
                 onTap: () => onTierPressed(AnswerConfidence.somewhatSure),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _WebPlayerExamTierToggle(
-                label: 'Pure guess',
-                maxLines: 2,
-                selected: confidence == AnswerConfidence.guessing,
-                accent: AppColors.info,
-                onSurface: AppColors.onPrimary,
-                labelUnselected: isDark
-                    ? AppColors.infoTextDark
-                    : AppColors.infoText,
-                isDark: isDark,
-                enabled: enabled,
-                onTap: () => onTierPressed(AnswerConfidence.guessing),
               ),
             ),
           ],

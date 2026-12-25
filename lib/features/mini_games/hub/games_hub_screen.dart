@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/constants/subject_constants.dart';
 import '../../../core/providers/app_language_helpers.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../shared/widgets/pop_to_shell_home_scope.dart';
 import '../connect_the_dots/connect_the_dots_controller.dart';
 import '../duel/duel_controller.dart';
@@ -164,6 +165,7 @@ Future<void> _openGame(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 540),
     backgroundColor: RgColors.pageBg,
     barrierColor: RgColors.scrim,
     shape: const RoundedRectangleBorder(
@@ -173,8 +175,7 @@ Future<void> _openGame(
       gameTitle: game.title,
       sessionSize: game.sessionSize,
       initialLang: watchAppLanguage(ref),
-      onLangChanged: (v) =>
-          unawaited(switchAppLanguage(sheetContext, ref, v)),
+      onLangChanged: (v) => unawaited(switchAppLanguage(sheetContext, ref, v)),
     ),
   );
   if (config == null || !context.mounted) return;
@@ -422,21 +423,31 @@ class GamesHubScreen extends HookConsumerWidget {
       return () => cancelled = true;
     }, [openConfigGame, openConfigNonce]);
 
+    final size = MediaQuery.sizeOf(context);
+    final isTabletLandscape =
+        size.shortestSide >= AppBreakpoints.tablet &&
+        size.width > size.height &&
+        size.width >= AppBreakpoints.largeTablet;
+
     final hub = RgGameScaffold(
       title: 'Revision Games',
-      centerTitle: true,
+      centerTitle: !isTabletLandscape,
       showBack: !asShellTab,
       headerColor: RgColors.pageBg,
       showHeaderDivider: false,
-      body: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-        itemCount: _games.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) => _GameCard(
-          game: _games[index],
-          onTap: () => _openGame(context, ref, _games[index]),
-        ),
-      ),
+      body: isTabletLandscape
+          ? _TabletLandscapeGamesGrid(
+              onTapGame: (game) => _openGame(context, ref, game),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+              itemCount: _games.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) => _GameCard(
+                game: _games[index],
+                onTap: () => _openGame(context, ref, _games[index]),
+              ),
+            ),
     );
     if (!asShellTab) return hub;
     return PopToShellHomeScope(child: hub);
@@ -499,6 +510,113 @@ class _GameCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabletLandscapeGamesGrid extends StatelessWidget {
+  const _TabletLandscapeGamesGrid({required this.onTapGame});
+
+  final ValueChanged<_GameEntry> onTapGame;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: GridView.builder(
+          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
+          itemCount: _games.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            mainAxisExtent: 172,
+          ),
+          itemBuilder: (context, index) => _TabletGameTile(
+            game: _games[index],
+            onTap: () => onTapGame(_games[index]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabletGameTile extends StatelessWidget {
+  const _TabletGameTile({required this.game, required this.onTap});
+
+  final _GameEntry game;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = game.highlighted;
+    return Material(
+      color: RgColors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(RgRadius.xl),
+        child: Ink(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: dark ? RgColors.ink : RgColors.card,
+            borderRadius: BorderRadius.circular(RgRadius.xl),
+            border: dark ? null : Border.all(color: RgColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: game.badgeColor,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(game.icon, size: 24, color: RgColors.onDark),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: dark
+                        ? RgColors.onDark.withValues(alpha: 0.55)
+                        : RgColors.mutedSoft,
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                game.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: RgText.display(
+                  size: 17,
+                  weight: FontWeight.w700,
+                  color: dark ? RgColors.onDark : RgColors.ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _gameDescription(context, game),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: RgText.body(
+                  size: 12.5,
+                  height: 1.35,
+                  color: dark
+                      ? RgColors.onDark.withValues(alpha: 0.68)
+                      : RgColors.mutedSoft,
                 ),
               ),
             ],

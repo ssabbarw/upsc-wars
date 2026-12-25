@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:upsc_wars/core/domain/entities/test_question.dart';
+import 'package:upsc_wars/core/services/battle_messaging_service.dart';
 import 'package:upsc_wars/core/providers/app_language_helpers.dart';
 import 'package:upsc_wars/core/providers/catalog_providers.dart';
 import 'package:upsc_wars/core/providers/user_database_provider.dart';
@@ -20,11 +21,15 @@ class QuestionListReviewArgs {
     required this.questions,
     this.title,
     this.progressRight,
+    this.solutionsOnly = false,
   });
 
   final List<TestQuestion> questions;
   final String? title;
   final String? progressRight;
+
+  /// Browse solutions without an attempt, so skipped/correct/wrong stay hidden.
+  final bool solutionsOnly;
 }
 
 /// Question review pager for an in-memory list (insight Revise, etc.).
@@ -51,8 +56,7 @@ class QuestionListReviewScreen extends HookConsumerWidget {
     }
 
     final index = useState(0);
-    final preferredLanguage = watchAppLanguage(ref);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref);
     final bookmarks = useState<Map<String, bool>>({});
     final queue = useState<Map<String, bool>>({});
 
@@ -76,6 +80,15 @@ class QuestionListReviewScreen extends HookConsumerWidget {
     }, [questions]);
 
     final q = questions[index.value.clamp(0, questions.length - 1)];
+    useEffect(() {
+      unawaited(
+        BattleMessagingService.noteExplanationSeen(
+          questionUuid: q.uuid,
+          source: 'question_list_review_explanation',
+        ),
+      );
+      return null;
+    }, [q.uuid]);
     final total = questions.length;
     final current = index.value.clamp(0, questions.length - 1) + 1;
     final isBookmarked = bookmarks.value[q.uuid] ?? false;
@@ -97,6 +110,8 @@ class QuestionListReviewScreen extends HookConsumerWidget {
           total: total,
           isBookmarked: isBookmarked,
           isQueued: isQueued,
+          isRevisionMode: args.solutionsOnly,
+          hideVerdictStrip: args.solutionsOnly,
           confidenceSessionId: 'insight_revise',
           analyticsSource: 'insight_revise',
           onToggleBookmark: () async {
@@ -133,11 +148,7 @@ class QuestionListReviewScreen extends HookConsumerWidget {
             );
             queue.value = {...queue.value, q.uuid: true};
           },
-          uiLanguage: uiLanguage.value,
-          onLanguageChanged: (lang) {
-            uiLanguage.value = lang;
-            unawaited(switchAppLanguage(context, ref, lang));
-          },
+          uiLanguage: uiLanguage,
         ),
       ),
     );

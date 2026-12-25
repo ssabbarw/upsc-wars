@@ -9,13 +9,14 @@ import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
-import '../../../core/providers/app_language_helpers.dart';
-import '../../../core/providers/home_page_video_provider.dart';
 import '../../../core/providers/prefs_provider.dart';
-import '../../../shared/utils/explainer_video_cache.dart';
+import '../../../core/responsive/app_breakpoints.dart';
+import '../../daily_ca/providers/daily_ca_providers.dart';
 import '../../home/domain/demo_session_warmup.dart';
+import '../../home/domain/prefetch_demo_current_affairs.dart';
 import '../../mini_games/shared/revision_games_theme.dart';
 import '../widgets/onboarding_language_gate.dart';
+import '../widgets/onboarding_promises_page.dart';
 import '../widgets/onboarding_question_depth_page.dart';
 import '../widgets/onboarding_scale.dart';
 import '../widgets/onboarding_thesis_page.dart';
@@ -23,13 +24,14 @@ import '../widgets/onboarding_thesis_page.dart';
 /// Horizontal pager step id for [OnboardingStepDurationEvent].
 String _onboardingStepIdForIndex(int i) {
   return switch (i) {
-    0 => 'thesis',
-    1 => 'depth',
+    0 => 'promises',
+    1 => 'thesis',
+    2 => 'depth',
     _ => 'unknown',
   };
 }
 
-/// First-run onboarding: thesis → question depth.
+/// First-run onboarding: promises → thesis → question depth.
 /// Language first (bilingual), then the intro pages in that language.
 class OnboardingFlowScreen extends HookConsumerWidget {
   const OnboardingFlowScreen({super.key});
@@ -37,33 +39,21 @@ class OnboardingFlowScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final languageReady = useState(false);
+
     if (!languageReady.value) {
       return OnboardingLanguageGate(
-        onChosen: () => unawaited(() async {
-          final videoPayload = await ref.read(
-            homePageVideoPayloadProvider.future,
+        onChosen: () {
+          final container = ProviderScope.containerOf(context, listen: false);
+          DemoSessionWarmup.start(
+            () => DemoSessionWarmup.loadSession(container),
           );
-          if (videoPayload != null) {
-            unawaited(
-              logActivationMilestoneOnce(
-                ref,
-                ActivationMilestones.onboardingFlowCompleted,
-              ),
-            );
-            final prefs = await ref.read(prefsServiceProvider.future);
-            final url = videoPayload.primaryVideo.effectiveStreamUrl(
-              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-            );
-            unawaited(ExplainerVideoCache.prewarm(url));
-            prefs.patternInterruptOnboardingSeen = true;
-            prefs.postOnboardingHomeStepPending = true;
-            ref.invalidate(prefsServiceProvider);
-            if (!context.mounted) return;
-            context.go('/');
-            return;
-          }
-          if (context.mounted) languageReady.value = true;
-        }()),
+          unawaited(
+            prefetchLatestCurrentAffairs(
+              container.read(dailyCaRepositoryProvider),
+            ),
+          );
+          languageReady.value = true;
+        },
       );
     }
     return const _OnboardingPagesScreen();
@@ -73,7 +63,7 @@ class OnboardingFlowScreen extends HookConsumerWidget {
 class _OnboardingPagesScreen extends HookConsumerWidget {
   const _OnboardingPagesScreen();
 
-  static const int _pageCount = 2;
+  static const int _pageCount = 3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -120,6 +110,9 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
       unawaited(Analytics.track(ref, const OnboardingFlowOpenedEvent()));
       final container = ProviderScope.containerOf(context, listen: false);
       DemoSessionWarmup.start(() => DemoSessionWarmup.loadSession(container));
+      unawaited(
+        prefetchLatestCurrentAffairs(container.read(dailyCaRepositoryProvider)),
+      );
       return null;
     }, const []);
 
@@ -149,75 +142,92 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
       child: Scaffold(
         backgroundColor: RgColors.pageBg,
         body: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              hPad,
-              onb(context, 10),
-              hPad,
-              bottom + onb(context, 10),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TopChrome(
-                  index: page.value,
-                  count: _pageCount,
-                  showSkip: showSkip,
-                  onSkip: () {
-                    unawaited(completeFlow(actionId: 'onboarding_skipped'));
-                  },
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: context.isTablet ? 560 : double.infinity,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  onb(context, 10),
+                  hPad,
+                  bottom + onb(context, 10),
                 ),
-                SizedBox(height: onb(context, 14)),
-                Expanded(
-                  child: PageView(
-                    controller: pageController,
-                    physics: const BouncingScrollPhysics(),
-                    onPageChanged: (i) {
-                      final from = page.value;
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopChrome(
+                      index: page.value,
+                      count: _pageCount,
+                      showSkip: showSkip,
+                      onSkip: () {
+                        unawaited(completeFlow(actionId: 'onboarding_skipped'));
+                      },
+                    ),
+                    SizedBox(height: onb(context, 14)),
+                    Expanded(
+                      child: PageView(
+                        controller: pageController,
+                        physics: const BouncingScrollPhysics(),
+                        onPageChanged: (i) {
+                          final from = page.value;
 
-                      final ms = DateTime.now()
-                          .difference(pageEnteredAt.value)
-                          .inMilliseconds;
-                      if (ms >= 0) {
-                        unawaited(
-                          Analytics.track(
-                            ref,
-                            OnboardingStepDurationEvent(
-                              step: _onboardingStepIdForIndex(from),
-                              durationMs: ms,
-                            ),
+                          final ms = DateTime.now()
+                              .difference(pageEnteredAt.value)
+                              .inMilliseconds;
+                          if (ms >= 0) {
+                            unawaited(
+                              Analytics.track(
+                                ref,
+                                OnboardingStepDurationEvent(
+                                  step: _onboardingStepIdForIndex(from),
+                                  durationMs: ms,
+                                ),
+                              ),
+                            );
+                          }
+                          pageEnteredAt.value = DateTime.now();
+                          page.value = i;
+                          lastPageIndex.value = i;
+                          if (i > highestPageIndex.value) {
+                            highestPageIndex.value = i;
+                          }
+                        },
+                        children: [
+                          OnboardingPromisesPage(
+                            onContinue: () {
+                              ScreenFlow.logAction(
+                                ref,
+                                screenName: ScreenFlow.onboarding,
+                                actionId: 'promises_continued',
+                              );
+                              goToPage(1);
+                            },
                           ),
-                        );
-                      }
-                      pageEnteredAt.value = DateTime.now();
-                      page.value = i;
-                      lastPageIndex.value = i;
-                      if (i > highestPageIndex.value) {
-                        highestPageIndex.value = i;
-                      }
-                    },
-                    children: [
-                      OnboardingThesisPage(
-                        onContinue: () {
-                          ScreenFlow.logAction(
-                            ref,
-                            screenName: ScreenFlow.onboarding,
-                            actionId: 'thesis_continued',
-                          );
-                          goToPage(1);
-                        },
+                          OnboardingThesisPage(
+                            onContinue: () {
+                              ScreenFlow.logAction(
+                                ref,
+                                screenName: ScreenFlow.onboarding,
+                                actionId: 'thesis_continued',
+                              );
+                              goToPage(2);
+                            },
+                          ),
+                          OnboardingQuestionDepthPage(
+                            onContinue: () {
+                              unawaited(
+                                completeFlow(actionId: 'depth_get_started'),
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                      OnboardingQuestionDepthPage(
-                        onContinue: () {
-                          unawaited(
-                            completeFlow(actionId: 'depth_get_started'),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

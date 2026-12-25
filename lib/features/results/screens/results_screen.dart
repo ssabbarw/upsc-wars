@@ -9,7 +9,6 @@ import '../../../core/constants/question_source_constants.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/debug/upsc_wars_trace.dart';
-import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/presentation/session_subject_label.dart';
 import '../../../core/domain/entities/session_result.dart';
 import '../../../core/domain/errors/app_errors.dart';
@@ -50,11 +49,10 @@ String _sessionResultPhase(AsyncValue<SessionResult>? v) {
   );
 }
 
-List<Widget> _resultsScrollChildren({
+/// Feature-specific cards shown above the score in the session summary.
+List<Widget> _resultsLeadingCards({
   required String sessionId,
   required SessionResult result,
-  required String displaySubject,
-  required double contentHeight,
   String? sharedTestShareId,
 }) {
   return [
@@ -78,12 +76,6 @@ List<Widget> _resultsScrollChildren({
       ),
       const SizedBox(height: AppSpacing.lg),
     ],
-    SessionSummaryCoachContent(
-      sessionId: sessionId,
-      result: result,
-      displaySubjectName: displaySubject,
-      maxHeight: contentHeight,
-    ),
   ];
 }
 
@@ -281,9 +273,6 @@ class ResultsScreen extends ConsumerWidget {
               );
             },
             data: (r) {
-              unawaited(
-                BattleMessagingService.maybeAskPushAfterFirstFinishedQuiz(),
-              );
               final ocCtx = ref
                   .read(openChallengeExamRegistryProvider)
                   .peek(sessionId);
@@ -364,37 +353,23 @@ class ResultsScreen extends ConsumerWidget {
                     ),
                   ),
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final w = constraints.maxWidth <= 700
-                            ? constraints.maxWidth
-                            : 700.0;
-                        final h = constraints.maxHeight;
-                        final horizontalPad = EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          0,
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                        );
-
-                        return Align(
-                          alignment: Alignment.topCenter,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: w),
-                            child: ListView(
-                              physics: const ClampingScrollPhysics(),
-                              padding: horizontalPad,
-                              children: _resultsScrollChildren(
-                                sessionId: sessionId,
-                                result: r,
-                                displaySubject: displaySubject,
-                                contentHeight: h,
-                                sharedTestShareId: shareFirestoreId,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg + hPad.left,
+                        0,
+                        AppSpacing.lg + hPad.right,
+                        AppSpacing.md,
+                      ),
+                      child: SessionSummaryCoachContent(
+                        sessionId: sessionId,
+                        result: r,
+                        displaySubjectName: displaySubject,
+                        leading: _resultsLeadingCards(
+                          sessionId: sessionId,
+                          result: r,
+                          sharedTestShareId: shareFirestoreId,
+                        ),
+                      ),
                     ),
                   ),
                 ],

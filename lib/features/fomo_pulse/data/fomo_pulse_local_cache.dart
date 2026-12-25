@@ -16,16 +16,15 @@ class FomoPulseLocalCache {
     return _prefs ??= await SharedPreferences.getInstance();
   }
 
-  Future<
-    ({List<FomoPulse> pulses, Map<String, FomoPulseAttemptState> attempts})
-  >
-  read() async {
+  Future<FomoPulseHistoryData> read() async {
     final prefs = await _ensurePrefs();
     final pulsesRaw = prefs.getString(FomoPulseConstants.cachePulsesKey);
     final attemptsRaw = prefs.getString(FomoPulseConstants.cacheAttemptsKey);
+    final pulses = _decodePulses(pulsesRaw);
     return (
-      pulses: _decodePulses(pulsesRaw),
+      pulses: pulses,
       attempts: _decodeAttempts(attemptsRaw),
+      hasMore: pulses.length >= FomoPulseConstants.historyPageSize,
     );
   }
 

@@ -272,11 +272,15 @@ class FomoPulseRepository {
     FomoPulseHistoryData? mergeAttemptsFrom,
   }) async {
     final cached = mergeAttemptsFrom ?? await _cache.read();
-    final pulses = await fetchRecentPulses();
+    final page = await fetchPulsePage();
     final remoteAttempts = await fetchUserAttemptIndex();
     final attempts = {...cached.attempts, ...remoteAttempts};
-    await _cache.writeList(pulses: pulses, attempts: attempts);
-    return (pulses: pulses, attempts: attempts);
+    await _cache.writeList(pulses: page.pulses, attempts: attempts);
+    return (
+      pulses: page.pulses,
+      attempts: attempts,
+      hasMore: page.pulses.length >= FomoPulseConstants.historyPageSize,
+    );
   }
 
   /// Stale-while-revalidate list load. [onStale] fires when cached rows exist
@@ -364,18 +368,35 @@ class FomoPulseRepository {
     );
   }
 
-  Future<List<FomoPulse>> fetchRecentPulses({
+  Future<
+    ({
+      List<FomoPulse> pulses,
+      QueryDocumentSnapshot<Map<String, dynamic>>? lastDoc,
+    })
+  >
+  fetchPulsePage({
     int limit = FomoPulseConstants.historyPageSize,
+    QueryDocumentSnapshot<Map<String, dynamic>>? startAfter,
+    DateTime? startAfterSentAt,
   }) async {
-    final snap = await _firestore
+    Query<Map<String, dynamic>> query = _firestore
         .collection(_pulses)
         .where('status', isEqualTo: 'sent')
         .orderBy('sent_at', descending: true)
-        .limit(limit)
-        .get();
-    return [
-      for (final doc in snap.docs) FomoPulse.fromFirestore(doc.id, doc.data()),
-    ];
+        .limit(limit);
+    if (startAfter != null) {
+      query = query.startAfterDocument(startAfter);
+    } else if (startAfterSentAt != null) {
+      query = query.startAfter([Timestamp.fromDate(startAfterSentAt)]);
+    }
+    final snap = await query.get();
+    return (
+      pulses: [
+        for (final doc in snap.docs)
+          FomoPulse.fromFirestore(doc.id, doc.data()),
+      ],
+      lastDoc: snap.docs.isEmpty ? null : snap.docs.last,
+    );
   }
 
   Future<FomoPulse?> fetchPulse(String pulseId) async {

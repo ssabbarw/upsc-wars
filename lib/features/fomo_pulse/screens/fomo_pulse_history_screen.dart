@@ -144,61 +144,99 @@ class FomoPulseHistoryScreen extends HookConsumerWidget {
                           .read(fomoPulseHistoryProvider.notifier)
                           .refresh(force: true);
                     },
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sm,
-                        AppSpacing.lg,
-                        isAdmin ? AppSpacing.lg + 72 : AppSpacing.lg,
-                      ),
-                      itemCount: sections.length,
-                      itemBuilder: (context, sectionIndex) {
-                        final section = sections[sectionIndex];
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            bottom: sectionIndex == sections.length - 1
-                                ? 0
-                                : AppSpacing.lg,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                section.label,
-                                style: AppTextStyles.label().copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w700,
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification.metrics.pixels >=
+                            notification.metrics.maxScrollExtent - 400) {
+                          unawaited(
+                            ref
+                                .read(fomoPulseHistoryProvider.notifier)
+                                .loadMore(),
+                          );
+                        }
+                        return false;
+                      },
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          isAdmin ? AppSpacing.lg + 72 : AppSpacing.lg,
+                        ),
+                        itemCount: sections.length + (data.hasMore ? 1 : 0),
+                        itemBuilder: (context, sectionIndex) {
+                          if (sectionIndex >= sections.length) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              unawaited(
+                                ref
+                                    .read(fomoPulseHistoryProvider.notifier)
+                                    .loadMore(),
+                              );
+                            });
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpacing.lg,
+                              ),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.sm),
-                              for (
-                                var i = 0;
-                                i < section.pulses.length;
-                                i++
-                              ) ...[
-                                _historyTile(
-                                  context: context,
-                                  ref: ref,
-                                  pulse: section.pulses[i],
-                                  attempt:
-                                      data.attempts[section.pulses[i].pulseId],
-                                  preferHindi: preferHindi,
-                                  isAdmin: isAdmin,
-                                  onDeleted: (pulseId) {
-                                    hiddenIds.value = {
-                                      ...hiddenIds.value,
-                                      pulseId,
-                                    };
-                                  },
+                            );
+                          }
+                          final section = sections[sectionIndex];
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom:
+                                  sectionIndex == sections.length - 1 &&
+                                      !data.hasMore
+                                  ? 0
+                                  : AppSpacing.lg,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  section.label,
+                                  style: AppTextStyles.label().copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                                if (i != section.pulses.length - 1)
-                                  const SizedBox(height: AppSpacing.sm),
+                                const SizedBox(height: AppSpacing.sm),
+                                for (
+                                  var i = 0;
+                                  i < section.pulses.length;
+                                  i++
+                                ) ...[
+                                  _historyTile(
+                                    context: context,
+                                    ref: ref,
+                                    pulse: section.pulses[i],
+                                    attempt: data
+                                        .attempts[section.pulses[i].pulseId],
+                                    preferHindi: preferHindi,
+                                    isAdmin: isAdmin,
+                                    onDeleted: (pulseId) {
+                                      hiddenIds.value = {
+                                        ...hiddenIds.value,
+                                        pulseId,
+                                      };
+                                    },
+                                  ),
+                                  if (i != section.pulses.length - 1)
+                                    const SizedBox(height: AppSpacing.sm),
+                                ],
                               ],
-                            ],
-                          ),
-                        );
-                      },
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   );
                 },

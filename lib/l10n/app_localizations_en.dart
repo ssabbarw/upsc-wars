@@ -453,7 +453,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSubjects => 'Subjects';
 
   @override
-  String get homePyqByYear => 'PYQ by year';
+  String get homePyqByYear => 'Solved PYQs';
+
+  @override
+  String get homePyqHeroEyebrow => 'PRELIMS PYQs';
+
+  @override
+  String get homePyqHeroTitle => 'UPSC Wars has solved PYQs';
+
+  @override
+  String get homePyqHeroBody => 'Solutions and rich explanations';
+
+  @override
+  String get homePyqHeroCta => 'Read a few solutions';
+
+  @override
+  String get homePyqHeroFooter => '2025 · first 10 questions';
+
+  @override
+  String get homePyqHeroReviewTitle => 'Solved PYQs';
+
+  @override
+  String get homePyqHeroReviewProgress => '2025 · first 10';
 
   @override
   String get homeQuestionsYouSaved => 'Questions you saved';
@@ -922,7 +943,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testNotThisTime => 'Not this time';
 
   @override
-  String get demoFeedbackCorrectTitle => 'Shabash — that\'s correct';
+  String get demoFeedbackCorrectTitle => 'Bravo! — that\'s correct';
 
   @override
   String get demoFeedbackWrongTitle => 'That was wrong';
@@ -939,14 +960,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testShowExplanation => 'Show explanation';
 
   @override
-  String get testConfidenceIntroTitle =>
-      'From now on, let\'s also check how sure you are.';
+  String get testConfidenceToSeeExplanation =>
+      'To see explanation, choose how sure you are.';
 
   @override
-  String get testConfidenceWhy => 'Why? ';
+  String get testSkipAndShowExplanation => 'Skip & show explanation';
 
   @override
-  String get testConfidenceWhyBody => 'To catch your confident mistakes.';
+  String get testScrollBelowForExplanation =>
+      'Scroll below to see the explanation.';
+
+  @override
+  String get testTimeOver => 'Time over';
+
+  @override
+  String get testViewExplanation => 'View explanation';
 
   @override
   String get testHowSure => 'How sure are you?';
@@ -999,6 +1027,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get testBookmarkRemoved => 'Bookmark removed';
+
+  @override
+  String get testMarkedForReview => 'Marked for review later';
 
   @override
   String get testGridHint => 'Tap any number to jump to that question';
@@ -1126,6 +1157,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onbFeatureDistractor => 'Strong distractor option';
+
+  @override
+  String get onbPromiseEyebrow => 'THE PROMISE';
+
+  @override
+  String get onbPromiseTitle => 'Prep without\nthe usual catch.';
+
+  @override
+  String get onbPromiseSubtitle =>
+      'UPSC Wars is built so you can start, and keep going.';
+
+  @override
+  String get onbPromiseFreeTitle => 'Everything is free';
+
+  @override
+  String get onbPromiseFreeBody =>
+      'Every test, explanation and feature is open from day one.';
+
+  @override
+  String get onbPromiseAdsTitle => 'There are no ads';
+
+  @override
+  String get onbPromiseAdsBody =>
+      'No banners, no interruptions, no paid unlocks in between.';
+
+  @override
+  String get onbPromiseOfflineTitle => 'All tests are available offline';
+
+  @override
+  String get onbPromiseOfflineBody =>
+      'Download once. Practice anywhere, even without internet.';
+
+  @override
+  String get onbPromiseSignInTitle => 'No sign-in required';
+
+  @override
+  String get onbPromiseSignInBody =>
+      'Open the app and start practicing. No account needed.';
+
+  @override
+  String get onbPromiseBankTitle => 'More than 20,000 high-quality questions';
+
+  @override
+  String get onbPromiseBankBody =>
+      'A large bank built for Prelims practice, not filler.';
 
   @override
   String get onbThesisEyebrow => 'THE UPSC REALITY';
@@ -1564,7 +1640,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultsCaseDSubtitle =>
-      'Wrong answers were pure guesses. You still lost marks worth reviewing.';
+      'No confident or educated-guess mistakes. You still lost marks worth reviewing.';
 
   @override
   String get resultsNoConfidentMistakes => 'No confident mistakes';
@@ -1724,7 +1800,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultsNoDangerBody =>
-      'Wrong answers without a confidence pick, or where you marked \"Pure guess\", do not appear here.';
+      'Wrong answers without a confidence pick do not appear here.';
 
   @override
   String get resultsInvalidFilter => 'Invalid confidence filter.';
@@ -1788,7 +1864,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultsCoverageHint =>
-      'Questions where you tapped Sure, Educated guess, or Pure guess after answering.';
+      'Questions where you tapped Sure or Educated guess after answering.';
 
   @override
   String get resultsCoachMistakesTitle => 'Review only your mistakes';
@@ -2826,6 +2902,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaSeeAllRanks => 'See all ranks';
 
   @override
+  String get dcaAllRanks => 'All ranks';
+
+  @override
+  String get dcaColRank => 'Rank';
+
+  @override
+  String get dcaColName => 'Name';
+
+  @override
+  String get dcaColScore => 'Score';
+
+  @override
+  String get dcaProfileUnavailable =>
+      'Profile is not available for this rank yet.';
+
+  @override
   String dcaPaperMeta(int count, int marks) {
     return 'Current Affairs Test · $count Qs · $marks marks';
   }
@@ -2894,6 +2986,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dcaCaFromYesterday =>
       'Current affairs test from yesterday\'s news.';
+
+  @override
+  String get dcaWeeklyRevisionBody =>
+      'Weekly revision: questions most people missed last week.';
+
+  @override
+  String get dcaWeeklyRevisionTitle => 'This week\'s revision';
 
   @override
   String get dcaReviseThisDay =>
@@ -6631,7 +6730,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceTrapsInfoBody =>
-      'When you mark Sure and still get it wrong, the question usually plants a specific trap — entity swap, partial truth, and the others in this list. Tap i to see what that trap is and an example.';
+      'When you mark Sure and still get a question wrong, it usually used a specific trap — entity swap, partial truth, and the others in this list. Tap the info icon beside a trap to see what it means and an example.';
 
   @override
   String get practiceSeeStats => 'See stats';
@@ -6649,6 +6748,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceLensTabGuess => 'Guess mistakes';
+
+  @override
+  String get practiceLensTabAccurateGuess => 'Accurate guesses';
+
+  @override
+  String get practiceLensTabConfidentlyAccurate => 'Confidently accurate';
 
   @override
   String get practiceLensGuess => 'Educated guess';
@@ -6683,6 +6788,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String practiceTopicWrongPct(int percent) {
     return '$percent% wrong';
   }
+
+  @override
+  String practiceTopicRightPct(int percent) {
+    return '$percent% right';
+  }
+
+  @override
+  String practiceAccurateGuessTopicsLead(String subject) {
+    return 'In $subject, your educated guesses are paying off in these topics.';
+  }
+
+  @override
+  String get practiceAccurateGuessSubjectsLead =>
+      'Subjects where your educated guesses are paying off (70%+ right).';
+
+  @override
+  String get practiceAccurateGuessTopicsEmpty =>
+      'No topics have 70%+ accurate educated guesses yet.';
+
+  @override
+  String get practiceAccurateGuessSubjectsEmpty =>
+      'No subjects have 70%+ accurate educated guesses yet.';
+
+  @override
+  String practiceConfidentlyAccurateTopicsLead(String subject) {
+    return 'In $subject, your Sure answers are holding strong in these topics.';
+  }
+
+  @override
+  String get practiceConfidentlyAccurateSubjectsLead =>
+      'Subjects where your Sure answers are holding strong (over 80% right).';
+
+  @override
+  String get practiceConfidentlyAccurateTopicsEmpty =>
+      'No topics have over 80% accurate Sure answers yet.';
+
+  @override
+  String get practiceConfidentlyAccurateSubjectsEmpty =>
+      'No subjects have over 80% accurate Sure answers yet.';
 
   @override
   String get practiceNoTests => 'No tests in this pool yet.';
@@ -6771,7 +6915,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsUnlock => 'Unlock full stats';
 
   @override
-  String get homeRightNowTitle => 'Understand UPSC Wars';
+  String get homeRightNowTitle => 'Start here';
+
+  @override
+  String get explainedVideosTitle => 'Understand UPSC Wars';
 
   @override
   String get todayQueueTitle => 'What to do today?';
@@ -6859,10 +7006,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaHomeEyebrow => 'TODAY\'S CURRENT AFFAIRS';
 
   @override
-  String get dcaHomeLiveTitle => 'Today\'s paper is live';
+  String dcaHomeBasedOnNews(String date) {
+    return 'Based on $date news';
+  }
 
   @override
-  String get dcaHomeMeta => '5–10 MCQs · ~5 min';
+  String get dcaHomeBasedOnLastWeek => 'Based on last week\'s news';
+
+  @override
+  String get dcaHomeCurrentAffairsPhrase => 'Current Affairs';
+
+  @override
+  String get dcaHomeLiveTitle => 'Today\'s Current Affairs test is live';
+
+  @override
+  String get dcaHomeWeeklyLiveTitle => 'Weekly Current Affairs revision test';
+
+  @override
+  String get dcaHomeMeta => '10 MCQs ~10 mins';
+
+  @override
+  String dcaHomeLiveMeta(String date) {
+    return '10 MCQs from $date news ~10 mins';
+  }
 
   @override
   String dcaHomeLiveFor(String time) {
@@ -6870,7 +7036,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeStart => 'Start';
+  String get dcaHomeStart => 'Start test';
 
   @override
   String dcaHomeDoneTitle(int score, int total) {
@@ -6878,11 +7044,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeDoneTitleNoScore => 'Today\'s paper';
+  String get dcaHomeDoneTitleNoScore => 'Today\'s Current Affairs test';
 
   @override
   String dcaHomeNextIn(String time) {
-    return 'Next paper in $time';
+    return 'Next test in $time';
   }
 
   @override
@@ -6931,7 +7097,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeNextOpens => 'Next paper opens at 6 AM';
+  String get dcaHomeNextOpens => 'Next test opens at 6 AM';
 
   @override
   String dcaHomeOpensIn(String time) {
@@ -6939,10 +7105,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeSundayBody => 'No paper on Sundays — back Monday at 6 AM.';
+  String get dcaHomeSundayBody => 'Saturday\'s test opens Sunday at 6 AM.';
 
   @override
-  String get dcaHomePreparingTitle => 'Today\'s paper is on its way';
+  String get dcaHomePreparingTitle =>
+      'Today\'s Current Affairs test is on its way';
 
   @override
   String get dcaHomePreparingBody =>
@@ -6952,7 +7119,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaHomeTryYesterday => 'Try yesterday\'s CA';
 
   @override
-  String get dcaHomePastPapers => 'Practice past papers';
+  String get dcaHomePastPapers => 'Practice past tests';
 
   @override
   String get dcaHomeLeaderboardLink => 'Leaderboard & past days';
@@ -6995,4 +7162,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeTopicAllDone => 'All tests done';
+
+  @override
+  String get pushAskCaTitle => 'Don\'t miss tomorrow\'s Current Affairs test';
+
+  @override
+  String get pushAskAlso => 'Also don\'t miss';
+
+  @override
+  String get pushAskBattleChat => 'Battle and chat invites';
+
+  @override
+  String get pushAskOpenChallenge => 'Open Challenge updates';
+
+  @override
+  String get pushAskDailyBattle => 'Daily Battle at 9 PM';
+
+  @override
+  String get pushAskDailyDrill => 'Daily Drill reminder';
+
+  @override
+  String get pushAskCta => 'Allow notifications';
+
+  @override
+  String get pushAskFooter => 'You can change this anytime in Settings.';
 }

@@ -3,6 +3,7 @@ package practice.upsc.indiaapps.com.upscmcqpractice
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -44,7 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
                 if (call.method == "consumeSharedArticleUrl") {
                     val url = pendingArticleUrl
                     pendingArticleUrl = null
-                    Log.i(TAG, "consumeSharedArticleUrl=$url")
+                    logDebug("consumeSharedArticleUrl=$url")
                     result.success(url)
                 } else {
                     result.notImplemented()
@@ -220,17 +221,21 @@ class MainActivity : FlutterFragmentActivity() {
         ensureNotificationChannel()
     }
 
+    private fun logDebug(message: String) {
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        Log.i(TAG, message)
+    }
+
     /** Dumps action/data/extras so notification-tap delivery can be traced. */
     private fun logIntent(where: String, intent: Intent?) {
         if (intent == null) {
-            Log.i(TAG, "$where intent=null")
+            logDebug("$where intent=null")
             return
         }
         val extras = intent.extras
         val keys = extras?.keySet()?.joinToString(",") ?: "none"
         val payload = extras?.getString("payload")
-        Log.i(
-            TAG,
+        logDebug(
             "$where action=${intent.action} data=${intent.data} " +
                 "type=${intent.type} flags=0x${Integer.toHexString(intent.flags)} " +
                 "extraKeys=[$keys] payload=$payload",
@@ -295,7 +300,7 @@ class MainActivity : FlutterFragmentActivity() {
         intent.action = Intent.ACTION_VIEW
         intent.data = dest
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
-        Log.i(TAG, "rewrote share -> $dest")
+        logDebug("rewrote share -> $dest")
     }
 
     private fun captureArticleUrl(url: String) {

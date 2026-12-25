@@ -19,6 +19,7 @@ import '../../../shared/widgets/selectable_copy_search_text.dart';
 import '../../../shared/widgets/tappable_circular_avatar.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../data/open_challenge_repository.dart' show profileFromFirebaseUser;
+import '../domain/qotd_catalog_meta.dart';
 import '../domain/qotd_models.dart';
 import '../domain/qotd_reactions.dart';
 import '../providers/qotd_providers.dart';
@@ -282,7 +283,7 @@ class _QotdPostCardState extends ConsumerState<QotdPostCard> {
               ),
             );
           }
-          return _expandableCard(context, scheme, vm.question);
+          return _expandableCard(context, scheme, vm);
         },
       ),
     );
@@ -332,12 +333,24 @@ class _QotdPostCardState extends ConsumerState<QotdPostCard> {
     );
   }
 
-  Widget _catalogMetaLines(ColorScheme scheme, TestQuestion q, bool expanded) {
+  Widget _catalogMetaLines(
+    ColorScheme scheme,
+    QotdQuestionVm vm,
+    bool expanded,
+  ) {
     final cap = AppTextStyles.caption().copyWith(
       color: scheme.onSurfaceVariant,
     );
+    final q = vm.question;
     return Text(
-      'Subject · ${q.subject}   Topic · ${q.topic}',
+      qotdCatalogMetaLine(
+        subject: q.subject,
+        topic: q.topic,
+        gsSubject: vm.gsSubject,
+        sourceKind: q.sourceKind,
+        sourceYear: q.sourceYear,
+        language: _displayLang,
+      ),
       style: cap,
       maxLines: expanded ? 2 : 1,
       overflow: TextOverflow.ellipsis,
@@ -348,8 +361,9 @@ class _QotdPostCardState extends ConsumerState<QotdPostCard> {
   Widget _expandableCard(
     BuildContext context,
     ColorScheme scheme,
-    TestQuestion q,
+    QotdQuestionVm vm,
   ) {
+    final q = vm.question;
     final me = FirebaseAuth.instance.currentUser;
     final authorLabel = displayNameForViewer(
       name: widget.post.authorName,
@@ -434,7 +448,7 @@ class _QotdPostCardState extends ConsumerState<QotdPostCard> {
               ),
             ],
             const SizedBox(height: AppSpacing.sm),
-            _catalogMetaLines(scheme, q, _tileExpanded),
+            _catalogMetaLines(scheme, vm, _tileExpanded),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'How did it feel?',

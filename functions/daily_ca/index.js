@@ -20,7 +20,15 @@ const tls = require("tls");
 
 const llmAdmin = require("../llm_admin");
 const { parseJsonFromText } = require("../parse_llm_json");
-const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+const {
+  istParts,
+  addDaysIso,
+  isSundayIso,
+  isWeeklyPaperId,
+  isLive,
+  paperQuizContentIso,
+  paperQuizPaperId,
+} = require("./schedule");
 const DRAFTS = "daily_ca_drafts";
 const LIVE = "daily_mcqs";
 const DAYS = "daily_ca_days";
@@ -72,51 +80,8 @@ function requireAdmin(request) {
   return email;
 }
 
-function formatIsoDate(ist) {
-  const y = ist.getUTCFullYear();
-  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(ist.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function istParts(utcDate = new Date()) {
-  const shifted = new Date(utcDate.getTime() + IST_OFFSET_MS);
-  return {
-    year: shifted.getUTCFullYear(),
-    month: shifted.getUTCMonth() + 1,
-    day: shifted.getUTCDate(),
-    hour: shifted.getUTCHours(),
-    weekday: shifted.getUTCDay(),
-    iso: formatIsoDate(shifted),
-  };
-}
-
-function addDaysIso(iso, days) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
-}
-
 function yesterdayIso(parts) {
   return addDaysIso(parts.iso, -1);
-}
-
-function isSundayIso(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
-}
-
-/** Monday when [iso] is Saturday — Saturday's news skips Sunday. */
-function opensOnIso(iso) {
-  const next = addDaysIso(iso, 1);
-  return isSundayIso(next) ? addDaysIso(next, 1) : next;
-}
-
-/** True once the paper quiz is open (6:00 AM IST on [opensOnIso]). */
-function isLive(iso, parts = istParts()) {
-  if (isSundayIso(iso)) return false;
-  const opensIso = opensOnIso(iso);
-  return parts.iso > opensIso || (parts.iso === opensIso && parts.hour >= 6);
 }
 
 function liveDocRef(iso) {
@@ -678,7 +643,7 @@ exports.autoPublishDailyCa = onSchedule(
 
 /**
  * 7:00 AM IST — user-facing "paper quiz is live" to everyone on the topic.
- * Skips Sunday. Monday sends Saturday's paper.
+ * Sunday sends Saturday's paper. Monday sends the weekly revision.
  */
 exports.notifyDailyCaPaper = onSchedule(
   {
@@ -693,11 +658,28 @@ exports.notifyDailyCaPaper = onSchedule(
       return { skipped: true, reason: "rc_disabled" };
     }
     const parts = istParts();
-    const contentIso = paperQuizContentIso(parts);
-    if (!contentIso) {
+    const paperId = paperQuizPaperId(parts);
+    if (!paperId) {
       console.log("notifyDailyCaPaper skipped: no fresh paper");
       return { skipped: true, reason: "no_fresh_paper" };
     }
+    if (isWeeklyPaperId(paperId)) {
+      const monday = paperId.replace(/^weekly-/, "");
+      const weeklySnap = await db().collection("daily_ca_weekly").doc(monday).get();
+      const count = liveQuestionCount((weeklySnap.data() || {}).questions);
+      if (!weeklySnap.exists || count <= 0) {
+        console.log("notifyDailyCaPaper skipped: no weekly paper", paperId);
+        return { skipped: true, reason: "no_weekly_paper", date: paperId };
+      }
+      const result = await sendDailyCaPaperTopic({
+        title: "This week's revision is live",
+        body: `${count} questions most people missed last week`,
+        dateIso: paperId,
+      });
+      console.log("notifyDailyCaPaper sent", paperId, result);
+      return { ...result, date: paperId, count };
+    }
+    const contentIso = paperId;
     if (!(await liveDocHasQuestions(contentIso))) {
       console.log("notifyDailyCaPaper skipped: no live paper", contentIso);
       return { skipped: true, reason: "no_live_paper", date: contentIso };
@@ -755,15 +737,6 @@ function answersFromQuestions(questions) {
     if (key) answers[uuid] = key;
   }
   return { answers, uuids };
-}
-
-/** Matches Flutter DailyCaSchedule.paperQuizContentDate. */
-function paperQuizContentIso(parts = istParts()) {
-  if (isSundayIso(parts.iso)) return null;
-  let cursor = addDaysIso(parts.iso, -1);
-  if (isSundayIso(cursor)) cursor = addDaysIso(cursor, -1);
-  if (isSundayIso(cursor) || !isLive(cursor, parts)) return null;
-  return cursor;
 }
 
 function parseRcBool(raw, fallback) {
@@ -1046,7 +1019,8 @@ async function freezeDay(iso) {
 
 /**
  * 6:00 AM IST — freeze the paper that just stopped being "today's paper".
- * Sunday has no paper. Saturday's board opens Monday and freezes Tuesday.
+ * From 2026-12-27, Saturday's board opens Sunday and freezes Monday.
+ * Monday's weekly revision is unranked.
  */
 exports.freezeDailyCa = onSchedule(
   {
@@ -1117,6 +1091,12 @@ exports.submitDailyCa = onCall(
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateId) || !answers) {
       throw new HttpsError("invalid-argument", "dateId and answers required.");
+    }
+    if (isWeeklyPaperId(dateId)) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Weekly revision papers are unranked.",
+      );
     }
 
     const current = paperQuizContentIso();
@@ -1278,6 +1258,10 @@ exports.getDailyCaMyRank = onCall(
     return attachLiveStanding(dateId, base);
   },
 );
+
+const weekly = require("./weekly");
+exports.publishDailyCaWeekly = weekly.publishDailyCaWeekly;
+exports.adminPublishDailyCaWeekly = weekly.adminPublishDailyCaWeekly;
 
 /** Shared with the test-series functions (not a deployed function). */
 exports._requireAdmin = requireAdmin;

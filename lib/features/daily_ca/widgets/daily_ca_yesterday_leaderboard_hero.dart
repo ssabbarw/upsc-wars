@@ -6,12 +6,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_session.dart';
+import '../../../core/presentation/user_display_name.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/auth/ensure_account_sign_in.dart';
-import '../../../shared/widgets/locked_leaderboard_scrim.dart';
+import '../../../shared/widgets/tappable_circular_avatar.dart';
+import '../../community/domain/entities/community_user.dart';
 import '../../community/widgets/admin_bot_label.dart';
 import '../../home/providers/auth_providers.dart';
 import '../daily_ca_admin_constants.dart';
@@ -20,6 +22,7 @@ import '../domain/daily_ca_schedule.dart';
 import '../domain/daily_ca_scoring.dart';
 import '../providers/daily_ca_providers.dart';
 import 'daily_ca_podium_medal.dart';
+import 'daily_ca_rank_profile.dart';
 import '../../../l10n/l10n.dart';
 
 String _heroPrimaryLine(
@@ -105,7 +108,7 @@ class DailyCaYesterdayLeaderboardHero extends ConsumerWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
+class _HeroCard extends ConsumerWidget {
   const _HeroCard({
     required this.lb,
     required this.dateId,
@@ -129,11 +132,29 @@ class _HeroCard extends StatelessWidget {
   final VoidCallback? onSignIn;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColors.infoBgDark : AppColors.infoText;
     final top = lb?.top ?? const <DailyCaLeaderboardEntry>[];
     final podium = top.take(3).toList();
+    final profiles = locked
+        ? const <String, CommunityUser>{}
+        : ref
+                  .watch(
+                    dailyCaRankProfilesProvider(
+                      DailyCaRankEmails([
+                        for (final entry in podium) entry.email,
+                      ]),
+                    ),
+                  )
+                  .asData
+                  ?.value ??
+              const <String, CommunityUser>{};
+    void openProfile(DailyCaLeaderboardEntry? entry) {
+      if (entry == null) return;
+      openDailyCaRankProfile(context, ref, entry, profiles: profiles);
+    }
+
     final first = podium.isNotEmpty ? podium[0] : null;
     final second = podium.length > 1 ? podium[1] : null;
     final third = podium.length > 2 ? podium[2] : null;
@@ -174,6 +195,188 @@ class _HeroCard extends StatelessWidget {
       }
     }
 
+    final podiumRow = LayoutBuilder(
+      builder: (context, constraints) {
+        final column = constraints.maxWidth / 3;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: _Seat(
+                place: 2,
+                entry: second,
+                questionCount: qCount,
+                highlight: second?.uid == myUid,
+                compact: compact,
+                columnWidth: column,
+                photoUrl: second == null
+                    ? null
+                    : dailyCaRankPhotoUrl(second, profiles),
+                onTap: second == null ? null : () => openProfile(second),
+              ),
+            ),
+            Expanded(
+              child: _Seat(
+                place: 1,
+                entry: first,
+                questionCount: qCount,
+                highlight: first?.uid == myUid,
+                tall: true,
+                compact: compact,
+                columnWidth: column,
+                photoUrl: first == null
+                    ? null
+                    : dailyCaRankPhotoUrl(first, profiles),
+                onTap: first == null ? null : () => openProfile(first),
+              ),
+            ),
+            Expanded(
+              child: _Seat(
+                place: 3,
+                entry: third,
+                questionCount: qCount,
+                highlight: third?.uid == myUid,
+                compact: compact,
+                columnWidth: column,
+                photoUrl: third == null
+                    ? null
+                    : dailyCaRankPhotoUrl(third, profiles),
+                onTap: third == null ? null : () => openProfile(third),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    final airLine = SizedBox(
+      height: 16,
+      child: resolvedAir == null
+          ? null
+          : Text(
+              context.l10n.dcaYouAir(resolvedAir),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.labelSm().copyWith(
+                fontWeight: FontWeight.w800,
+                color: AppColors.onPrimary,
+              ),
+            ),
+    );
+    final footer = SizedBox(
+      height: 16,
+      child: locked
+          ? null
+          : !empty
+          ? Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${context.l10n.dcaSeeAllRanks} →',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelSm().copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onPrimary,
+                ),
+              ),
+            )
+          : isToday && lb != null
+          ? Text(
+              context.l10n.dcaFinishToAppear,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption().copyWith(
+                color: AppColors.onPrimary.withValues(alpha: 0.75),
+              ),
+            )
+          : null,
+    );
+
+    if (locked) {
+      return Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onSignIn,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              compact ? AppSpacing.md : AppSpacing.lg,
+              compact ? AppSpacing.md : AppSpacing.lg,
+              compact ? AppSpacing.md : AppSpacing.lg,
+              compact ? AppSpacing.md : AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  headline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption().copyWith(
+                    color: AppColors.onPrimary.withValues(alpha: 0.7),
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  qCount > 0
+                      ? context.l10n.dcaPaperMeta(qCount, marks)
+                      : context.l10n.dcaPaperMetaPlain,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.label().copyWith(
+                    color: AppColors.onPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.onPrimary,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.lock_rounded,
+                            color: AppColors.infoText,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              context.l10n.lbSignIn,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.labelSm().copyWith(
+                                color: AppColors.infoText,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Material(
       color: bg,
       borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -181,11 +384,9 @@ class _HeroCard extends StatelessWidget {
       child: Stack(
         children: [
           InkWell(
-            onTap: locked
-                ? onSignIn
-                : (empty
-                      ? null
-                      : () => context.push(dailyCaLeaderboardRoute(dateId))),
+            onTap: empty
+                ? null
+                : () => context.push(dailyCaLeaderboardRoute(dateId)),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 compact ? AppSpacing.md : AppSpacing.lg,
@@ -268,116 +469,18 @@ class _HeroCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: compact ? 12 : 16),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final column = constraints.maxWidth / 3;
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: _Seat(
-                              place: 2,
-                              entry: second,
-                              questionCount: qCount,
-                              highlight: second?.uid == myUid,
-                              compact: compact,
-                              columnWidth: column,
-                            ),
-                          ),
-                          Expanded(
-                            child: _Seat(
-                              place: 1,
-                              entry: first,
-                              questionCount: qCount,
-                              highlight: first?.uid == myUid,
-                              tall: true,
-                              compact: compact,
-                              columnWidth: column,
-                            ),
-                          ),
-                          Expanded(
-                            child: _Seat(
-                              place: 3,
-                              entry: third,
-                              questionCount: qCount,
-                              highlight: third?.uid == myUid,
-                              compact: compact,
-                              columnWidth: column,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+                  podiumRow,
                   const SizedBox(height: 8),
-                  SizedBox(
-                    height: 16,
-                    child: resolvedAir == null
-                        ? null
-                        : Text(
-                            context.l10n.dcaYouAir(resolvedAir),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.labelSm().copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.onPrimary,
-                            ),
-                          ),
-                  ),
-                  SizedBox(
-                    height: 16,
-                    child: locked
-                        ? null
-                        : !empty
-                        ? Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              '${context.l10n.dcaSeeAllRanks} →',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.labelSm().copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onPrimary,
-                              ),
-                            ),
-                          )
-                        : isToday && lb != null
-                        ? Text(
-                            context.l10n.dcaFinishToAppear,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.caption().copyWith(
-                              color: AppColors.onPrimary.withValues(
-                                alpha: 0.75,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
+                  airLine,
+                  footer,
                 ],
               ),
             ),
           ),
-          if (locked) LockedLeaderboardScrim(onTap: onSignIn),
         ],
       ),
     );
   }
-}
-
-String _initials(String name) {
-  final parts = name
-      .split(RegExp(r'\s+'))
-      .where((part) => part.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '—';
-  if (parts.length == 1) {
-    final word = parts.first;
-    return word.substring(0, word.length >= 2 ? 2 : 1).toUpperCase();
-  }
-  return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
 }
 
 class _Seat extends StatelessWidget {
@@ -388,6 +491,8 @@ class _Seat extends StatelessWidget {
     required this.highlight,
     required this.compact,
     required this.columnWidth,
+    this.photoUrl,
+    this.onTap,
     this.tall = false,
   });
 
@@ -397,12 +502,14 @@ class _Seat extends StatelessWidget {
   final bool highlight;
   final bool compact;
   final double columnWidth;
+  final String? photoUrl;
+  final VoidCallback? onTap;
   final bool tall;
 
   @override
   Widget build(BuildContext context) {
     final name = (entry?.displayName ?? '').trim();
-    final label = name.isEmpty ? '—' : name;
+    final label = name.isEmpty ? '—' : capitalizePersonName(name);
     final maxPts = DailyCaScoring.maxPoints(questionCount);
     final cap = compact ? (tall ? 48.0 : 40.0) : (tall ? 56.0 : 46.0);
     final size = DailyCaPodiumMedal.widthForColumn(
@@ -416,101 +523,94 @@ class _Seat extends StatelessWidget {
       2 => '🥈',
       _ => '🥉',
     };
-    final initialsStyle = AppTextStyles.label().copyWith(
-      color: AppColors.onPrimary,
-      fontWeight: FontWeight.w800,
-      fontSize: size * 0.3,
-      height: 1,
-    );
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: scaler),
-      child: Column(
-        children: [
-          SizedBox(
-            width: size,
-            height: stackHeight,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Container(
-                  width: size,
-                  height: size,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.onPrimary.withValues(
-                      alpha: highlight ? 0.22 : 0.12,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          children: [
+            SizedBox(
+              width: size,
+              height: stackHeight,
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: highlight
+                            ? AppColors.onPrimary
+                            : AppColors.onPrimary.withValues(alpha: 0.35),
+                        width: highlight ? 2 : 1,
+                      ),
                     ),
-                    border: Border.all(
-                      color: highlight
-                          ? AppColors.onPrimary
-                          : AppColors.onPrimary.withValues(alpha: 0.35),
-                      width: highlight ? 2 : 1,
+                    child: TappableCircularAvatar(
+                      imageUrl: photoUrl,
+                      displayName: label,
+                      size: size,
+                      enableImageTap: false,
                     ),
                   ),
-                  child: Text(
-                    _initials(name),
-                    maxLines: 1,
-                    style: initialsStyle,
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: badge,
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: Text(
+                        emoji,
+                        style: TextStyle(fontSize: badge, height: 1),
+                      ),
+                    ),
                   ),
-                ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: badge,
-                  child: FittedBox(
-                    fit: BoxFit.contain,
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 16,
+              width: double.infinity,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
                     child: Text(
-                      emoji,
-                      style: TextStyle(fontSize: badge, height: 1),
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.caption().copyWith(
+                        color: AppColors.onPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  if (entry != null) AdminBotLabel(uid: entry!.uid),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 16,
-            width: double.infinity,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.caption().copyWith(
-                      color: AppColors.onPrimary,
-                      fontWeight: FontWeight.w700,
+            SizedBox(
+              height: 16,
+              width: double.infinity,
+              child: entry == null
+                  ? null
+                  : Text(
+                      entry!.score.toStringAsFixed(1) +
+                          (maxPts > 0 ? '/${maxPts.toStringAsFixed(0)}' : ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.caption().copyWith(
+                        color: AppColors.onPrimary.withValues(alpha: 0.7),
+                      ),
                     ),
-                  ),
-                ),
-                if (entry != null) AdminBotLabel(uid: entry!.uid),
-              ],
             ),
-          ),
-          SizedBox(
-            height: 16,
-            width: double.infinity,
-            child: entry == null
-                ? null
-                : Text(
-                    entry!.score.toStringAsFixed(1) +
-                        (maxPts > 0 ? '/${maxPts.toStringAsFixed(0)}' : ''),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.caption().copyWith(
-                      color: AppColors.onPrimary.withValues(alpha: 0.7),
-                    ),
-                  ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

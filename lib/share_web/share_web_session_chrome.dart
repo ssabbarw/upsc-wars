@@ -290,6 +290,7 @@ class ShareWebOptionTile extends StatelessWidget {
                             keyLabel,
                             style: AppTextStyles.labelSm().copyWith(
                               color: badgeText,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -334,6 +335,7 @@ class ShareWebOptionTile extends StatelessWidget {
                         keyLabel,
                         style: AppTextStyles.labelSm().copyWith(
                           color: badgeText,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),

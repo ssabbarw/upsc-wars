@@ -761,8 +761,50 @@ abstract class AppLocalizations {
   /// No description provided for @homePyqByYear.
   ///
   /// In en, this message translates to:
-  /// **'PYQ by year'**
+  /// **'Solved PYQs'**
   String get homePyqByYear;
+
+  /// No description provided for @homePyqHeroEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'PRELIMS PYQs'**
+  String get homePyqHeroEyebrow;
+
+  /// No description provided for @homePyqHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'UPSC Wars has solved PYQs'**
+  String get homePyqHeroTitle;
+
+  /// No description provided for @homePyqHeroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Solutions and rich explanations'**
+  String get homePyqHeroBody;
+
+  /// No description provided for @homePyqHeroCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Read a few solutions'**
+  String get homePyqHeroCta;
+
+  /// No description provided for @homePyqHeroFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'2025 · first 10 questions'**
+  String get homePyqHeroFooter;
+
+  /// No description provided for @homePyqHeroReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved PYQs'**
+  String get homePyqHeroReviewTitle;
+
+  /// No description provided for @homePyqHeroReviewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'2025 · first 10'**
+  String get homePyqHeroReviewProgress;
 
   /// No description provided for @homeQuestionsYouSaved.
   ///
@@ -1589,7 +1631,7 @@ abstract class AppLocalizations {
   /// No description provided for @demoFeedbackCorrectTitle.
   ///
   /// In en, this message translates to:
-  /// **'Shabash — that\'s correct'**
+  /// **'Bravo! — that\'s correct'**
   String get demoFeedbackCorrectTitle;
 
   /// No description provided for @demoFeedbackWrongTitle.
@@ -1616,23 +1658,35 @@ abstract class AppLocalizations {
   /// **'Show explanation'**
   String get testShowExplanation;
 
-  /// No description provided for @testConfidenceIntroTitle.
+  /// No description provided for @testConfidenceToSeeExplanation.
   ///
   /// In en, this message translates to:
-  /// **'From now on, let\'s also check how sure you are.'**
-  String get testConfidenceIntroTitle;
+  /// **'To see explanation, choose how sure you are.'**
+  String get testConfidenceToSeeExplanation;
 
-  /// No description provided for @testConfidenceWhy.
+  /// No description provided for @testSkipAndShowExplanation.
   ///
   /// In en, this message translates to:
-  /// **'Why? '**
-  String get testConfidenceWhy;
+  /// **'Skip & show explanation'**
+  String get testSkipAndShowExplanation;
 
-  /// No description provided for @testConfidenceWhyBody.
+  /// No description provided for @testScrollBelowForExplanation.
   ///
   /// In en, this message translates to:
-  /// **'To catch your confident mistakes.'**
-  String get testConfidenceWhyBody;
+  /// **'Scroll below to see the explanation.'**
+  String get testScrollBelowForExplanation;
+
+  /// No description provided for @testTimeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Time over'**
+  String get testTimeOver;
+
+  /// No description provided for @testViewExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'View explanation'**
+  String get testViewExplanation;
 
   /// No description provided for @testHowSure.
   ///
@@ -1729,6 +1783,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bookmark removed'**
   String get testBookmarkRemoved;
+
+  /// No description provided for @testMarkedForReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked for review later'**
+  String get testMarkedForReview;
 
   /// No description provided for @testGridHint.
   ///
@@ -1981,6 +2041,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Strong distractor option'**
   String get onbFeatureDistractor;
+
+  /// No description provided for @onbPromiseEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'THE PROMISE'**
+  String get onbPromiseEyebrow;
+
+  /// No description provided for @onbPromiseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prep without\nthe usual catch.'**
+  String get onbPromiseTitle;
+
+  /// No description provided for @onbPromiseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'UPSC Wars is built so you can start, and keep going.'**
+  String get onbPromiseSubtitle;
+
+  /// No description provided for @onbPromiseFreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is free'**
+  String get onbPromiseFreeTitle;
+
+  /// No description provided for @onbPromiseFreeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every test, explanation and feature is open from day one.'**
+  String get onbPromiseFreeBody;
+
+  /// No description provided for @onbPromiseAdsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no ads'**
+  String get onbPromiseAdsTitle;
+
+  /// No description provided for @onbPromiseAdsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No banners, no interruptions, no paid unlocks in between.'**
+  String get onbPromiseAdsBody;
+
+  /// No description provided for @onbPromiseOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All tests are available offline'**
+  String get onbPromiseOfflineTitle;
+
+  /// No description provided for @onbPromiseOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Download once. Practice anywhere, even without internet.'**
+  String get onbPromiseOfflineBody;
+
+  /// No description provided for @onbPromiseSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No sign-in required'**
+  String get onbPromiseSignInTitle;
+
+  /// No description provided for @onbPromiseSignInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app and start practicing. No account needed.'**
+  String get onbPromiseSignInBody;
+
+  /// No description provided for @onbPromiseBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 20,000 high-quality questions'**
+  String get onbPromiseBankTitle;
+
+  /// No description provided for @onbPromiseBankBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A large bank built for Prelims practice, not filler.'**
+  String get onbPromiseBankBody;
 
   /// No description provided for @onbThesisEyebrow.
   ///
@@ -2603,7 +2741,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsCaseDSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Wrong answers were pure guesses. You still lost marks worth reviewing.'**
+  /// **'No confident or educated-guess mistakes. You still lost marks worth reviewing.'**
   String get resultsCaseDSubtitle;
 
   /// No description provided for @resultsNoConfidentMistakes.
@@ -2861,7 +2999,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsNoDangerBody.
   ///
   /// In en, this message translates to:
-  /// **'Wrong answers without a confidence pick, or where you marked \"Pure guess\", do not appear here.'**
+  /// **'Wrong answers without a confidence pick do not appear here.'**
   String get resultsNoDangerBody;
 
   /// No description provided for @resultsInvalidFilter.
@@ -2969,7 +3107,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsCoverageHint.
   ///
   /// In en, this message translates to:
-  /// **'Questions where you tapped Sure, Educated guess, or Pure guess after answering.'**
+  /// **'Questions where you tapped Sure or Educated guess after answering.'**
   String get resultsCoverageHint;
 
   /// No description provided for @resultsCoachMistakesTitle.
@@ -4598,6 +4736,36 @@ abstract class AppLocalizations {
   /// **'See all ranks'**
   String get dcaSeeAllRanks;
 
+  /// No description provided for @dcaAllRanks.
+  ///
+  /// In en, this message translates to:
+  /// **'All ranks'**
+  String get dcaAllRanks;
+
+  /// No description provided for @dcaColRank.
+  ///
+  /// In en, this message translates to:
+  /// **'Rank'**
+  String get dcaColRank;
+
+  /// No description provided for @dcaColName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get dcaColName;
+
+  /// No description provided for @dcaColScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get dcaColScore;
+
+  /// No description provided for @dcaProfileUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile is not available for this rank yet.'**
+  String get dcaProfileUnavailable;
+
   /// No description provided for @dcaPaperMeta.
   ///
   /// In en, this message translates to:
@@ -4705,6 +4873,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Current affairs test from yesterday\'s news.'**
   String get dcaCaFromYesterday;
+
+  /// No description provided for @dcaWeeklyRevisionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly revision: questions most people missed last week.'**
+  String get dcaWeeklyRevisionBody;
+
+  /// No description provided for @dcaWeeklyRevisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This week\'s revision'**
+  String get dcaWeeklyRevisionTitle;
 
   /// No description provided for @dcaReviseThisDay.
   ///
@@ -10895,7 +11075,7 @@ abstract class AppLocalizations {
   /// No description provided for @practiceTrapsInfoBody.
   ///
   /// In en, this message translates to:
-  /// **'When you mark Sure and still get it wrong, the question usually plants a specific trap — entity swap, partial truth, and the others in this list. Tap i to see what that trap is and an example.'**
+  /// **'When you mark Sure and still get a question wrong, it usually used a specific trap — entity swap, partial truth, and the others in this list. Tap the info icon beside a trap to see what it means and an example.'**
   String get practiceTrapsInfoBody;
 
   /// No description provided for @practiceSeeStats.
@@ -10927,6 +11107,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Guess mistakes'**
   String get practiceLensTabGuess;
+
+  /// No description provided for @practiceLensTabAccurateGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Accurate guesses'**
+  String get practiceLensTabAccurateGuess;
+
+  /// No description provided for @practiceLensTabConfidentlyAccurate.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidently accurate'**
+  String get practiceLensTabConfidentlyAccurate;
 
   /// No description provided for @practiceLensGuess.
   ///
@@ -10975,6 +11167,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{percent}% wrong'**
   String practiceTopicWrongPct(int percent);
+
+  /// No description provided for @practiceTopicRightPct.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% right'**
+  String practiceTopicRightPct(int percent);
+
+  /// No description provided for @practiceAccurateGuessTopicsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'In {subject}, your educated guesses are paying off in these topics.'**
+  String practiceAccurateGuessTopicsLead(String subject);
+
+  /// No description provided for @practiceAccurateGuessSubjectsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Subjects where your educated guesses are paying off (70%+ right).'**
+  String get practiceAccurateGuessSubjectsLead;
+
+  /// No description provided for @practiceAccurateGuessTopicsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No topics have 70%+ accurate educated guesses yet.'**
+  String get practiceAccurateGuessTopicsEmpty;
+
+  /// No description provided for @practiceAccurateGuessSubjectsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No subjects have 70%+ accurate educated guesses yet.'**
+  String get practiceAccurateGuessSubjectsEmpty;
+
+  /// No description provided for @practiceConfidentlyAccurateTopicsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'In {subject}, your Sure answers are holding strong in these topics.'**
+  String practiceConfidentlyAccurateTopicsLead(String subject);
+
+  /// No description provided for @practiceConfidentlyAccurateSubjectsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Subjects where your Sure answers are holding strong (over 80% right).'**
+  String get practiceConfidentlyAccurateSubjectsLead;
+
+  /// No description provided for @practiceConfidentlyAccurateTopicsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No topics have over 80% accurate Sure answers yet.'**
+  String get practiceConfidentlyAccurateTopicsEmpty;
+
+  /// No description provided for @practiceConfidentlyAccurateSubjectsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No subjects have over 80% accurate Sure answers yet.'**
+  String get practiceConfidentlyAccurateSubjectsEmpty;
 
   /// No description provided for @practiceNoTests.
   ///
@@ -11116,8 +11362,14 @@ abstract class AppLocalizations {
   /// No description provided for @homeRightNowTitle.
   ///
   /// In en, this message translates to:
-  /// **'Understand UPSC Wars'**
+  /// **'Start here'**
   String get homeRightNowTitle;
+
+  /// No description provided for @explainedVideosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand UPSC Wars'**
+  String get explainedVideosTitle;
 
   /// No description provided for @todayQueueTitle.
   ///
@@ -11245,17 +11497,47 @@ abstract class AppLocalizations {
   /// **'TODAY\'S CURRENT AFFAIRS'**
   String get dcaHomeEyebrow;
 
+  /// No description provided for @dcaHomeBasedOnNews.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on {date} news'**
+  String dcaHomeBasedOnNews(String date);
+
+  /// No description provided for @dcaHomeBasedOnLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on last week\'s news'**
+  String get dcaHomeBasedOnLastWeek;
+
+  /// No description provided for @dcaHomeCurrentAffairsPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Affairs'**
+  String get dcaHomeCurrentAffairsPhrase;
+
   /// No description provided for @dcaHomeLiveTitle.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s paper is live'**
+  /// **'Today\'s Current Affairs test is live'**
   String get dcaHomeLiveTitle;
+
+  /// No description provided for @dcaHomeWeeklyLiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly Current Affairs revision test'**
+  String get dcaHomeWeeklyLiveTitle;
 
   /// No description provided for @dcaHomeMeta.
   ///
   /// In en, this message translates to:
-  /// **'5–10 MCQs · ~5 min'**
+  /// **'10 MCQs ~10 mins'**
   String get dcaHomeMeta;
+
+  /// No description provided for @dcaHomeLiveMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'10 MCQs from {date} news ~10 mins'**
+  String dcaHomeLiveMeta(String date);
 
   /// No description provided for @dcaHomeLiveFor.
   ///
@@ -11266,7 +11548,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeStart.
   ///
   /// In en, this message translates to:
-  /// **'Start'**
+  /// **'Start test'**
   String get dcaHomeStart;
 
   /// No description provided for @dcaHomeDoneTitle.
@@ -11278,13 +11560,13 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeDoneTitleNoScore.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s paper'**
+  /// **'Today\'s Current Affairs test'**
   String get dcaHomeDoneTitleNoScore;
 
   /// No description provided for @dcaHomeNextIn.
   ///
   /// In en, this message translates to:
-  /// **'Next paper in {time}'**
+  /// **'Next test in {time}'**
   String dcaHomeNextIn(String time);
 
   /// No description provided for @dcaHomeSeeRank.
@@ -11368,7 +11650,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeNextOpens.
   ///
   /// In en, this message translates to:
-  /// **'Next paper opens at 6 AM'**
+  /// **'Next test opens at 6 AM'**
   String get dcaHomeNextOpens;
 
   /// No description provided for @dcaHomeOpensIn.
@@ -11380,13 +11662,13 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeSundayBody.
   ///
   /// In en, this message translates to:
-  /// **'No paper on Sundays — back Monday at 6 AM.'**
+  /// **'Saturday\'s test opens Sunday at 6 AM.'**
   String get dcaHomeSundayBody;
 
   /// No description provided for @dcaHomePreparingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s paper is on its way'**
+  /// **'Today\'s Current Affairs test is on its way'**
   String get dcaHomePreparingTitle;
 
   /// No description provided for @dcaHomePreparingBody.
@@ -11404,7 +11686,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomePastPapers.
   ///
   /// In en, this message translates to:
-  /// **'Practice past papers'**
+  /// **'Practice past tests'**
   String get dcaHomePastPapers;
 
   /// No description provided for @dcaHomeLeaderboardLink.
@@ -11466,6 +11748,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All tests done'**
   String get homeTopicAllDone;
+
+  /// No description provided for @pushAskCaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t miss tomorrow\'s Current Affairs test'**
+  String get pushAskCaTitle;
+
+  /// No description provided for @pushAskAlso.
+  ///
+  /// In en, this message translates to:
+  /// **'Also don\'t miss'**
+  String get pushAskAlso;
+
+  /// No description provided for @pushAskBattleChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Battle and chat invites'**
+  String get pushAskBattleChat;
+
+  /// No description provided for @pushAskOpenChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Challenge updates'**
+  String get pushAskOpenChallenge;
+
+  /// No description provided for @pushAskDailyBattle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Battle at 9 PM'**
+  String get pushAskDailyBattle;
+
+  /// No description provided for @pushAskDailyDrill.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Drill reminder'**
+  String get pushAskDailyDrill;
+
+  /// No description provided for @pushAskCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get pushAskCta;
+
+  /// No description provided for @pushAskFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this anytime in Settings.'**
+  String get pushAskFooter;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,3 @@
-import Compression
 import CryptoKit
 import Flutter
 import UIKit
@@ -242,50 +241,49 @@ private func uwqInflateZlibFile(sourceURL: URL, outURL: URL) throws {
   let outHandle = try FileHandle(forWritingTo: outURL)
   defer { try? outHandle.close() }
 
-  var stream = compression_stream(
-    dst_ptr: UnsafeMutablePointer<UInt8>(bitPattern: 0)!,
-    dst_size: 0,
-    src_ptr: UnsafePointer<UInt8>(bitPattern: 0)!,
-    src_size: 0,
-    state: nil
-  )
-  guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB)
-    == COMPRESSION_STATUS_OK
-  else {
+  // Use libz with windowBits=15 so this matches Python zlib / Android
+  // Inflater. Apple's Compression COMPRESSION_ZLIB is raw DEFLATE and
+  // cannot decode the zlib wrapper written by tools/prepare_question_db.py.
+  var stream = z_stream()
+  guard UWQInflateInit(&stream) == Z_OK else {
     throw uwqError("Could not init zlib decoder")
   }
-  defer { compression_stream_destroy(&stream) }
+  defer { inflateEnd(&stream) }
 
+  let inCapacity = 64 * 1024
   let outCapacity = 256 * 1024
+  let inBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: inCapacity)
   let outBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: outCapacity)
-  defer { outBuffer.deallocate() }
+  defer {
+    inBuffer.deallocate()
+    outBuffer.deallocate()
+  }
 
   var ended = false
   while !ended {
-    let chunk = inHandle.readData(ofLength: 64 * 1024)
+    let chunk = inHandle.readData(ofLength: inCapacity)
     if chunk.isEmpty { break }
-    try chunk.withUnsafeBytes { rawBuffer in
-      stream.src_ptr = rawBuffer.bindMemory(to: UInt8.self).baseAddress!
-      stream.src_size = chunk.count
-      while stream.src_size > 0 {
-        let srcBefore = stream.src_size
-        stream.dst_ptr = outBuffer
-        stream.dst_size = outCapacity
-        let status = compression_stream_process(&stream, 0)
-        let produced = outCapacity - stream.dst_size
-        if produced > 0 {
-          try outHandle.write(contentsOf: Data(bytes: outBuffer, count: produced))
-        }
-        if status != COMPRESSION_STATUS_OK && status != COMPRESSION_STATUS_END {
-          throw uwqError("zlib inflate failed with status \(status.rawValue)")
-        }
-        if status == COMPRESSION_STATUS_END {
-          ended = true
-          break
-        }
-        if produced == 0 && stream.src_size == srcBefore {
-          throw uwqError("zlib inflate made no progress")
-        }
+    chunk.copyBytes(to: inBuffer, count: chunk.count)
+    stream.next_in = inBuffer
+    stream.avail_in = uInt(chunk.count)
+    while stream.avail_in > 0 {
+      let availBefore = stream.avail_in
+      stream.next_out = outBuffer
+      stream.avail_out = uInt(outCapacity)
+      let status = inflate(&stream, Z_NO_FLUSH)
+      let produced = outCapacity - Int(stream.avail_out)
+      if produced > 0 {
+        try outHandle.write(contentsOf: Data(bytes: outBuffer, count: produced))
+      }
+      if status == Z_STREAM_END {
+        ended = true
+        break
+      }
+      if status != Z_OK {
+        throw uwqError("zlib inflate failed with status \(status)")
+      }
+      if produced == 0 && stream.avail_in == availBefore {
+        throw uwqError("zlib inflate made no progress")
       }
     }
   }

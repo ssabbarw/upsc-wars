@@ -16,6 +16,7 @@ class DailyCaMonthCalendar extends StatelessWidget {
     required this.minDate,
     this.nowIst,
     this.paperIso,
+    this.selectedIso,
   });
 
   final int year;
@@ -29,6 +30,9 @@ class DailyCaMonthCalendar extends StatelessWidget {
 
   /// News date of the open paper — drawn in primary text when not today.
   final String? paperIso;
+
+  /// Quiz morning (`YYYY-MM-DD`) currently selected on the hub.
+  final String? selectedIso;
 
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -91,6 +95,7 @@ class DailyCaMonthCalendar extends StatelessWidget {
               month: month,
               todayIso: todayIso,
               paperIso: paperIso,
+              selectedIso: selectedIso,
               completedDates: completedDates,
               minDate: minDate,
               reference: reference,
@@ -116,6 +121,7 @@ class _DayCell extends StatelessWidget {
     required this.month,
     required this.todayIso,
     required this.paperIso,
+    required this.selectedIso,
     required this.completedDates,
     required this.minDate,
     required this.reference,
@@ -133,6 +139,7 @@ class _DayCell extends StatelessWidget {
   final int month;
   final String todayIso;
   final String? paperIso;
+  final String? selectedIso;
   final Set<String> completedDates;
   final DateTime minDate;
   final DateTime reference;
@@ -157,17 +164,29 @@ class _DayCell extends StatelessWidget {
       istDate,
       referenceIst: reference,
     );
-    final contentIso = content == null
-        ? null
-        : DailyCaSchedule.formatIsoDate(content);
-    final isOffDay = DailyCaSchedule.isSunday(istDate);
+    final paperId = DailyCaSchedule.paperIdForQuizMorning(
+      istDate,
+      referenceIst: reference,
+    );
+    final isOffDay =
+        DailyCaSchedule.isSunday(istDate) &&
+        !DailyCaSchedule.usesSundayPapers(istDate);
     final isToday = iso == todayIso;
-    final isPaper = iso == paperIso;
-    final isPublished =
-        content != null &&
-        DailyCaSchedule.isPublishedForDate(content, referenceIst: reference);
-    final isCompleted =
-        contentIso != null && completedDates.contains(contentIso);
+    final isSelected = selectedIso != null && iso == selectedIso;
+    final isPaper = paperId != null && paperId == paperIso;
+    final isPublished = paperId == null
+        ? false
+        : DailyCaSchedule.isWeeklyPaperId(paperId)
+        ? DailyCaSchedule.isWeeklyPaperPublished(
+            DailyCaSchedule.mondayFromWeeklyPaperId(paperId)!,
+            referenceIst: reference,
+          )
+        : content != null &&
+              DailyCaSchedule.isPublishedForDate(
+                content,
+                referenceIst: reference,
+              );
+    final isCompleted = paperId != null && completedDates.contains(paperId);
     final isBeforeMin = !DailyCaSchedule.isOnOrAfterMinDate(istDate, minDate);
     final canTap = DailyCaSchedule.isCalendarDaySelectable(
       istDate,
@@ -183,6 +202,11 @@ class _DayCell extends StatelessWidget {
       fill = AppColors.primary;
       textColor = AppColors.onPrimary;
       ring = AppColors.primaryDark;
+    } else if (isSelected) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      fill = dark ? AppColors.correctBgDark : AppColors.primaryLight;
+      textColor = dark ? AppColors.correctTextDark : AppColors.primaryDeep;
+      ring = AppColors.primary;
     } else if (isOffDay) {
       fill = sundayFill;
       textColor = sundayText;
@@ -210,7 +234,9 @@ class _DayCell extends StatelessWidget {
               '$day',
               style: AppTextStyles.labelSm().copyWith(
                 color: textColor,
-                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                fontWeight: isToday || isSelected
+                    ? FontWeight.w800
+                    : FontWeight.w600,
               ),
             ),
           ),

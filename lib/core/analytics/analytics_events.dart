@@ -412,11 +412,11 @@ final class DeferredPushHomeNudgeDismissedEvent extends AnalyticsEvent {
   const DeferredPushHomeNudgeDismissedEvent();
 }
 
-// ── First-run onboarding (thesis → depth) ───────────────────────
+// ── First-run onboarding (promises → thesis → depth) ────────────
 
 /// **Time the user spent on one horizontal step** of the first-run flow before
 /// swiping to the next, or the last step before “Get started.” [step] is
-/// `thesis` or `depth`.
+/// `promises`, `thesis` or `depth`.
 ///
 /// **GA4:** `onboarding_step_duration` with `step`, `duration_ms` (int).
 final class OnboardingStepDurationEvent extends AnalyticsEvent {
@@ -973,6 +973,73 @@ final class DailyCaSubmittedEvent extends AnalyticsEvent {
   final double score;
 }
 
+/// **The flashing Show explanation control appeared** on a Current Affairs
+/// learning question after the user answered.
+///
+/// Pair with [CaExplanationOpenedEvent] for discovery: saw the control →
+/// tapped it. [featureKey] is the session analytics key
+/// (`daily_current_affairs`, `daily_current_affairs_revise`,
+/// `subject_current_affairs`, …).
+///
+/// **GA4:** `ca_explanation_prompt_shown` with `feature_key`,
+/// `question_index` (1-based), `question_count`.
+/// Also sets user property `ca_explanation_prompt_seen` = `yes`.
+final class CaExplanationPromptShownEvent extends AnalyticsEvent {
+  const CaExplanationPromptShownEvent({
+    required this.featureKey,
+    required this.questionIndex,
+    required this.questionCount,
+  });
+
+  final String featureKey;
+  final int questionIndex;
+  final int questionCount;
+}
+
+/// **User tapped Show explanation** on a Current Affairs learning question.
+///
+/// This is the discovery action for the gated CA explanation. [dwellMs] is
+/// time from the prompt appearing to the tap.
+///
+/// **GA4:** `ca_explanation_opened` with `feature_key`, `question_index`
+/// (1-based), `question_count`, `dwell_ms`.
+/// Also sets user property `ca_explanation_opened` = `yes`.
+final class CaExplanationOpenedEvent extends AnalyticsEvent {
+  const CaExplanationOpenedEvent({
+    required this.featureKey,
+    required this.questionIndex,
+    required this.questionCount,
+    required this.dwellMs,
+  });
+
+  final String featureKey;
+  final int questionIndex;
+  final int questionCount;
+  final int dwellMs;
+}
+
+/// **User left a Current Affairs question without opening the explanation**
+/// after the Show explanation prompt had appeared.
+///
+/// Pair with [CaExplanationPromptShownEvent] to measure missed discovery.
+/// [dwellMs] is time from the prompt appearing until they left the question.
+///
+/// **GA4:** `ca_explanation_skipped` with `feature_key`, `question_index`
+/// (1-based), `question_count`, `dwell_ms`.
+final class CaExplanationSkippedEvent extends AnalyticsEvent {
+  const CaExplanationSkippedEvent({
+    required this.featureKey,
+    required this.questionIndex,
+    required this.questionCount,
+    required this.dwellMs,
+  });
+
+  final String featureKey;
+  final int questionIndex;
+  final int questionCount;
+  final int dwellMs;
+}
+
 // ── CA Shots (FOMO Pulse) ────────────────────────────────────────────────────
 
 /// **User opened the CA Shots list** (`/ca-shot` history hub).
@@ -1196,7 +1263,33 @@ final class AppLanguageSwitchedEvent extends AnalyticsEvent {
   final String toLanguage;
 }
 
-/// **Understand UPSC Wars video sheet opened.**
+/// **The Understand UPSC Wars video card on Home was shown** — once per
+/// video id + version per app run.
+///
+/// Pair with [ExplainerSheetShownEvent] `source=home_card` for saw → played.
+/// Funnel start after [OnboardingFlowCompletedEvent] when a home video is
+/// configured.
+///
+/// **GA4:** `explainer_home_card_shown` with `language`, `video_id`,
+/// `video_version`.
+final class ExplainerHomeCardShownEvent extends AnalyticsEvent {
+  const ExplainerHomeCardShownEvent({
+    required this.language,
+    required this.videoId,
+    required this.videoVersion,
+  });
+
+  final String language;
+  final String videoId;
+  final int videoVersion;
+}
+
+/// **Understand UPSC Wars video sheet opened** after the user chose to play.
+///
+/// [source] is `home_card` | `skip_prompt_recovery`.
+///
+/// **GA4:** `explainer_sheet_shown` with `source`, `language`, `video_id`,
+/// `video_version`.
 final class ExplainerSheetShownEvent extends AnalyticsEvent {
   const ExplainerSheetShownEvent({
     required this.source,
@@ -1212,6 +1305,13 @@ final class ExplainerSheetShownEvent extends AnalyticsEvent {
 }
 
 /// **User unmuted the explainer video inside the sheet.**
+///
+/// Home-card opens start with sound, so this fires only if they mute and
+/// later unmute, or unmute after opening muted. Watch conversion uses
+/// [ExplainerSheetShownEvent] and [ExplainerVideoProgressEvent].
+///
+/// **GA4:** `explainer_video_unmuted` with `source`, `language`,
+/// `position_sec`.
 final class ExplainerVideoUnmutedEvent extends AnalyticsEvent {
   const ExplainerVideoUnmutedEvent({
     required this.source,
@@ -1225,6 +1325,9 @@ final class ExplainerVideoUnmutedEvent extends AnalyticsEvent {
 }
 
 /// **Explainer video reached a watch progress milestone (25 / 50 / 85%).**
+///
+/// **GA4:** `explainer_video_progress` with `milestone_pct`, `source`,
+/// `language`, `video_id`.
 final class ExplainerVideoProgressEvent extends AnalyticsEvent {
   const ExplainerVideoProgressEvent({
     required this.milestonePct,
@@ -1240,6 +1343,9 @@ final class ExplainerVideoProgressEvent extends AnalyticsEvent {
 }
 
 /// **User dismissed the explainer video sheet.**
+///
+/// **GA4:** `explainer_sheet_dismissed` with `method`, `watched_pct`,
+/// `source`, `language`.
 final class ExplainerSheetDismissedEvent extends AnalyticsEvent {
   const ExplainerSheetDismissedEvent({
     required this.method,

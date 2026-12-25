@@ -2,11 +2,15 @@
 
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Hard-to-miss diagnostics: [print] is not throttled like [debugPrint], shows
 /// in `flutter run`, Android `adb logcat`, and Xcode device logs.
+///
+/// No-ops outside debug builds so Play Store / release installs stay quiet.
 void upscWarsTrace(String message, {Object? error, StackTrace? stackTrace}) {
+  if (!kDebugMode) return;
   final ts = DateTime.now().toUtc().toIso8601String();
   const p = '[UpscWars TRACE]';
   print('$p $ts $message');

@@ -34,15 +34,19 @@ class CreateGetStartedSessionUseCase {
   static const currentAffairsCount = 4;
 
   Future<void> prefetchCurrentAffairs() async {
-    for (final day in DailyCaSchedule.recentTestContentDates()) {
-      try {
-        await dailyCaRepository.ensureCachedForDate(
-          DailyCaSchedule.formatIsoDate(day),
-        );
-      } on Object {
-        // Keep going — static bank fills any shortfall.
-      }
-    }
+    // Don't let a hung Firestore/auth call freeze Let's go. Static questions
+    // can fill the demo if a paper never arrives.
+    await Future.wait(
+      DailyCaSchedule.recentTestContentDates().map((day) async {
+        try {
+          await dailyCaRepository
+              .ensureCachedForDate(DailyCaSchedule.formatIsoDate(day))
+              .timeout(const Duration(seconds: 5));
+        } on Object {
+          // Keep going — static bank fills any shortfall.
+        }
+      }),
+    );
   }
 
   Future<String> executeMixed() async {
@@ -64,6 +68,7 @@ class CreateGetStartedSessionUseCase {
         : await userDb.questionsDao.getUnseenFirstRandomMixed(
             limit: staticNeeded,
             attemptedQuestionUuids: {...attempted, for (final q in ca) q.uuid},
+            excludeCurrentAffairs: true,
           );
     final picked = [...ca, ...staticQs];
     if (picked.isEmpty) {

@@ -98,7 +98,7 @@ class TestConfigBottomSheet extends HookConsumerWidget {
     final selectedPreset = useState(args.lockedQuestionCount ?? 10);
     final examTimed = useState(args.forceExamMode ? true : true);
     // null = no limit
-    final learningSecs = useState<int?>(60);
+    final learningSecs = useState<int?>(null);
     final isSubmitting = useState(false);
 
     final prefsAsync = ref.watch(prefsServiceProvider);

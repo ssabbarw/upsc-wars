@@ -6,6 +6,7 @@ import '../../../core/constants/subject_constants.dart';
 import '../../../core/presentation/topic_label.dart';
 import '../../../core/providers/app_language_helpers.dart';
 import '../../../core/providers/trap_descriptions_provider.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -120,28 +121,52 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
             final guessLead = allSubjects
                 ? context.l10n.practiceGuessSubjectsLead
                 : context.l10n.practiceGuessTopicsLead(displayName);
+            final accurateGuessLead = allSubjects
+                ? context.l10n.practiceAccurateGuessSubjectsLead
+                : context.l10n.practiceAccurateGuessTopicsLead(displayName);
+            final confidentlyAccurateLead = allSubjects
+                ? context.l10n.practiceConfidentlyAccurateSubjectsLead
+                : context.l10n.practiceConfidentlyAccurateTopicsLead(
+                    displayName,
+                  );
             final sureEmpty = allSubjects
                 ? context.l10n.practiceSureSubjectsEmpty
                 : context.l10n.practiceSureTopicsEmpty;
             final guessEmpty = allSubjects
                 ? context.l10n.practiceGuessSubjectsEmpty
                 : context.l10n.practiceGuessTopicsEmpty;
+            final accurateGuessEmpty = allSubjects
+                ? context.l10n.practiceAccurateGuessSubjectsEmpty
+                : context.l10n.practiceAccurateGuessTopicsEmpty;
+            final confidentlyAccurateEmpty = allSubjects
+                ? context.l10n.practiceConfidentlyAccurateSubjectsEmpty
+                : context.l10n.practiceConfidentlyAccurateTopicsEmpty;
+            final sureMistakeTopics = [
+              for (final t in value.sureTopics)
+                if (t.wrong > 0) t,
+            ];
+            final guessMistakeTopics = [
+              for (final t in value.guessTopics)
+                if (t.wrong > 0) t,
+            ];
+            final accurateGuessTopics = value.accurateGuessTopics;
+            final confidentlyAccurateTopics = value.confidentlyAccurateTopics;
             if (topic != null) {
               return _scrollOrColumn(
                 primaryScroll: primaryScroll,
-                children: [_paddedLead(lead)],
+                children: [_paddedLead(context, lead)],
               );
             }
             if (!primaryScroll) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _paddedLead(lead),
+                  _paddedLead(context, lead),
                   _TopicList(
                     subject: subject,
                     sureLens: true,
                     subjectRows: allSubjects,
-                    topics: value.sureTopics,
+                    topics: sureMistakeTopics,
                     sectionTitle: context.l10n.practiceLensTabSure,
                     lead: sureLead,
                     empty: sureEmpty,
@@ -151,20 +176,43 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
                     subject: subject,
                     sureLens: false,
                     subjectRows: allSubjects,
-                    topics: value.guessTopics,
+                    positive: true,
+                    topics: accurateGuessTopics,
+                    sectionTitle: context.l10n.practiceLensTabAccurateGuess,
+                    lead: accurateGuessLead,
+                    empty: accurateGuessEmpty,
+                    primaryScroll: false,
+                  ),
+                  _TopicList(
+                    subject: subject,
+                    sureLens: false,
+                    subjectRows: allSubjects,
+                    topics: guessMistakeTopics,
                     sectionTitle: context.l10n.practiceLensTabGuess,
                     lead: guessLead,
                     empty: guessEmpty,
+                    primaryScroll: false,
+                  ),
+                  _TopicList(
+                    subject: subject,
+                    sureLens: true,
+                    subjectRows: allSubjects,
+                    positive: true,
+                    topics: confidentlyAccurateTopics,
+                    sectionTitle:
+                        context.l10n.practiceLensTabConfidentlyAccurate,
+                    lead: confidentlyAccurateLead,
+                    empty: confidentlyAccurateEmpty,
                     primaryScroll: false,
                   ),
                 ],
               );
             }
             return DefaultTabController(
-              length: 2,
+              length: 4,
               child: NestedScrollView(
                 headerSliverBuilder: (context, _) => [
-                  SliverToBoxAdapter(child: _paddedLead(lead)),
+                  SliverToBoxAdapter(child: _paddedLead(context, lead)),
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _TopicTabBarDelegate(
@@ -174,8 +222,8 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
                       tabBar: TabBar(
                         isScrollable: true,
                         tabAlignment: TabAlignment.start,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: _insightsHPad(context) - AppSpacing.sm,
                         ),
                         indicatorColor: AppColors.primary,
                         indicatorWeight: 2.5,
@@ -192,7 +240,12 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
                         ).colorScheme.outlineVariant.withValues(alpha: 0.35),
                         tabs: [
                           Tab(text: context.l10n.practiceLensTabSure),
+                          Tab(text: context.l10n.practiceLensTabAccurateGuess),
                           Tab(text: context.l10n.practiceLensTabGuess),
+                          Tab(
+                            text:
+                                context.l10n.practiceLensTabConfidentlyAccurate,
+                          ),
                         ],
                       ),
                     ),
@@ -204,7 +257,7 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
                       subject: subject,
                       sureLens: true,
                       subjectRows: allSubjects,
-                      topics: value.sureTopics,
+                      topics: sureMistakeTopics,
                       lead: sureLead,
                       empty: sureEmpty,
                     ),
@@ -212,9 +265,27 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
                       subject: subject,
                       sureLens: false,
                       subjectRows: allSubjects,
-                      topics: value.guessTopics,
+                      positive: true,
+                      topics: accurateGuessTopics,
+                      lead: accurateGuessLead,
+                      empty: accurateGuessEmpty,
+                    ),
+                    _TopicList(
+                      subject: subject,
+                      sureLens: false,
+                      subjectRows: allSubjects,
+                      topics: guessMistakeTopics,
                       lead: guessLead,
                       empty: guessEmpty,
+                    ),
+                    _TopicList(
+                      subject: subject,
+                      sureLens: true,
+                      subjectRows: allSubjects,
+                      positive: true,
+                      topics: confidentlyAccurateTopics,
+                      lead: confidentlyAccurateLead,
+                      empty: confidentlyAccurateEmpty,
                     ),
                   ],
                 ),
@@ -227,14 +298,20 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
   }
 }
 
-Widget _paddedLead(Widget child) {
+bool _insightsTablet(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return AppBreakpoints.isPortraitTablet(size) ||
+      (AppBreakpoints.isLandscapeTablet(size) &&
+          size.width >= AppBreakpoints.largeTablet);
+}
+
+double _insightsHPad(BuildContext context) =>
+    _insightsTablet(context) ? AppSpacing.xl : AppSpacing.lg;
+
+Widget _paddedLead(BuildContext context, Widget child) {
+  final hPad = _insightsHPad(context);
   return Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSpacing.sm,
-      AppSpacing.lg,
-      AppSpacing.md,
-    ),
+    padding: EdgeInsets.fromLTRB(hPad, AppSpacing.sm, hPad, AppSpacing.md),
     child: child,
   );
 }
@@ -333,6 +410,29 @@ class _InsightsLead extends StatelessWidget {
             correct: insights.educatedGuessCorrect,
             wrong: insights.educatedGuessWrong,
           );
+    final wide = _insightsTablet(context);
+    final snapshot = PracticeSnapshotCard(
+      progress: progress,
+      insights: AsyncValue.data(insights),
+    );
+    final sources = Text(
+      allSubjects
+          ? context.l10n.practiceStatsSourcesAll
+          : context.l10n.practiceStatsSourcesNote(displayName),
+      style: AppTextStyles.bodySm().copyWith(
+        color: scheme.onSurfaceVariant,
+        height: 1.4,
+      ),
+    );
+    final traps = insights.sureTraps.isEmpty
+        ? null
+        : _TrapsPreview(
+            subject: subject,
+            topic: topic,
+            allSubjects: allSubjects,
+            traps: insights.sureTraps,
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -349,20 +449,25 @@ class _InsightsLead extends StatelessWidget {
             ),
           ),
         ),
-        PracticeSnapshotCard(
-          progress: progress,
-          insights: AsyncValue.data(insights),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          allSubjects
-              ? context.l10n.practiceStatsSourcesAll
-              : context.l10n.practiceStatsSourcesNote(displayName),
-          style: AppTextStyles.bodySm().copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.4,
-          ),
-        ),
+        if (wide && traps != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: snapshot),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: traps),
+            ],
+          )
+        else ...[
+          snapshot,
+          const SizedBox(height: AppSpacing.md),
+          sources,
+          if (traps != null) ...[const SizedBox(height: AppSpacing.xl), traps],
+        ],
+        if (wide && traps != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          sources,
+        ],
         if (guessVerdict != null) ...[
           const SizedBox(height: AppSpacing.lg),
           _TopicGuessVerdictCard(
@@ -370,15 +475,6 @@ class _InsightsLead extends StatelessWidget {
             topic: topic!,
             title: displayName,
             verdict: guessVerdict,
-          ),
-        ],
-        if (insights.sureTraps.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xl),
-          _TrapsPreview(
-            subject: subject,
-            topic: topic,
-            allSubjects: allSubjects,
-            traps: insights.sureTraps,
           ),
         ],
       ],
@@ -521,6 +617,7 @@ class _TopicList extends ConsumerWidget {
     required this.lead,
     required this.empty,
     this.subjectRows = false,
+    this.positive = false,
     this.sectionTitle,
     this.primaryScroll = true,
   });
@@ -528,6 +625,7 @@ class _TopicList extends ConsumerWidget {
   final String? subject;
   final bool sureLens;
   final bool subjectRows;
+  final bool positive;
   final List<LensTopic> topics;
   final String lead;
   final String empty;
@@ -577,48 +675,25 @@ class _TopicList extends ConsumerWidget {
       if (topics.isEmpty)
         _EmptyNote(empty)
       else
-        for (var i = 0; i < topics.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.sm),
-          _TopicRow(
-            topic: topics[i],
-            title: titleOf(topics[i]),
-            subjectRow: subjectRows,
-            onOpen: subjectRows
-                ? () => context.go(
-                    '/stats?subject=${Uri.encodeQueryComponent(topics[i].topicKey)}',
-                  )
-                : null,
-            onRevise: subjectRows
-                ? null
-                : () => showInsightDrillSheet(
-                    context,
-                    target: InsightDrillTarget.topic(
-                      subject: subject!,
-                      topicKey: topics[i].topicKey,
-                      title: titleOf(topics[i]),
-                      sureLens: sureLens,
-                    ),
-                    intent: InsightDrillIntent.revise,
-                  ),
-            onImprove: subjectRows
-                ? null
-                : () => showInsightDrillSheet(
-                    context,
-                    target: InsightDrillTarget.topic(
-                      subject: subject!,
-                      topicKey: topics[i].topicKey,
-                      title: titleOf(topics[i]),
-                      sureLens: sureLens,
-                    ),
-                    intent: InsightDrillIntent.improve,
-                  ),
-          ),
-        ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _topicCards(
+                context: context,
+                topics: topics,
+                titleOf: titleOf,
+                columns: _topicColumns(constraints.maxWidth),
+              ),
+            );
+          },
+        ),
     ];
+    final hPad = _insightsHPad(context);
     final padding = EdgeInsets.fromLTRB(
-      AppSpacing.lg,
+      hPad,
       AppSpacing.md,
-      AppSpacing.lg,
+      hPad,
       primaryScroll ? AppSpacing.xxxl : AppSpacing.lg,
     );
     if (!primaryScroll) {
@@ -632,6 +707,89 @@ class _TopicList extends ConsumerWidget {
     }
     return ListView(padding: padding, children: children);
   }
+
+  List<Widget> _topicCards({
+    required BuildContext context,
+    required List<LensTopic> topics,
+    required String Function(LensTopic topic) titleOf,
+    required int columns,
+  }) {
+    Widget cardFor(int i) {
+      return _TopicRow(
+        topic: topics[i],
+        title: titleOf(topics[i]),
+        subjectRow: subjectRows,
+        positive: positive,
+        onOpen: subjectRows
+            ? () => context.go(
+                '/stats?subject=${Uri.encodeQueryComponent(topics[i].topicKey)}',
+              )
+            : null,
+        onRevise: subjectRows || topics[i].wrong == 0
+            ? null
+            : () => showInsightDrillSheet(
+                context,
+                target: InsightDrillTarget.topic(
+                  subject: subject!,
+                  topicKey: topics[i].topicKey,
+                  title: titleOf(topics[i]),
+                  sureLens: sureLens,
+                ),
+                intent: InsightDrillIntent.revise,
+              ),
+        onImprove: subjectRows
+            ? null
+            : () => showInsightDrillSheet(
+                context,
+                target: InsightDrillTarget.topic(
+                  subject: subject!,
+                  topicKey: topics[i].topicKey,
+                  title: titleOf(topics[i]),
+                  sureLens: sureLens,
+                ),
+                intent: InsightDrillIntent.improve,
+              ),
+      );
+    }
+
+    if (columns <= 1) {
+      return [
+        for (var i = 0; i < topics.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          cardFor(i),
+        ],
+      ];
+    }
+
+    final rows = <Widget>[];
+    for (var i = 0; i < topics.length; i += columns) {
+      if (i > 0) rows.add(const SizedBox(height: AppSpacing.sm));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var c = 0; c < columns; c++) ...[
+                if (c > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: i + c < topics.length
+                      ? cardFor(i + c)
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return rows;
+  }
+}
+
+int _topicColumns(double width) {
+  if (width >= 820) return 3;
+  if (width >= 560) return 2;
+  return 1;
 }
 
 class _TrapsPreview extends StatelessWidget {
@@ -809,6 +967,7 @@ class _TopicRow extends StatelessWidget {
     required this.topic,
     required this.title,
     this.subjectRow = false,
+    this.positive = false,
     this.onOpen,
     this.onRevise,
     this.onImprove,
@@ -817,6 +976,7 @@ class _TopicRow extends StatelessWidget {
   final LensTopic topic;
   final String title;
   final bool subjectRow;
+  final bool positive;
   final VoidCallback? onOpen;
   final VoidCallback? onRevise;
   final VoidCallback? onImprove;
@@ -828,7 +988,24 @@ class _TopicRow extends StatelessWidget {
     final visual = subjectRow
         ? _subjectVisual(topic.topicKey)
         : practiceTopicVisual(topic.topicKey, isDark: isDark);
-    final wrongColor = isDark ? AppColors.wrongTextDark : AppColors.wrongText;
+    final rateColor = positive
+        ? (isDark ? AppColors.correctTextDark : AppColors.correctText)
+        : (isDark ? AppColors.wrongTextDark : AppColors.wrongText);
+    final rateBg = positive
+        ? (isDark ? AppColors.correctBgDark : AppColors.correctBg)
+        : (isDark ? AppColors.wrongBgDark : AppColors.wrongBg);
+    final rateValue = ((positive ? topic.rightRate : topic.wrongRate) / 100)
+        .clamp(0.0, 1.0);
+    final rateLabel = positive
+        ? context.l10n.practiceTopicRightPct(topic.rightRate.round())
+        : context.l10n.practiceTopicWrongPct(topic.wrongRate.round());
+    final buttonLabel = AppTextStyles.labelSm().copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    const buttonPadding = EdgeInsets.symmetric(horizontal: AppSpacing.sm);
+    const buttonSize = Size(0, 40);
+    Widget buttonText(String text) =>
+        FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
     final card = Container(
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -839,122 +1016,134 @@ class _TopicRow extends StatelessWidget {
         ),
       ),
       padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: visual.accent.withValues(alpha: isDark ? 0.25 : 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            alignment: Alignment.center,
-            child: subjectRow
-                ? SubjectIcon(
-                    subjectSlug: topic.topicKey,
-                    color: visual.accent,
-                    fallbackIcon: visual.icon,
-                    size: 34,
-                  )
-                : TopicIcon(
-                    topicKey: topic.topicKey,
-                    color: visual.accent,
-                    fallbackIcon: visual.icon,
-                    size: 34,
-                  ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.label().copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: visual.accent.withValues(alpha: isDark ? 0.25 : 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                const SizedBox(height: 2),
-                Row(
+                alignment: Alignment.center,
+                child: subjectRow
+                    ? SubjectIcon(
+                        subjectSlug: topic.topicKey,
+                        color: visual.accent,
+                        fallbackIcon: visual.icon,
+                        size: 30,
+                      )
+                    : TopicIcon(
+                        topicKey: topic.topicKey,
+                        color: visual.accent,
+                        fallbackIcon: visual.icon,
+                        size: 30,
+                      ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        context.l10n.practiceLensSplit(
-                          topic.correct,
-                          topic.wrong,
-                        ),
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    SizedBox(
-                      width: 56,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: LinearProgressIndicator(
-                          value: (topic.wrongRate / 100).clamp(0, 1),
-                          minHeight: 4,
-                          backgroundColor: isDark
-                              ? AppColors.gray800
-                              : AppColors.gray50,
-                          color: wrongColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
                     Text(
-                      context.l10n.practiceTopicWrongPct(
-                        topic.wrongRate.round(),
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.label().copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.l10n.practiceLensSplit(
+                        topic.correct,
+                        topic.wrong,
                       ),
                       style: AppTextStyles.caption().copyWith(
-                        color: wrongColor,
-                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
-                if (onRevise != null && onImprove != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: onRevise,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(color: AppColors.primary),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.sm,
-                            ),
-                          ),
-                          child: Text(context.l10n.practiceReviseIncorrects),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: onImprove,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.onPrimary,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.sm,
-                            ),
-                          ),
-                          child: Text(context.l10n.practiceImproveScore),
-                        ),
-                      ),
-                    ],
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: rateBg,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  rateLabel,
+                  style: AppTextStyles.caption().copyWith(
+                    color: rateColor,
+                    fontWeight: FontWeight.w800,
                   ),
-                ],
-              ],
+                ),
+              ),
+              if (onOpen != null)
+                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: rateValue,
+              minHeight: 6,
+              backgroundColor: isDark ? AppColors.gray800 : AppColors.gray50,
+              color: rateColor,
             ),
           ),
-          if (onOpen != null)
-            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+          if (onRevise != null || onImprove != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                if (onRevise != null)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onRevise,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.5),
+                        ),
+                        textStyle: buttonLabel,
+                        padding: buttonPadding,
+                        minimumSize: buttonSize,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: buttonText(context.l10n.practiceReviseIncorrects),
+                    ),
+                  ),
+                if (onRevise != null && onImprove != null)
+                  const SizedBox(width: AppSpacing.sm),
+                if (onImprove != null)
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onImprove,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
+                        textStyle: buttonLabel,
+                        padding: buttonPadding,
+                        minimumSize: buttonSize,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: buttonText(context.l10n.practiceImproveScore),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

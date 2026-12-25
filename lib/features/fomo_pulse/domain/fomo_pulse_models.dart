@@ -6,6 +6,7 @@ import '../../../l10n/l10n.dart';
 typedef FomoPulseHistoryData = ({
   List<FomoPulse> pulses,
   Map<String, FomoPulseAttemptState> attempts,
+  bool hasMore,
 });
 
 class FomoPulseArticlePreview {

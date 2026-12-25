@@ -10,9 +10,9 @@ import 'package:upsc_wars/core/domain/entities/test_question.dart';
 import 'package:upsc_wars/core/constants/question_source_constants.dart';
 import 'package:upsc_wars/core/providers/catalog_providers.dart';
 import 'package:upsc_wars/core/providers/prefs_provider.dart';
-import 'package:upsc_wars/core/providers/user_database_provider.dart';
 import 'package:upsc_wars/core/router/app_router.dart';
 import 'package:upsc_wars/core/theme/app_text_styles.dart';
+import 'package:upsc_wars/features/daily_ca/providers/daily_ca_providers.dart';
 import 'package:upsc_wars/features/home/domain/create_get_started_session_use_case.dart';
 import 'package:upsc_wars/features/home/providers/daily_drill_provider.dart';
 import 'package:upsc_wars/features/test_engine/domain/confidence_prompt_policy.dart';
@@ -26,6 +26,7 @@ part 'test_session_provider.g.dart';
 class TestSessionNotifier extends _$TestSessionNotifier {
   static const String _kSingleQuestionTutorialKey =
       'share_single_question_tutorial';
+  Future<void>? _attemptSaveInFlight;
 
   bool _isSingleQuestionTutorial(ActiveSession s) {
     return s.mode == 'learning' &&
@@ -151,13 +152,15 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     if (current == null || s == null) return;
     final q = s.questions[current.currentIndex];
 
-    if (s.mode == 'learning' && current.explanationVisible) return;
+    if (s.mode == 'learning' &&
+        (current.explanationVisible || q.status == 'timed_out')) {
+      return;
+    }
 
-    // Inline confidence is showing: the pick is still open, so switch it.
+    // Confidence is showing: switching the option updates the saved attempt.
     if (current.confidencePromptVisible) {
-      if (current.pendingSelectedOption != option) {
-        state = AsyncData(current.copyWith(pendingSelectedOption: option));
-      }
+      if (current.pendingSelectedOption == option) return;
+      await _saveAttemptAndAskConfidence(option);
       return;
     }
     // The pending pick is being saved.
@@ -166,12 +169,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     // Special-case: shared single-question tutorial flow always prompts
     // confidence before reveal, regardless of user settings/policy.
     if (_isSingleQuestionTutorial(s)) {
-      state = AsyncData(
-        current.copyWith(
-          pendingSelectedOption: option,
-          confidencePromptVisible: true,
-        ),
-      );
+      await _saveAttemptAndAskConfidence(option);
       return;
     }
 
@@ -189,23 +187,9 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       return;
     }
 
-    // Demo: CA first, no confidence. Ask from the first static question so
-    // results can show confident-wrong topics.
+    // Demo teaches the confidence loop on every question, including CA.
     if (s.analyticsFeatureKey == CreateGetStartedSessionUseCase.analyticsKey) {
-      final row = await ref
-          .read(userDatabaseProvider)
-          .questionsDao
-          .getByUuid(q.uuid);
-      if (row?.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
-        await _commitSelectedOption(option, confidence: null);
-        return;
-      }
-      state = AsyncData(
-        current.copyWith(
-          pendingSelectedOption: option,
-          confidencePromptVisible: true,
-        ),
-      );
+      await _saveAttemptAndAskConfidence(option);
       return;
     }
 
@@ -218,12 +202,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     );
 
     if (prompt) {
-      state = AsyncData(
-        current.copyWith(
-          pendingSelectedOption: option,
-          confidencePromptVisible: true,
-        ),
-      );
+      await _saveAttemptAndAskConfidence(option);
       return;
     }
 
@@ -248,10 +227,13 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
 
     final qIdx = s.questions.indexWhere((q) => q.uuid == questionUuid);
-    if (s.subject == QuestionSourceConstants.dailyCaSessionSubject ||
-        (qIdx >= 0 &&
-            s.questions[qIdx].sourceKind ==
-                QuestionSourceConstants.kindCurrentAffairs)) {
+    final isDemo =
+        s.analyticsFeatureKey == CreateGetStartedSessionUseCase.analyticsKey;
+    if (!isDemo &&
+        (s.subject == QuestionSourceConstants.dailyCaSessionSubject ||
+            (qIdx >= 0 &&
+                s.questions[qIdx].sourceKind ==
+                    QuestionSourceConstants.kindCurrentAffairs))) {
       return;
     }
     if (qIdx >= 0 &&
@@ -278,13 +260,125 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
   }
 
-  Future<void> submitConfidenceForPending(String confidence) =>
-      _commitPending(confidence);
+  Future<void> submitConfidenceForPending(String confidence) async {
+    final before = state.asData?.value;
+    final s = before?.session;
+    if (before == null || s == null || !before.confidencePromptVisible) {
+      return;
+    }
+    final q = s.questions[before.currentIndex];
+    if ((q.selectedOption ?? '').isEmpty) {
+      await _commitPending(confidence);
+      return;
+    }
+    await updateExamQuestionConfidence(
+      questionUuid: q.uuid,
+      confidence: confidence,
+    );
+    final after = state.asData?.value;
+    final afterSession = after?.session;
+    if (after == null || afterSession == null) return;
+    final updated = afterSession.questions[after.currentIndex];
+    state = AsyncData(
+      after.copyWith(
+        explanationVisible: afterSession.mode == 'learning',
+        confidencePromptVisible: false,
+        clearPendingOption: true,
+        learningVerdict: afterSession.mode == 'learning'
+            ? _learningVerdictFromStatus(updated.status)
+            : after.learningVerdict,
+      ),
+    );
+  }
 
-  /// Saves the pending pick without a confidence tier and reveals the answer.
-  /// Every path that leaves the question goes through here, so a picked option
-  /// is never dropped.
-  Future<void> commitPendingOption() => _commitPending(null);
+  /// Skips the confidence pick, keeps the saved attempt, and shows the
+  /// learning explanation.
+  Future<void> skipConfidenceAndShowExplanation() async {
+    final inFlight = _attemptSaveInFlight;
+    if (inFlight != null) await inFlight;
+    final before = state.asData?.value;
+    if (before == null || !before.confidencePromptVisible) return;
+    final s = before.session;
+    if (s != null) {
+      final q = s.questions[before.currentIndex];
+      if ((q.selectedOption ?? '').isNotEmpty) {
+        state = AsyncData(
+          before.copyWith(
+            explanationVisible: s.mode == 'learning',
+            confidencePromptVisible: false,
+            clearPendingOption: true,
+            learningVerdict: s.mode == 'learning'
+                ? _learningVerdictFromStatus(q.status)
+                : before.learningVerdict,
+          ),
+        );
+        return;
+      }
+    }
+    final pending = before.pendingSelectedOption;
+    if (pending == null) return;
+    await _commitSelectedOption(
+      pending,
+      confidence: null,
+      revealExplanation: true,
+    );
+  }
+
+  /// Leaves the question without a confidence tier. The option is already
+  /// saved, so this only closes the prompt and keeps the explanation hidden.
+  Future<void> commitPendingOption() async {
+    final inFlight = _attemptSaveInFlight;
+    if (inFlight != null) await inFlight;
+    final before = state.asData?.value;
+    if (before == null || !before.confidencePromptVisible) return;
+    final s = before.session;
+    if (s != null) {
+      final q = s.questions[before.currentIndex];
+      if ((q.selectedOption ?? '').isNotEmpty) {
+        state = AsyncData(
+          before.copyWith(
+            confidencePromptVisible: false,
+            clearPendingOption: true,
+          ),
+        );
+        return;
+      }
+    }
+    final pending = before.pendingSelectedOption;
+    if (pending == null) return;
+    await _commitSelectedOption(
+      pending,
+      confidence: null,
+      revealExplanation: false,
+    );
+  }
+
+  /// Saves the option immediately, without confidence, and keeps the prompt up
+  /// so the explanation stays hidden until a tier is chosen.
+  Future<void> _saveAttemptAndAskConfidence(String option) async {
+    final current = state.asData?.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        pendingSelectedOption: option,
+        confidencePromptVisible: true,
+      ),
+    );
+    final save = _commitSelectedOption(
+      option,
+      confidence: null,
+      revealExplanation: false,
+      keepConfidencePrompt: true,
+    );
+    _attemptSaveInFlight = save;
+    try {
+      await save;
+    } finally {
+      if (identical(_attemptSaveInFlight, save)) {
+        _attemptSaveInFlight = null;
+      }
+    }
+  }
 
   Future<void> _commitPending(String? confidence) async {
     final before = state.asData?.value;
@@ -302,13 +396,15 @@ class TestSessionNotifier extends _$TestSessionNotifier {
   Future<void> _commitSelectedOption(
     String option, {
     required String? confidence,
+    bool revealExplanation = true,
+    bool keepConfidencePrompt = false,
   }) async {
     var current = state.asData?.value;
     if (current == null || current.session == null) return;
 
     // Clear the flag synchronously before any await so a second tap on a chip
     // or the reveal button cannot commit the same pick twice.
-    if (current.confidencePromptVisible) {
+    if (current.confidencePromptVisible && !keepConfidencePrompt) {
       state = AsyncData(current.copyWith(confidencePromptVisible: false));
       current = state.asData?.value;
       if (current == null || current.session == null) return;
@@ -353,10 +449,12 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       state = AsyncData(
         current.copyWith(
           session: s.copyWith(questions: updatedQuestions),
-          explanationVisible: s.mode == 'learning',
-          learningVerdict: isCorrect
-              ? LearningVerdict.correct
-              : LearningVerdict.incorrect,
+          explanationVisible: s.mode == 'learning' && revealExplanation,
+          learningVerdict: s.mode == 'learning'
+              ? (isCorrect
+                    ? LearningVerdict.correct
+                    : LearningVerdict.incorrect)
+              : current.learningVerdict,
           furthestAnsweredIndex:
               current.currentIndex > current.furthestAnsweredIndex
               ? current.currentIndex
@@ -364,7 +462,9 @@ class TestSessionNotifier extends _$TestSessionNotifier {
           lifetimeScoredAttempts: wasFresh
               ? current.lifetimeScoredAttempts + 1
               : current.lifetimeScoredAttempts,
-          confidencePromptVisible: false,
+          pendingSelectedOption: keepConfidencePrompt ? option : null,
+          clearPendingOption: !keepConfidencePrompt,
+          confidencePromptVisible: keepConfidencePrompt,
         ),
       );
     } catch (_) {
@@ -382,7 +482,18 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     final s = current?.session;
     if (current == null || s == null || s.mode != 'learning') return;
     final q = s.questions[current.currentIndex];
-    if (current.explanationVisible) return;
+    if (current.explanationVisible || q.status == 'timed_out') return;
+    if ((q.selectedOption ?? '').isNotEmpty) {
+      if (current.confidencePromptVisible) {
+        state = AsyncData(
+          current.copyWith(
+            confidencePromptVisible: false,
+            clearPendingOption: true,
+          ),
+        );
+      }
+      return;
+    }
     if (current.pendingSelectedOption != null) {
       await commitPendingOption();
       return;
@@ -398,8 +509,8 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       state = AsyncData(
         current.copyWith(
           session: s.copyWith(questions: updated),
-          explanationVisible: true,
-          learningVerdict: LearningVerdict.timedOut,
+          explanationVisible: false,
+          clearLearningVerdict: true,
           furthestAnsweredIndex:
               current.currentIndex > current.furthestAnsweredIndex
               ? current.currentIndex
@@ -411,10 +522,24 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
   }
 
-  Future<void> toggleFlag() async {
+  void revealTimedOutExplanation() {
     final current = state.asData?.value;
     final s = current?.session;
-    if (current == null || s == null) return;
+    if (current == null || s == null || s.mode != 'learning') return;
+    final q = s.questions[current.currentIndex];
+    if (q.status != 'timed_out' || current.explanationVisible) return;
+    state = AsyncData(
+      current.copyWith(
+        explanationVisible: true,
+        learningVerdict: LearningVerdict.timedOut,
+      ),
+    );
+  }
+
+  Future<bool> toggleFlag() async {
+    final current = state.asData?.value;
+    final s = current?.session;
+    if (current == null || s == null) return false;
     final q = s.questions[current.currentIndex];
 
     final next = !q.flagged;
@@ -427,8 +552,10 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       state = AsyncData(
         current.copyWith(session: s.copyWith(questions: updated)),
       );
+      return next;
     } catch (_) {
       _showStorageSnack();
+      return q.flagged;
     }
   }
 
@@ -439,6 +566,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     if (s.mode != 'learning') return;
     if (current.currentIndex >= s.questions.length - 1) return;
 
+    await commitPendingOption();
     await _persistCurrentQuestionTime();
 
     final latest = state.asData?.value ?? current;
@@ -547,6 +675,9 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       await _persistCurrentQuestionTime();
       final uc = await ref.read(submitSessionUseCaseProvider.future);
       final id = await uc.execute(s.id);
+      if (s.subject == QuestionSourceConstants.dailyCaSessionSubject) {
+        ref.read(dailyCaCompletionEpochProvider.notifier).bump();
+      }
       final now = state.asData?.value;
       if (now != null) {
         state = AsyncData(now.copyWith(isSubmitting: false));
@@ -653,8 +784,29 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     if (current == null || s == null) return;
     if (index < 0 || index >= s.questions.length) return;
     await _persistCurrentQuestionTime();
+
+    final latest = state.asData?.value ?? current;
+    final latestSession = latest.session ?? s;
+    final target = latestSession.questions[index];
+    final isLearning = latestSession.mode == 'learning';
+    final targetAnswered =
+        target.selectedOption != null || target.status == 'timed_out';
+    final targetVerdict = _learningVerdictFromStatus(target.status);
     state = AsyncData(
-      current.copyWith(currentIndex: index, currentQuestionElapsedSecs: 0),
+      latest.copyWith(
+        currentIndex: index,
+        currentQuestionElapsedSecs: 0,
+        explanationVisible: isLearning ? targetAnswered : false,
+        learningVerdict: isLearning ? targetVerdict : null,
+        clearLearningVerdict: !isLearning || targetVerdict == null,
+        learningRemainingSecs: isLearning
+            ? (targetAnswered
+                  ? latest.learningRemainingSecs
+                  : (!latestSession.isTimed
+                        ? -1
+                        : (latestSession.timeLimitSecs ?? 60)))
+            : latest.learningRemainingSecs,
+      ),
     );
   }
 

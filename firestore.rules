@@ -210,6 +210,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /// Monday weekly revision papers. Public read; Functions write.
+    match /daily_ca_weekly/{mondayIso} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     /// Paid Test Series (`test_series/{seriesId}` and its `tests` subcollection).
     /// Test docs hold only ordered question UUIDs + metadata (no answers).
     /// Public read so signed-out users can preview the catalog and free tests;

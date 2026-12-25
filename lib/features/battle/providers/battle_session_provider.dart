@@ -394,9 +394,9 @@ class BattleSessionController extends StateNotifier<BattleSessionUiState> {
     }
   }
 
-  Future<void> toggleFlag() async {
+  Future<bool> toggleFlag() async {
     final current = state.battleSession;
-    if (current == null) return;
+    if (current == null) return false;
     final q = current.baseSession.questions[state.currentIndex];
     final next = !q.flagged;
     try {
@@ -414,7 +414,10 @@ class BattleSessionController extends StateNotifier<BattleSessionUiState> {
         ),
         clearError: true,
       );
-    } catch (_) {}
+      return next;
+    } catch (_) {
+      return q.flagged;
+    }
   }
 
   Future<void> markAbandoned() async {

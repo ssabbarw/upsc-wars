@@ -79,8 +79,10 @@ class TodayHubData {
   final int streak;
   final int fullDaysThisWeek;
 
-  String? get paperDateIso =>
-      paperDate == null ? null : DailyCaSchedule.formatIsoDate(paperDate!);
+  String? get paperDateIso {
+    if (paperDate == null) return null;
+    return DailyCaSchedule.paperIdForContentDate(paperDate!);
+  }
 
   /// Last night's War before 6 AM; tonight's War the rest of the hub day.
   DailyWarDoc? hubWarDoc(DateTime istNow) =>
@@ -129,7 +131,13 @@ final todayHubProvider = Provider.autoDispose<TodayHubData>((ref) {
       ref.watch(caShotsRemoteEnabledProvider).asData?.value ?? false;
   final minDate = ref.watch(dailyCaCalendarMinDateProvider).asData?.value;
 
-  var paperDate = caEnabled ? DailyCaSchedule.paperQuizContentDate() : null;
+  final livePaperId = caEnabled ? DailyCaSchedule.paperQuizPaperId() : null;
+  DateTime? paperDate;
+  if (livePaperId != null) {
+    paperDate = DailyCaSchedule.isWeeklyPaperId(livePaperId)
+        ? DailyCaSchedule.mondayFromWeeklyPaperId(livePaperId)
+        : DailyCaSchedule.parseIsoDate(livePaperId);
+  }
   if (paperDate != null &&
       minDate != null &&
       !DailyCaSchedule.isOnOrAfterMinDate(paperDate, minDate)) {
@@ -140,9 +148,10 @@ final todayHubProvider = Provider.autoDispose<TodayHubData>((ref) {
       : const AsyncValue<bool>.data(false);
   final paperLive = paperDate != null && (liveAsync.asData?.value ?? false);
   final paperChecking = paperDate != null && liveAsync.isLoading;
-  final paperIso = paperDate == null
+  final paperIso = paperDate == null || livePaperId == null
       ? null
-      : DailyCaSchedule.formatIsoDate(paperDate);
+      : livePaperId;
+  ref.watch(dailyCaCompletionEpochProvider);
   final paperCompleted = paperIso == null
       ? false
       : ref.watch(dailyCaDayCompletedProvider(paperIso)).asData?.value ?? false;

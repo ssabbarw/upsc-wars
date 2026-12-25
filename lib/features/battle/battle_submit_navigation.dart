@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'package:upsc_wars/core/responsive/app_breakpoints.dart';
 import 'package:upsc_wars/core/theme/app_radius.dart';
 import 'package:upsc_wars/core/theme/app_spacing.dart';
 import 'package:upsc_wars/core/theme/app_text_styles.dart';
@@ -110,6 +111,76 @@ Future<_BattleSubmitChoice?> _showBattleSubmitConfirmationSheet(
   final scheme = Theme.of(context).colorScheme;
   final isDark = Theme.of(context).brightness == Brightness.dark;
 
+  Widget choices(BuildContext ctx) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      AppSpacing.md,
+      AppSpacing.lg,
+      AppSpacing.lg,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          ctx.l10n.bsnTitle,
+          style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          opponentStillPlaying ? ctx.l10n.bsnBodyWatch : ctx.l10n.bsnBodyPlain,
+          style: AppTextStyles.bodyMd().copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        TextButton(
+          onPressed: () =>
+              Navigator.pop(ctx, _BattleSubmitChoice.continueBattle),
+          child: Text(ctx.l10n.bsnContinue),
+        ),
+        if (opponentStillPlaying) ...[
+          const SizedBox(height: AppSpacing.xs),
+          OutlinedButton(
+            onPressed: () =>
+                Navigator.pop(ctx, _BattleSubmitChoice.watchAndExit),
+            child: Text(ctx.l10n.bsnWatch),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, _BattleSubmitChoice.submitOnly),
+          child: Text(ctx.l10n.bsnSeeResults),
+        ),
+      ],
+    ),
+  );
+
+  final surface = isDark ? scheme.surfaceContainerHigh : scheme.surface;
+  final shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadius.xl),
+    side: BorderSide(
+      color: scheme.outline.withValues(alpha: isDark ? 0.35 : 0.18),
+    ),
+  );
+
+  if (context.isTabletDevice) {
+    return showDialog<_BattleSubmitChoice>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: surface,
+        shape: shape,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: choices(ctx),
+        ),
+      ),
+    );
+  }
+
   return showModalBottomSheet<_BattleSubmitChoice>(
     context: context,
     isScrollControlled: true,
@@ -125,64 +196,11 @@ Future<_BattleSubmitChoice?> _showBattleSubmitConfirmationSheet(
           top: AppSpacing.sm,
         ),
         child: Material(
-          color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
+          color: surface,
           elevation: 2,
           shadowColor: scheme.shadow.withValues(alpha: isDark ? 0.35 : 0.12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            side: BorderSide(
-              color: scheme.outline.withValues(alpha: isDark ? 0.35 : 0.18),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.lg,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  ctx.l10n.bsnTitle,
-                  style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  opponentStillPlaying
-                      ? ctx.l10n.bsnBodyWatch
-                      : ctx.l10n.bsnBodyPlain,
-                  style: AppTextStyles.bodyMd().copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pop(ctx, _BattleSubmitChoice.continueBattle),
-                  child: Text(ctx.l10n.bsnContinue),
-                ),
-                if (opponentStillPlaying) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  OutlinedButton(
-                    onPressed: () =>
-                        Navigator.pop(ctx, _BattleSubmitChoice.watchAndExit),
-                    child: Text(ctx.l10n.bsnWatch),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-                FilledButton(
-                  onPressed: () =>
-                      Navigator.pop(ctx, _BattleSubmitChoice.submitOnly),
-                  child: Text(ctx.l10n.bsnSeeResults),
-                ),
-              ],
-            ),
-          ),
+          shape: shape,
+          child: choices(ctx),
         ),
       );
     },

@@ -8,11 +8,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'app/upsc_wars_app.dart';
 import 'core/crashlytics/crashlytics_provider_observer.dart';
+import 'core/debug/app_logging.dart';
 import 'core/debug/upsc_wars_trace.dart';
 import 'core/responsive/orientation_policy.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  configureAppLogging();
 
   // Never fetch fonts over the network at runtime.
   GoogleFonts.config.allowRuntimeFetching = false;

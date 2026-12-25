@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -19,12 +20,16 @@ class PracticeSnapshotCard extends StatelessWidget {
     required this.insights,
     this.ctaLabel,
     this.onCta,
+    this.stackedHeader = false,
   });
 
   final PracticeScopeProgress progress;
   final AsyncValue<PracticeSubjectInsights> insights;
   final String? ctaLabel;
   final VoidCallback? onCta;
+
+  /// When true, the accuracy ring sits above the breakdown.
+  final bool stackedHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -52,36 +57,58 @@ class PracticeSnapshotCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _AccuracyRing(
+                Builder(
+                  builder: (context) {
+                    final ring = _AccuracyRing(
                       progress: accuracy == null ? 0 : accuracy / 100,
                       label: accuracy == null ? '—' : '${accuracy.round()}%',
                       caption: context.l10n.practiceSnapshotAccuracy,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: !hasAnswers
-                          ? Text(
-                              context.l10n.practiceSnapshotEmpty,
+                      size:
+                          AppBreakpoints.isTabletSize(
+                            MediaQuery.sizeOf(context),
+                          )
+                          ? 112
+                          : 92,
+                    );
+                    final detail = !hasAnswers
+                        ? Text(
+                            context.l10n.practiceSnapshotEmpty,
+                            textAlign: stackedHeader
+                                ? TextAlign.center
+                                : TextAlign.start,
+                            style: AppTextStyles.bodySm().copyWith(
+                              color: scheme.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          )
+                        : insights.when(
+                            loading: () => const _LensSkeleton(),
+                            error: (_, _) => Text(
+                              context.l10n.practiceInsightsFailed,
                               style: AppTextStyles.bodySm().copyWith(
                                 color: scheme.onSurfaceVariant,
-                                height: 1.4,
                               ),
-                            )
-                          : insights.when(
-                              loading: () => const _LensSkeleton(),
-                              error: (_, _) => Text(
-                                context.l10n.practiceInsightsFailed,
-                                style: AppTextStyles.bodySm().copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              data: (data) => _LensStack(insights: data),
                             ),
-                    ),
-                  ],
+                            data: (data) => _LensStack(insights: data),
+                          );
+                    if (stackedHeader) {
+                      return Column(
+                        children: [
+                          ring,
+                          const SizedBox(height: AppSpacing.md),
+                          detail,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        ring,
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: detail),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
@@ -334,19 +361,21 @@ class _AccuracyRing extends StatelessWidget {
     required this.progress,
     required this.label,
     required this.caption,
+    this.size = 92,
   });
 
   final double progress;
   final String label;
   final String caption;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
-      width: 92,
-      height: 92,
+      width: size,
+      height: size,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: progress.clamp(0, 1)),
         duration: const Duration(milliseconds: 700),

@@ -63,9 +63,12 @@ Future<void> startDailyCaTest({
       ),
     );
     if (!context.mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     await context.push('/test/$sessionId');
+    container.invalidate(dailyCaDayCompletedProvider(isoDate));
+    container.invalidate(dailyCaLatestAttemptProvider);
+    container.read(dailyCaCompletionEpochProvider.notifier).bump();
     if (!context.mounted) return;
-    ref.invalidate(dailyCaDayCompletedProvider(isoDate));
     onFinished?.call();
   } catch (e, st) {
     if (!context.mounted) return;

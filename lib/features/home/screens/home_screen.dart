@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import '../../../core/providers/app_bootstrap.dart';
 import '../../../core/providers/kill_switch_provider.dart';
 import '../../../core/providers/prelims_date_provider.dart';
 import '../../../core/providers/prefs_provider.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../practice_tests/providers/practice_catalog_provider.dart';
 import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -35,6 +37,7 @@ import '../../daily_war/providers/daily_war_providers.dart';
 import '../../practice_tests/widgets/practice_season_notice.dart';
 import '../widgets/revision_test_cards.dart';
 import '../widgets/today_queue_strip.dart';
+import '../providers/home_pyq_hero_provider.dart';
 import '../providers/today_hub_provider.dart';
 import '../providers/today_hero_intent_provider.dart';
 import '../domain/daily_streak_service.dart';
@@ -48,23 +51,17 @@ import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
 import 'explained_videos_screen.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
+import '../../../shared/widgets/push_denied_banner.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../../../shared/widgets/subject_icon.dart';
 import '../widgets/activation_journey_card.dart';
-import '../widgets/understand_upsc_wars_sheet.dart';
-import '../widgets/daily_ca_home_card.dart';
+import '../widgets/home_hero_pager.dart';
 import '../widgets/home_practice_section.dart';
 import '../providers/home_practice_providers.dart';
 import '../providers/notice_board_provider.dart';
 import '../widgets/data_restore_banner.dart';
 import '../widgets/notice_board_section.dart';
 import '../../../l10n/l10n.dart';
-
-bool _explainerSheetShownThisLaunch = false;
-
-/// Video version the auto-opened explainer sheet was watched to completion
-/// for; [_RightNowSection] consumes it to run the tick → demo handoff.
-final _autoSheetWatchedVersion = ValueNotifier<int?>(null);
 
 class HomeScreen extends HookConsumerWidget {
   const HomeScreen({super.key, this.heroSlot});
@@ -121,6 +118,11 @@ class HomeScreen extends HookConsumerWidget {
         ref.invalidate(dailyDrillProvider);
         ref.invalidate(homeContinueSessionProvider);
         ref.invalidate(homeActivationJourneyProvider);
+        ref.invalidate(todayHubProvider);
+        ref.invalidate(dailyCaDayCompletedProvider);
+        ref.invalidate(dailyCaLatestAttemptProvider);
+        ref.invalidate(homePyqHeroDoneProvider);
+        ref.read(dailyCaCompletionEpochProvider.notifier).bump();
       });
       return null;
     }, [onHomeRoute]);
@@ -156,23 +158,6 @@ class HomeScreen extends HookConsumerWidget {
               barrierDismissible: false,
               confirmLabel: context.l10n.commonContinue,
             );
-          }
-        }
-        if (isPostOnboardingArrival &&
-            !_explainerSheetShownThisLaunch &&
-            context.mounted) {
-          final payload = await ref.read(homePageVideoVisibleProvider.future);
-          if (payload != null && context.mounted) {
-            _explainerSheetShownThisLaunch = true;
-            final watched = await showUnderstandUpscWarsSheet(
-              context,
-              video: payload.primaryVideo,
-              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-              source: 'auto_onboarding',
-              videoVersion: payload.version,
-            );
-            if (watched) _autoSheetWatchedVersion.value = payload.version;
-            return;
           }
         }
         if (!context.mounted) return;
@@ -214,6 +199,81 @@ class HomeScreen extends HookConsumerWidget {
       context.push('/profile');
     }
 
+    final avatarButton = Material(
+      color: AppColors.transparent,
+      child: InkWell(
+        onTap: openProfile,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: !accountSignedIn
+                ? scheme.surfaceContainerLow
+                : avatarColors.bg,
+            shape: BoxShape.circle,
+            border: Border.all(color: borderColor, width: 0.5),
+          ),
+          child: !accountSignedIn
+              ? Icon(
+                  Icons.person_outline,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                )
+              : Builder(
+                  builder: (context) {
+                    final photo = AppConstants.customProfilePhotoUrl(
+                      user!.photoURL,
+                    );
+                    if (photo.isEmpty) {
+                      return Center(
+                        child: Text(
+                          avatarInitials,
+                          style: AppTextStyles.label().copyWith(
+                            color: avatarColors.fg,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      );
+                    }
+                    return ClipOval(
+                      child: CachedNetworkImage(
+                        imageUrl: photo,
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.cover,
+                        memCacheWidth:
+                            (36 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                        fadeInDuration: Duration.zero,
+                        fadeOutDuration: Duration.zero,
+                        errorWidget: (context, url, error) => Center(
+                          child: Text(
+                            avatarInitials,
+                            style: AppTextStyles.label().copyWith(
+                              color: avatarColors.fg,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ),
+    );
+
+    // Wide tablets in landscape get a two-column top section (Today's CA
+    // hero beside a countdown + Continue stack). Phones and portrait
+    // tablets keep the single-column list. Keyed on the shortest side so
+    // rotating a tablet doesn't flip the layout mid-scroll.
+    final size = MediaQuery.sizeOf(context);
+    final isTabletLandscape =
+        size.shortestSide >= AppBreakpoints.tablet &&
+        size.width > size.height &&
+        size.width >= AppBreakpoints.largeTablet;
+
     // Back is handled once for the whole shell in `_AppShell`; a listener here
     // would sit inside an [IndexedStack] branch that stays mounted and compete
     // with the visible tab's own handler.
@@ -244,10 +304,10 @@ class HomeScreen extends HookConsumerWidget {
                     : const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
+                padding: EdgeInsets.fromLTRB(
+                  isTabletLandscape ? AppSpacing.xxl : AppSpacing.lg,
                   AppSpacing.xs,
-                  AppSpacing.lg,
+                  isTabletLandscape ? AppSpacing.xxl : AppSpacing.lg,
                   AppSpacing.lg,
                 ),
                 children: [
@@ -280,161 +340,123 @@ class HomeScreen extends HookConsumerWidget {
                         ),
                       ),
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Material(
-                        color: AppColors.transparent,
-                        child: InkWell(
-                          onTap: openProfile,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            margin: const EdgeInsets.only(right: AppSpacing.sm),
-                            decoration: BoxDecoration(
-                              color: !accountSignedIn
-                                  ? scheme.surfaceContainerLow
-                                  : avatarColors.bg,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: borderColor,
-                                width: 0.5,
-                              ),
-                            ),
-                            child: !accountSignedIn
-                                ? Icon(
-                                    Icons.person_outline,
-                                    size: 18,
-                                    color: scheme.onSurfaceVariant,
-                                  )
-                                : Builder(
-                                    builder: (context) {
-                                      final photo =
-                                          AppConstants.customProfilePhotoUrl(
-                                            user!.photoURL,
-                                          );
-                                      if (photo.isEmpty) {
-                                        return Center(
-                                          child: Text(
-                                            avatarInitials,
-                                            style: AppTextStyles.label()
+                  if (isTabletLandscape)
+                    _TabletHomeHeader(
+                      title: safeName.isNotEmpty
+                          ? context.l10n.homeGreetingNamed(
+                              userName.split(' ').first,
+                            )
+                          : context.l10n.homeGreetingGeneric,
+                      subtitle: greeting,
+                      borderColor: borderColor,
+                      avatar: avatarButton,
+                      onOpenProfile: openProfile,
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: avatarButton,
+                        ),
+                        Expanded(
+                          child: Material(
+                            color: AppColors.transparent,
+                            child: InkWell(
+                              onTap: openProfile,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.xs,
+                                ),
+                                child: Consumer(
+                                  builder: (context, ref, _) {
+                                    final journey = ref
+                                        .watch(homeActivationJourneyProvider)
+                                        .asData
+                                        ?.value;
+                                    final journeyActive =
+                                        journey?.shouldShowChecklist ?? false;
+                                    final firstName = userName.split(' ').first;
+                                    final title = journeyActive
+                                        ? (firstName.toLowerCase() == 'aspirant'
+                                              ? context.l10n.homeGreetingGeneric
+                                              : context.l10n.homeGreetingNamed(
+                                                  firstName,
+                                                ))
+                                        : greeting;
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          style: AppTextStyles.h2().copyWith(
+                                            color: scheme.onSurface,
+                                          ),
+                                        ),
+                                        if (!journeyActive)
+                                          Text(
+                                            userName,
+                                            style: AppTextStyles.bodySm()
                                                 .copyWith(
-                                                  color: avatarColors.fg,
-                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      scheme.onSurfaceVariant,
                                                 ),
                                           ),
-                                        );
-                                      }
-                                      return ClipOval(
-                                        child: CachedNetworkImage(
-                                          imageUrl: photo,
-                                          width: 36,
-                                          height: 36,
-                                          fit: BoxFit.cover,
-                                          memCacheWidth:
-                                              (36 *
-                                                      MediaQuery.devicePixelRatioOf(
-                                                        context,
-                                                      ))
-                                                  .round(),
-                                          fadeInDuration: Duration.zero,
-                                          fadeOutDuration: Duration.zero,
-                                          errorWidget: (context, url, error) =>
-                                              Center(
-                                                child: Text(
-                                                  avatarInitials,
-                                                  style: AppTextStyles.label()
-                                                      .copyWith(
-                                                        color: avatarColors.fg,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                      ),
-                                                ),
-                                              ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Material(
-                          color: AppColors.transparent,
-                          child: InkWell(
-                            onTap: openProfile,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.xs,
-                              ),
-                              child: Consumer(
-                                builder: (context, ref, _) {
-                                  final journey = ref
-                                      .watch(homeActivationJourneyProvider)
-                                      .asData
-                                      ?.value;
-                                  final journeyActive =
-                                      journey?.shouldShowChecklist ?? false;
-                                  final firstName = userName.split(' ').first;
-                                  final title = journeyActive
-                                      ? (firstName.toLowerCase() == 'aspirant'
-                                            ? context.l10n.homeGreetingGeneric
-                                            : context.l10n.homeGreetingNamed(
-                                                firstName,
-                                              ))
-                                      : greeting;
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        title,
-                                        style: AppTextStyles.h2().copyWith(
-                                          color: scheme.onSurface,
-                                        ),
-                                      ),
-                                      if (!journeyActive)
-                                        Text(
-                                          userName,
-                                          style: AppTextStyles.bodySm()
-                                              .copyWith(
-                                                color: scheme.onSurfaceVariant,
-                                              ),
-                                        ),
-                                    ],
-                                  );
-                                },
+                                      ],
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      NoticeBoardBellButton(borderColor: borderColor),
-                      EnHiLanguageToggle(
-                        language: watchAppLanguage(ref),
-                        borderColor: borderColor,
-                        onChanged: (lang) =>
-                            unawaited(switchAppLanguage(context, ref, lang)),
-                      ),
-                    ],
+                        NoticeBoardBellButton(borderColor: borderColor),
+                        EnHiLanguageToggle(
+                          language: watchAppLanguage(ref),
+                          borderColor: borderColor,
+                          onChanged: (lang) =>
+                              unawaited(switchAppLanguage(context, ref, lang)),
+                        ),
+                      ],
+                    ),
+                  SizedBox(
+                    height: isTabletLandscape ? AppSpacing.xl : AppSpacing.md,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  const PrelimsCountdownCard(),
-                  const SizedBox(height: AppSpacing.md),
-                  const SoftUpdateBanner(),
-                  const DataRestoreBanner(),
-                  const DailyCaHomeCard(),
-                  HomeContinueCard(borderColor: borderColor),
-                  const SizedBox(height: AppSpacing.md),
-                  _RightNowSection(borderColor: borderColor),
+                  if (isTabletLandscape) ...[
+                    const SoftUpdateBanner(),
+                    const DataRestoreBanner(),
+                    const PushDeniedBanner(compact: true),
+                    _TabletTopRow(borderColor: borderColor),
+                    const SizedBox(height: AppSpacing.lg),
+                    _RightNowSection(borderColor: borderColor),
+                  ] else ...[
+                    const PrelimsCountdownCard(),
+                    const SizedBox(height: AppSpacing.md),
+                    const SoftUpdateBanner(),
+                    const DataRestoreBanner(),
+                    const PushDeniedBanner(compact: true),
+                    const HomeHeroPager(),
+                    HomeContinueCard(borderColor: borderColor),
+                    const SizedBox(height: AppSpacing.md),
+                    _RightNowSection(borderColor: borderColor),
+                  ],
                   _PracticeUnit(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.lg),
                   const TodayQueueStrip(),
                   const RevisionTestCards(),
                   _MoreExplainerVideosCta(borderColor: borderColor),
-                  NoticeBoardHomeSection(borderColor: borderColor),
+                  if (size.shortestSide >= AppBreakpoints.tablet)
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: NoticeBoardHomeSection(borderColor: borderColor),
+                      ),
+                    )
+                  else
+                    NoticeBoardHomeSection(borderColor: borderColor),
                   const PracticeSeasonNotice(),
                   const SizedBox(height: AppSpacing.sm),
                 ],
@@ -481,8 +503,201 @@ class HomeScreen extends HookConsumerWidget {
   }
 }
 
+/// Tablet landscape header: greeting on the left; countdown pill, streak,
+/// notice bell, language toggle and avatar on the right.
+class _TabletHomeHeader extends ConsumerWidget {
+  const _TabletHomeHeader({
+    required this.title,
+    required this.subtitle,
+    required this.borderColor,
+    required this.avatar,
+    required this.onOpenProfile,
+  });
+
+  final String title;
+  final String subtitle;
+  final Color borderColor;
+  final Widget avatar;
+  final VoidCallback onOpenProfile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final streak = ref.watch(todayHubProvider).streak;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: AppColors.transparent,
+              child: InkWell(
+                onTap: onOpenProfile,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.h1().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: AppTextStyles.bodySm().copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          const PrelimsCountdownCard(compact: true),
+          if (streak > 0) ...[
+            const SizedBox(width: AppSpacing.md),
+            _HeaderStreakChip(days: streak),
+          ],
+          const SizedBox(width: AppSpacing.md),
+          NoticeBoardBellButton(borderColor: borderColor),
+          EnHiLanguageToggle(
+            language: watchAppLanguage(ref),
+            borderColor: borderColor,
+            onChanged: (lang) =>
+                unawaited(switchAppLanguage(context, ref, lang)),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          avatar,
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderStreakChip extends StatelessWidget {
+  const _HeaderStreakChip({required this.days});
+
+  final int days;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.warningBgDark : AppColors.warningBg,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.local_fire_department_rounded,
+            size: 16,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            context.l10n.dcaHomeStreak(days),
+            style: AppTextStyles.label().copyWith(
+              color: isDark ? AppColors.warning : AppColors.warningText,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tablet landscape: Today's CA hero beside the Continue card. Either side
+/// takes the full width when the other has nothing to show.
+class _TabletTopRow extends HookConsumerWidget {
+  const _TabletTopRow({required this.borderColor});
+
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final caEnabled = ref.watch(todayHubProvider).caEnabled;
+    final continueHit = ref.watch(homeContinueSessionProvider).asData?.value;
+    final hasContinue = continueHit != null;
+    final language = watchAppLanguage(ref);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final heroHeight = useState<double?>(null);
+    final continueHeight = useState<double?>(null);
+
+    useEffect(
+      () {
+        heroHeight.value = null;
+        continueHeight.value = null;
+        return null;
+      },
+      [
+        language,
+        textScale,
+        continueHit?.session.id,
+        continueHit?.done,
+        continueHit?.total,
+      ],
+    );
+
+    final matchedHeight =
+        heroHeight.value != null && continueHeight.value != null
+        ? math.max(heroHeight.value!, continueHeight.value!)
+        : null;
+
+    final ca = HomeHeroPager(
+      showStreak: false,
+      minCardHeight: matchedHeight,
+      onNaturalCardHeight: (height) {
+        if (heroHeight.value != height) heroHeight.value = height;
+      },
+    );
+    final cont = HomeContinueCard(
+      borderColor: borderColor,
+      prominent: true,
+      height: matchedHeight,
+      onNaturalHeight: (height) {
+        if (continueHeight.value != height) continueHeight.value = height;
+      },
+    );
+    if (caEnabled && hasContinue) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 5, child: ca),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(flex: 3, child: cont),
+        ],
+      );
+    }
+    if (caEnabled) return ca;
+    if (hasContinue) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: cont,
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}
+
 /// Home onboarding tips: explainer video (when configured) or the dismissible
-/// demo START HERE card (when no explainer video is configured).
+/// demo card (when no explainer video is configured).
 class _RightNowSection extends ConsumerStatefulWidget {
   const _RightNowSection({required this.borderColor});
 
@@ -511,19 +726,10 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       parent: _collapseController,
       curve: Curves.easeInOutCubic,
     );
-    _autoSheetWatchedVersion.addListener(_onAutoSheetWatched);
-  }
-
-  void _onAutoSheetWatched() {
-    final version = _autoSheetWatchedVersion.value;
-    if (version == null) return;
-    _autoSheetWatchedVersion.value = null;
-    _startVideoCompletionCelebration(version, celebrate: true);
   }
 
   @override
   void dispose() {
-    _autoSheetWatchedVersion.removeListener(_onAutoSheetWatched);
     _retireDelayTimer?.cancel();
     _collapseController.dispose();
     super.dispose();
@@ -660,37 +866,64 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
               child: Column(
                 key: ValueKey(videoVisible ? 'video' : 'demo'),
                 crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
                           context.l10n.homeRightNowTitle,
                           style: AppTextStyles.h2().copyWith(
                             color: scheme.onSurface,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        if (videoVisible)
-                          HomePageVideoBanner(
-                            borderColor: widget.borderColor,
-                            onWatchedAndReturned:
-                                _startVideoCompletionCelebration,
-                          )
-                        else if (demoVisible && journey != null)
-                          ActivationJourneyCard(
-                            state: journey,
-                            onDismiss: () => unawaited(
-                              showDemoDismissPitchSheet(context, ref),
-                            ),
-                          )
-                        else if (softDemoVisible)
-                          SoftDemoRow(
-                            borderColor: widget.borderColor,
-                            onDismiss: () => unawaited(
-                              showDemoDismissPitchSheet(context, ref),
-                            ),
-                          ),
-                      ],
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          final videoPayload = visibleVideo;
+                          if (videoVisible && videoPayload != null) {
+                            unawaited(
+                              HomePageVideoBanner.confirmDismiss(
+                                context,
+                                ref,
+                                payload: videoPayload,
+                                onWatchedAndReturned:
+                                    _startVideoCompletionCelebration,
+                              ),
+                            );
+                            return;
+                          }
+                          unawaited(showDemoDismissPitchSheet(context, ref));
+                        },
+                        tooltip: context.l10n.commonDismiss,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (videoVisible)
+                    HomePageVideoBanner(
+                      borderColor: widget.borderColor,
+                      showCloseButton: false,
+                      onWatchedAndReturned: _startVideoCompletionCelebration,
+                    )
+                  else if ((demoVisible || softDemoVisible) && journey != null)
+                    ActivationJourneyCard(
+                      state: journey,
+                      showCloseButton: false,
                     ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1053,33 +1286,54 @@ class _PyqYearCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitleRow(
-          title: context.l10n.homePyqByYear,
-          onViewAll: () => _showAll(context),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          clipBehavior: Clip.none,
-          child: Row(
-            children: [
-              for (var i = 0; i < years.length; i++) ...[
-                if (i != 0) const SizedBox(width: AppSpacing.sm),
-                _PyqYearCard(
-                  year: years[i],
-                  icon: _icons[i % _icons.length],
-                  accent: _accents[i % _accents.length],
-                  onTap: () => context.push('/pyq-year/${years[i]}'),
+    const cardW = 118.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Wide rows (landscape tablets) distribute the cards to fill the
+        // width instead of leaving dead space after the last year.
+        final fillRow =
+            constraints.maxWidth >=
+            years.length * cardW + (years.length - 1) * AppSpacing.sm;
+        Widget yearCard(int i) => _PyqYearCard(
+          year: years[i],
+          icon: _icons[i % _icons.length],
+          accent: _accents[i % _accents.length],
+          onTap: () => context.push('/pyq-year/${years[i]}'),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionTitleRow(
+              title: context.l10n.homePyqByYear,
+              onViewAll: () => _showAll(context),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (fillRow)
+              Row(
+                children: [
+                  for (var i = 0; i < years.length; i++) ...[
+                    if (i != 0) const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: yearCard(i)),
+                  ],
+                ],
+              )
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                clipBehavior: Clip.none,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < years.length; i++) ...[
+                      if (i != 0) const SizedBox(width: AppSpacing.sm),
+                      SizedBox(width: cardW, child: yearCard(i)),
+                    ],
+                  ],
                 ),
-              ],
-            ],
-          ),
-        ),
-      ],
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1109,7 +1363,6 @@ class _PyqYearCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Ink(
-          width: 118,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.md,

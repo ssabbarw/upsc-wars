@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../l10n/l10n.dart';
 import '../providers/test_session_provider.dart';
+import 'explanation_blink_button.dart';
 
 /// Optional confidence toggles under the selected option after the attempt is
 /// scored (exam immediately, learning once the explanation is shown). Tap a tier
@@ -27,6 +28,7 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
     this.reviewSessionId,
     this.onReviewConfidenceSaved,
     this.interactionLocked = false,
+    this.allowCurrentAffairs = false,
   }) : assert(
          (liveSessionId != null) != (reviewSessionId != null),
          'Provide exactly one of liveSessionId or reviewSessionId',
@@ -45,11 +47,15 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
   /// are disabled so the first rating stays final for that attempt.
   final bool interactionLocked;
 
+  /// Demo diagnostic still asks confidence on current-affairs questions.
+  final bool allowCurrentAffairs;
+
   final TestQuestion question;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (question.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
+    if (!allowCurrentAffairs &&
+        question.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
       return const SizedBox.shrink();
     }
     final prefs = ref.watch(prefsServiceProvider).value;
@@ -144,22 +150,6 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
                     onTap: () => toggle(AnswerConfidence.somewhatSure),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _TierToggle(
-                    label: 'Pure guess',
-                    maxLines: 2,
-                    selected: question.confidence == AnswerConfidence.guessing,
-                    accent: AppColors.info,
-                    onSurface: AppColors.onPrimary,
-                    labelUnselected: isDark
-                        ? AppColors.infoTextDark
-                        : AppColors.infoText,
-                    isDark: isDark,
-                    enabled: !interactionLocked,
-                    onTap: () => toggle(AnswerConfidence.guessing),
-                  ),
-                ),
               ],
             ),
           ),
@@ -180,9 +170,12 @@ class PendingConfidenceStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final l10n = context.l10n;
 
     void pick(String tier) {
+      ExplanationBlink.markLearned(
+        ref,
+        target: ExplanationBlinkTarget.confidenceHint,
+      );
       ref
           .read(testSessionProvider(sessionId).notifier)
           .submitConfidenceForPending(tier);
@@ -221,20 +214,15 @@ class PendingConfidenceStrip extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.testHowSure,
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-              height: 1.25,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            l10n.testHowSureInlineBody,
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.25,
+          ExplanationBlink(
+            target: ExplanationBlinkTarget.confidenceHint,
+            child: Text(
+              context.l10n.testConfidenceToSeeExplanation,
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -259,16 +247,27 @@ class PendingConfidenceStrip extends ConsumerWidget {
                   AppColors.warningText,
                   AppColors.warningTextDark,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                tier(
-                  AnswerConfidence.guessing,
-                  'Pure guess',
-                  AppColors.info,
-                  AppColors.onPrimary,
-                  AppColors.infoText,
-                  AppColors.infoTextDark,
-                ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () {
+                ExplanationBlink.markLearned(
+                  ref,
+                  target: ExplanationBlinkTarget.confidenceHint,
+                );
+                ref
+                    .read(testSessionProvider(sessionId).notifier)
+                    .skipConfidenceAndShowExplanation();
+              },
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: scheme.onSurfaceVariant,
+              ),
+              child: Text(context.l10n.testSkipAndShowExplanation),
             ),
           ),
         ],

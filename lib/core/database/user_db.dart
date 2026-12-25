@@ -640,12 +640,14 @@ class QuestionsDao extends DatabaseAccessor<UserDatabase>
   Future<List<Question>> getUnseenFirstRandomMixed({
     required int limit,
     required Set<String> attemptedQuestionUuids,
+    bool excludeCurrentAffairs = false,
   }) async {
     if (limit <= 0) return const [];
     final unseenUuids = await _randomQuestionUuidsMixed(
       limit: limit,
       attemptedQuestionUuids: attemptedQuestionUuids,
       preferUnseen: true,
+      excludeCurrentAffairs: excludeCurrentAffairs,
     );
     if (unseenUuids.length >= limit) {
       return getByUuidsInOrder(unseenUuids.take(limit).toList());
@@ -654,6 +656,7 @@ class QuestionsDao extends DatabaseAccessor<UserDatabase>
       limit: limit - unseenUuids.length,
       attemptedQuestionUuids: attemptedQuestionUuids,
       preferUnseen: false,
+      excludeCurrentAffairs: excludeCurrentAffairs,
     );
     return getByUuidsInOrder([...unseenUuids, ...seenUuids]);
   }
@@ -792,9 +795,13 @@ class QuestionsDao extends DatabaseAccessor<UserDatabase>
     required int limit,
     required Set<String> attemptedQuestionUuids,
     required bool preferUnseen,
+    bool excludeCurrentAffairs = false,
   }) async {
     final whereParts = <String>['1 = 1'];
     final variables = <Variable<Object>>[];
+    if (excludeCurrentAffairs) {
+      whereParts.add("source_kind != 'current_affairs'");
+    }
 
     if (preferUnseen) {
       final notInClause = _notInClause(attemptedQuestionUuids);
@@ -1247,12 +1254,11 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return (row.read<int?>('c') ?? 0) > 0;
   }
 
-  /// Whether this PYQ 25-question pack has at least one completed session.
-  Future<bool> hasCompletedPyqPack({
+  /// Whether [subject] + [topic] has at least one completed session.
+  Future<bool> hasCompletedSessionTopic({
     required String subject,
-    required int packIndex,
+    required String topic,
   }) async {
-    final topic = 'pyq_25:$packIndex';
     final row = await customSelect(
       "SELECT COUNT(*) AS c FROM sessions "
       "WHERE subject = ? AND topic = ? AND status = 'completed'",
@@ -1260,6 +1266,17 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
       readsFrom: {sessions},
     ).getSingle();
     return (row.read<int?>('c') ?? 0) > 0;
+  }
+
+  /// Whether this PYQ 25-question pack has at least one completed session.
+  Future<bool> hasCompletedPyqPack({
+    required String subject,
+    required int packIndex,
+  }) async {
+    return hasCompletedSessionTopic(
+      subject: subject,
+      topic: 'pyq_25:$packIndex',
+    );
   }
 
   /// Whether a home revision-queue session was completed in the hub window.
@@ -1420,7 +1437,8 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     final rows = await customSelect(
       "SELECT DISTINCT topic FROM sessions "
       "WHERE subject = ? AND status = 'completed' "
-      "AND topic IS NOT NULL AND topic >= ? AND topic <= ?",
+      "AND topic IS NOT NULL AND ("
+      "(topic >= ? AND topic <= ?) OR topic LIKE 'weekly-%')",
       variables: [
         Variable.withString(QuestionSourceConstants.dailyCaSessionSubject),
         Variable.withString(startInclusive),
@@ -1430,7 +1448,8 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     ).get();
     return {
       for (final row in rows)
-        if (_isIsoDate(row.read<String?>('topic'))) row.read<String>('topic'),
+        if (_isDailyCaPaperId(row.read<String?>('topic')))
+          row.read<String>('topic'),
     };
   }
 }
@@ -1438,6 +1457,12 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
 bool _isIsoDate(String? value) {
   if (value == null || value.length != 10) return false;
   return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value);
+}
+
+bool _isDailyCaPaperId(String? value) {
+  if (_isIsoDate(value)) return true;
+  if (value == null) return false;
+  return RegExp(r'^weekly-\d{4}-\d{2}-\d{2}$').hasMatch(value);
 }
 
 @DriftAccessor(tables: [QuestionAttemptRecords, Sessions])

@@ -22,6 +22,7 @@ import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/utils/youtube_thumb_cache.dart';
 import '../../../shared/widgets/explainer_home_flight.dart';
 import '../../../shared/widgets/explainer_video_player_screen.dart';
+import '../../../shared/widgets/free_app_flash_line.dart';
 
 /// First-run "Understand UPSC Wars" sheet with the explainer video.
 ///
@@ -33,7 +34,7 @@ Future<bool> showUnderstandUpscWarsSheet(
   required ExplainerVideoItem video,
   required bool isHindi,
   bool fromHomeCard = false,
-  String source = 'auto_onboarding',
+  String source = 'home_card',
   int videoVersion = 0,
 }) {
   final done = Completer<bool>();
@@ -140,7 +141,7 @@ class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
     required this.video,
     required this.isHindi,
     this.fromHomeCard = false,
-    this.source = 'auto_onboarding',
+    this.source = 'home_card',
     this.videoVersion = 0,
     required this.onDone,
   });
@@ -253,7 +254,8 @@ class _UnderstandUpscWarsSheetState
       if (c.value.aspectRatio > 0) {
         _cachedAspectRatios[url] = c.value.aspectRatio;
       }
-      // Muted autoplay on auto-open; sound on when explicitly tapped from Home.
+      // Home-card opens start with sound. Mute only if this sheet was opened
+      // without [fromHomeCard].
       await c.setVolume(_muted ? 0 : 1);
       setState(() => _initialized = true);
       await c.play();
@@ -892,26 +894,26 @@ class _UnderstandUpscWarsSheetState
                                 left: 0,
                                 right: 0,
                                 bottom: 0,
-                                child: AnimatedOpacity(
-                                  opacity: _showControls ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: IgnorePointer(
-                                    ignoring: !_showControls,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(18),
-                                      child: _SheetVideoControls(
-                                        copy: _copy,
-                                        controller: c,
-                                        onTogglePlayPause: () =>
-                                            unawaited(_togglePlayPause()),
-                                        onBack10: () => unawaited(
-                                          _seekBy(const Duration(seconds: -10)),
-                                        ),
-                                        onForward10: () => unawaited(
-                                          _seekBy(const Duration(seconds: 10)),
-                                        ),
-                                      ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(18),
+                                  child: _SheetVideoControls(
+                                    copy: _copy,
+                                    controller: c,
+                                    onTogglePlayPause: () =>
+                                        unawaited(_togglePlayPause()),
+                                    onBack10: () => unawaited(
+                                      _seekBy(const Duration(seconds: -10)),
                                     ),
+                                    onForward10: () => unawaited(
+                                      _seekBy(const Duration(seconds: 10)),
+                                    ),
+                                    onScrubStart: () {
+                                      _hideControlsTimer?.cancel();
+                                      if (!_showControls) {
+                                        setState(() => _showControls = true);
+                                      }
+                                    },
+                                    onScrubEnd: _scheduleHideControls,
                                   ),
                                 ),
                               ),
@@ -920,6 +922,13 @@ class _UnderstandUpscWarsSheetState
                       },
                     ),
                   ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                FreeAppFlashLine(
+                  isHindi: widget.isHindi,
+                  color: isDark
+                      ? AppColors.primaryLight
+                      : AppColors.primaryDark,
                 ),
                 if (_ended) ...[
                   const SizedBox(height: AppSpacing.sm),
@@ -1045,30 +1054,11 @@ class _UnderstandUpscWarsSheetState
           Positioned(
             left: 0,
             right: 0,
-            bottom: _showControls ? 112 : AppSpacing.lg,
+            bottom: 112,
             child: Center(
               child: _TapForSoundPill(
                 label: _copy.tapForSound,
                 onTap: () => unawaited(_onVideoTap()),
-              ),
-            ),
-          ),
-        if (!_ended && !_showControls)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SizedBox(
-              height: 3,
-              child: VideoProgressIndicator(
-                c,
-                allowScrubbing: false,
-                padding: EdgeInsets.zero,
-                colors: VideoProgressColors(
-                  playedColor: AppColors.primary,
-                  bufferedColor: Colors.white.withValues(alpha: 0.3),
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                ),
               ),
             ),
           ),
@@ -1482,6 +1472,8 @@ class _SheetVideoControls extends StatefulWidget {
     required this.onTogglePlayPause,
     required this.onBack10,
     required this.onForward10,
+    required this.onScrubStart,
+    required this.onScrubEnd,
   });
 
   final _SheetCopy copy;
@@ -1489,6 +1481,8 @@ class _SheetVideoControls extends StatefulWidget {
   final VoidCallback onTogglePlayPause;
   final VoidCallback onBack10;
   final VoidCallback onForward10;
+  final VoidCallback onScrubStart;
+  final VoidCallback onScrubEnd;
 
   @override
   State<_SheetVideoControls> createState() => _SheetVideoControlsState();
@@ -1574,8 +1568,10 @@ class _SheetVideoControlsState extends State<_SheetVideoControls> {
                             value: currentMs,
                             min: 0,
                             max: maxMs,
-                            onChangeStart: (val) =>
-                                setState(() => _dragMs = val),
+                            onChangeStart: (val) {
+                              widget.onScrubStart();
+                              setState(() => _dragMs = val);
+                            },
                             onChanged: (val) => setState(() => _dragMs = val),
                             onChangeEnd: (val) {
                               setState(() => _dragMs = null);
@@ -1584,6 +1580,7 @@ class _SheetVideoControlsState extends State<_SheetVideoControls> {
                                   Duration(milliseconds: val.round()),
                                 ),
                               );
+                              widget.onScrubEnd();
                             },
                           ),
                         ),

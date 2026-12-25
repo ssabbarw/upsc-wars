@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../data/fomo_pulse_cloud_service.dart';
 import '../domain/fomo_pulse_models.dart';
+import '../fomo_pulse_constants.dart';
 
 final fomoPulseCloudServiceProvider = Provider<FomoPulseCloudService>(
   (ref) => FomoPulseCloudService(),
@@ -35,8 +37,12 @@ final fomoPulseDetailProvider = AsyncNotifierProvider.autoDispose
     );
 
 class FomoPulseHistoryNotifier extends AsyncNotifier<FomoPulseHistoryData> {
+  QueryDocumentSnapshot<Map<String, dynamic>>? _cursor;
+  bool _loadMoreInFlight = false;
+
   @override
   Future<FomoPulseHistoryData> build() async {
+    _cursor = null;
     final repo = ref.read(fomoPulseRepositoryProvider);
     return repo.loadHistory(
       onStale: (cached) {
@@ -55,10 +61,58 @@ class FomoPulseHistoryNotifier extends AsyncNotifier<FomoPulseHistoryData> {
     }
     try {
       final fresh = await repo.refreshHistory(mergeAttemptsFrom: previous);
+      _cursor = null;
       if (ref.mounted) state = AsyncData(fresh);
     } catch (e, st) {
       if (previous != null) return;
       if (ref.mounted) state = AsyncError(e, st);
+    }
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null ||
+        !current.hasMore ||
+        _loadMoreInFlight ||
+        state.isLoading) {
+      return;
+    }
+    _loadMoreInFlight = true;
+    try {
+      final repo = ref.read(fomoPulseRepositoryProvider);
+      final lastSentAt = current.pulses.isEmpty
+          ? null
+          : current.pulses.last.sentAt;
+      final page = await repo.fetchPulsePage(
+        startAfter: _cursor,
+        startAfterSentAt: _cursor == null ? lastSentAt : null,
+      );
+      if (page.pulses.isEmpty) {
+        if (ref.mounted) {
+          state = AsyncData((
+            pulses: current.pulses,
+            attempts: current.attempts,
+            hasMore: false,
+          ));
+        }
+        return;
+      }
+      _cursor = page.lastDoc;
+      final seen = {for (final p in current.pulses) p.pulseId};
+      final appended = [
+        ...current.pulses,
+        for (final p in page.pulses)
+          if (!seen.contains(p.pulseId)) p,
+      ];
+      if (ref.mounted) {
+        state = AsyncData((
+          pulses: appended,
+          attempts: current.attempts,
+          hasMore: page.pulses.length >= FomoPulseConstants.historyPageSize,
+        ));
+      }
+    } finally {
+      _loadMoreInFlight = false;
     }
   }
 }

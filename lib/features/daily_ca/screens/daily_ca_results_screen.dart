@@ -84,7 +84,10 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           final uid = user?.uid;
           final displayName = user?.displayName?.trim();
 
-          if (!ranksOn || !accountSignedIn || uid == null) {
+          if (!ranksOn ||
+              !accountSignedIn ||
+              uid == null ||
+              iso.startsWith('weekly-')) {
             syncState.value = _SyncState.ready;
             return;
           }
@@ -269,6 +272,19 @@ class _ReadyBody extends StatelessWidget {
             ),
           ),
           child: Text(context.l10n.dcaReviewAnswers),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton(
+          onPressed: () => context.go('/'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            foregroundColor: Theme.of(context).colorScheme.onSurface,
+            side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+          ),
+          child: Text(context.l10n.resultsBackToHome),
         ),
       ],
     );

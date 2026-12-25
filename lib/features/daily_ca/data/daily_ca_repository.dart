@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/database/question_bank_upsert.dart';
 import '../../../core/database/user_db.dart';
 import '../../../core/services/anonymous_auth_service.dart';
+import '../domain/daily_ca_schedule.dart';
 import 'daily_ca_firestore.dart';
 
 class DailyCaDayDocument {
@@ -74,8 +77,15 @@ class DailyCaRepository {
         message.contains('Missing or insufficient permissions');
   }
 
-  /// Loads one day's MCQs from Firestore at `daily_mcqs/{year}/{month}/{day}`.
+  static String _weeklyCacheKey(String paperId) =>
+      'daily_ca_weekly_uuids_$paperId';
+
+  /// Loads one day's MCQs from Firestore at `daily_mcqs/{year}/{month}/{day}`,
+  /// or a Monday revision paper from `daily_ca_weekly/{monday}`.
   Future<DailyCaDayDocument?> fetchDay(String isoDate) async {
+    if (DailyCaSchedule.isWeeklyPaperId(isoDate)) {
+      return _fetchWeekly(isoDate);
+    }
     final path = DailyCaFirestore.pathForDate(isoDate);
     _log('Fetching $path for $isoDate');
     try {
@@ -136,6 +146,9 @@ class DailyCaRepository {
   /// Anonymous auth is attached when the project has it, then the read is
   /// retried. A saved copy on the device is used if the network read fails.
   Future<List<String>> ensureCachedForDate(String isoDate) async {
+    if (DailyCaSchedule.isWeeklyPaperId(isoDate)) {
+      return _ensureWeeklyCached(isoDate);
+    }
     final path = DailyCaFirestore.pathForDate(isoDate);
     await AnonymousAuthService.ensureSignedIn();
     try {
@@ -186,6 +199,92 @@ class DailyCaRepository {
   Future<List<String>> _localUuids(String isoDate) async {
     final local = await _db.questionsDao.getCurrentAffairsByDate(isoDate);
     return local.map((q) => q.uuid).toList();
+  }
+
+  Future<DailyCaDayDocument?> _fetchWeekly(String paperId) async {
+    final monday = DailyCaSchedule.mondayFromWeeklyPaperId(paperId);
+    if (monday == null) return null;
+    final mondayIso = DailyCaSchedule.formatIsoDate(monday);
+    final path = '${DailyCaFirestore.weeklyCollection}/$mondayIso';
+    _log('Fetching $path for $paperId');
+    try {
+      final snap = await DailyCaFirestore.weeklyDoc(mondayIso).get();
+      if (!snap.exists) {
+        _log('No document at $path');
+        return null;
+      }
+      final data = snap.data();
+      if (data == null) return null;
+      final questionMaps = _coerceQuestionMaps(data['questions']);
+      if (questionMaps.isEmpty) return null;
+      final questions = questionMaps.map(_normalizeQuestionMap).toList();
+      final meta = data['metadata'];
+      final countFromMeta = meta is Map ? meta['question_count'] : null;
+      final count = countFromMeta is int ? countFromMeta : questions.length;
+      return DailyCaDayDocument(
+        date: paperId,
+        firestorePath: path,
+        questionCount: count,
+        questions: questions,
+      );
+    } on FirebaseException catch (e, st) {
+      _log(
+        'Firestore error at $path: code=${e.code} message=${e.message}',
+        stackTrace: st,
+      );
+      if (_isPermissionDenied(e)) {
+        throw DailyCaPermissionDeniedException(paperId, firestorePath: path);
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<String>> _ensureWeeklyCached(String paperId) async {
+    await AnonymousAuthService.ensureSignedIn();
+    try {
+      final doc = await fetchDay(paperId);
+      if (doc != null) {
+        final uuids = <String>[];
+        for (final map in doc.questions) {
+          final meta = map['meta'];
+          final sourceDate = meta is Map
+              ? (meta['source_date']?.toString() ?? '')
+              : '';
+          final dayUuids = await _upsert.upsertCurrentAffairsDocument(
+            sourceDate: sourceDate.isEmpty ? paperId : sourceDate,
+            questionMaps: [map],
+          );
+          uuids.addAll(dayUuids);
+        }
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_weeklyCacheKey(paperId), jsonEncode(uuids));
+        return uuids;
+      }
+    } on DailyCaPermissionDeniedException {
+      await AnonymousAuthService.ensureSignedIn();
+    } catch (e, st) {
+      _log('Failed to load weekly CA $paperId: $e', stackTrace: st);
+    }
+    final cached = await _localWeeklyUuids(paperId);
+    if (cached.isNotEmpty) return cached;
+    throw DailyCaNotAvailableException(
+      paperId,
+      firestorePath:
+          '${DailyCaFirestore.weeklyCollection}/${DailyCaSchedule.mondayFromWeeklyPaperId(paperId) ?? paperId}',
+    );
+  }
+
+  Future<List<String>> _localWeeklyUuids(String paperId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_weeklyCacheKey(paperId));
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+    } on Object {
+      return const [];
+    }
   }
 
   /// Canonical `{ uuid, meta, shared, en, hi }` or legacy `{ shared, en, hi }`.
