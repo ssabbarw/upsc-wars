@@ -442,7 +442,28 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeSubjects => 'Subjects';
 
   @override
-  String get homePyqByYear => 'PYQ by year';
+  String get homePyqByYear => 'Solved PYQs';
+
+  @override
+  String get homePyqHeroEyebrow => 'PRELIMS PYQs';
+
+  @override
+  String get homePyqHeroTitle => 'UPSC Wars में solved PYQs हैं';
+
+  @override
+  String get homePyqHeroBody => 'Solutions और rich explanations';
+
+  @override
+  String get homePyqHeroCta => 'कुछ solutions पढ़ें';
+
+  @override
+  String get homePyqHeroFooter => '2025 · पहले 10 सवाल';
+
+  @override
+  String get homePyqHeroReviewTitle => 'Solved PYQs';
+
+  @override
+  String get homePyqHeroReviewProgress => '2025 · पहले 10';
 
   @override
   String get homeQuestionsYouSaved => 'आपके सेव किए हुए सवाल';

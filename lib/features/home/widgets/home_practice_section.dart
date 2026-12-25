@@ -29,6 +29,8 @@ class HomeContinueCard extends ConsumerWidget {
     super.key,
     required this.borderColor,
     this.prominent = false,
+    this.height,
+    this.onNaturalHeight,
   });
 
   final Color borderColor;
@@ -36,6 +38,12 @@ class HomeContinueCard extends ConsumerWidget {
   /// Tall card with a Resume button that fills its parent's height (tablet
   /// landscape, beside the Daily CA hero). Default is the slim list row.
   final bool prominent;
+
+  /// When set, the prominent card uses this height.
+  final double? height;
+
+  /// Natural prominent-card height, before any matched-height stretch.
+  final ValueChanged<double>? onNaturalHeight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +65,9 @@ class HomeContinueCard extends ConsumerWidget {
     final label = continueSessionLabel(s.subject, s.topic, s.practiceTestId);
 
     if (prominent) {
-      return Container(
+      final fillHeight = height != null;
+      final card = Container(
+        height: height,
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
           color: scheme.surface,
@@ -65,6 +75,7 @@ class HomeContinueCard extends ConsumerWidget {
           border: Border.all(color: borderColor, width: 0.5),
         ),
         child: Column(
+          mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -122,7 +133,7 @@ class HomeContinueCard extends ConsumerWidget {
                 color: AppColors.primary,
               ),
             ),
-            const Spacer(),
+            if (fillHeight) const Spacer(),
             const SizedBox(height: AppSpacing.lg),
             SizedBox(
               height: 44,
@@ -156,6 +167,8 @@ class HomeContinueCard extends ConsumerWidget {
           ],
         ),
       );
+      if (onNaturalHeight == null || fillHeight) return card;
+      return _MeasureContinueHeight(onChange: onNaturalHeight!, child: card);
     }
 
     return Padding(
@@ -896,5 +909,31 @@ class _TopicRowSkeleton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _MeasureContinueHeight extends StatefulWidget {
+  const _MeasureContinueHeight({required this.onChange, required this.child});
+
+  final ValueChanged<double> onChange;
+  final Widget child;
+
+  @override
+  State<_MeasureContinueHeight> createState() => _MeasureContinueHeightState();
+}
+
+class _MeasureContinueHeightState extends State<_MeasureContinueHeight> {
+  double? _oldHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final height = context.size?.height;
+      if (height == null || height <= 0 || height == _oldHeight) return;
+      _oldHeight = height;
+      widget.onChange(height);
+    });
+    return widget.child;
   }
 }

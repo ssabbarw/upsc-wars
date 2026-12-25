@@ -761,8 +761,50 @@ abstract class AppLocalizations {
   /// No description provided for @homePyqByYear.
   ///
   /// In en, this message translates to:
-  /// **'PYQ by year'**
+  /// **'Solved PYQs'**
   String get homePyqByYear;
+
+  /// No description provided for @homePyqHeroEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'PRELIMS PYQs'**
+  String get homePyqHeroEyebrow;
+
+  /// No description provided for @homePyqHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'UPSC Wars has solved PYQs'**
+  String get homePyqHeroTitle;
+
+  /// No description provided for @homePyqHeroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Solutions and rich explanations'**
+  String get homePyqHeroBody;
+
+  /// No description provided for @homePyqHeroCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Read a few solutions'**
+  String get homePyqHeroCta;
+
+  /// No description provided for @homePyqHeroFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'2025 · first 10 questions'**
+  String get homePyqHeroFooter;
+
+  /// No description provided for @homePyqHeroReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved PYQs'**
+  String get homePyqHeroReviewTitle;
+
+  /// No description provided for @homePyqHeroReviewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'2025 · first 10'**
+  String get homePyqHeroReviewProgress;
 
   /// No description provided for @homeQuestionsYouSaved.
   ///

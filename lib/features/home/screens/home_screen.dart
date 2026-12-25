@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +37,7 @@ import '../../daily_war/providers/daily_war_providers.dart';
 import '../../practice_tests/widgets/practice_season_notice.dart';
 import '../widgets/revision_test_cards.dart';
 import '../widgets/today_queue_strip.dart';
+import '../providers/home_pyq_hero_provider.dart';
 import '../providers/today_hub_provider.dart';
 import '../providers/today_hero_intent_provider.dart';
 import '../domain/daily_streak_service.dart';
@@ -53,7 +55,7 @@ import '../../../shared/widgets/push_denied_banner.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../../../shared/widgets/subject_icon.dart';
 import '../widgets/activation_journey_card.dart';
-import '../widgets/daily_ca_home_card.dart';
+import '../widgets/home_hero_pager.dart';
 import '../widgets/home_practice_section.dart';
 import '../providers/home_practice_providers.dart';
 import '../providers/notice_board_provider.dart';
@@ -116,6 +118,10 @@ class HomeScreen extends HookConsumerWidget {
         ref.invalidate(dailyDrillProvider);
         ref.invalidate(homeContinueSessionProvider);
         ref.invalidate(homeActivationJourneyProvider);
+        ref.invalidate(todayHubProvider);
+        ref.invalidate(dailyCaDayCompletedProvider);
+        ref.invalidate(dailyCaLatestAttemptProvider);
+        ref.invalidate(homePyqHeroDoneProvider);
       });
       return null;
     }, [onHomeRoute]);
@@ -431,7 +437,7 @@ class HomeScreen extends HookConsumerWidget {
                     const SoftUpdateBanner(),
                     const DataRestoreBanner(),
                     const PushDeniedBanner(compact: true),
-                    const DailyCaHomeCard(),
+                    const HomeHeroPager(),
                     HomeContinueCard(borderColor: borderColor),
                     const SizedBox(height: AppSpacing.md),
                     _RightNowSection(borderColor: borderColor),
@@ -618,7 +624,7 @@ class _HeaderStreakChip extends StatelessWidget {
 
 /// Tablet landscape: Today's CA hero beside the Continue card. Either side
 /// takes the full width when the other has nothing to show.
-class _TabletTopRow extends ConsumerWidget {
+class _TabletTopRow extends HookConsumerWidget {
   const _TabletTopRow({required this.borderColor});
 
   final Color borderColor;
@@ -626,20 +632,56 @@ class _TabletTopRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final caEnabled = ref.watch(todayHubProvider).caEnabled;
-    final hasContinue =
-        ref.watch(homeContinueSessionProvider).asData?.value != null;
-    const ca = DailyCaHomeCard(showStreak: false);
-    final cont = HomeContinueCard(borderColor: borderColor, prominent: true);
+    final continueHit = ref.watch(homeContinueSessionProvider).asData?.value;
+    final hasContinue = continueHit != null;
+    final language = watchAppLanguage(ref);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final heroHeight = useState<double?>(null);
+    final continueHeight = useState<double?>(null);
+
+    useEffect(
+      () {
+        heroHeight.value = null;
+        continueHeight.value = null;
+        return null;
+      },
+      [
+        language,
+        textScale,
+        continueHit?.session.id,
+        continueHit?.done,
+        continueHit?.total,
+      ],
+    );
+
+    final matchedHeight =
+        heroHeight.value != null && continueHeight.value != null
+        ? math.max(heroHeight.value!, continueHeight.value!)
+        : null;
+
+    final ca = HomeHeroPager(
+      showStreak: false,
+      minCardHeight: matchedHeight,
+      onNaturalCardHeight: (height) {
+        if (heroHeight.value != height) heroHeight.value = height;
+      },
+    );
+    final cont = HomeContinueCard(
+      borderColor: borderColor,
+      prominent: true,
+      height: matchedHeight,
+      onNaturalHeight: (height) {
+        if (continueHeight.value != height) continueHeight.value = height;
+      },
+    );
     if (caEnabled && hasContinue) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Expanded(flex: 5, child: ca),
-            const SizedBox(width: AppSpacing.lg),
-            Expanded(flex: 3, child: cont),
-          ],
-        ),
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 5, child: ca),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(flex: 3, child: cont),
+        ],
       );
     }
     if (caEnabled) return ca;

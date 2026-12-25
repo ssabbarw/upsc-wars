@@ -266,6 +266,10 @@ abstract final class PrefKeys {
   /// JSON list of [DailyRitualIds] the user has opened at least once.
   static const dailyRitualsOpenedIdsV1 = 'daily_rituals_opened_ids_v1';
 
+  /// Home PYQ hero: user opened the first 10 solved 2025 PYQ explanations.
+  static const homePyqHeroExplanationsOpenedV1 =
+      'home_pyq_hero_explanations_opened_v1';
+
   /// Last [ReleaseVersion] string the user dismissed on the soft-update banner.
   static const softUpdateDismissedVersionV1 =
       'soft_update_dismissed_version_v1';
@@ -907,6 +911,11 @@ class PrefsService {
       (_p.getString(PrefKeys.softUpdateDismissedVersionV1) ?? '').trim();
   set softUpdateDismissedVersion(String v) =>
       _p.setString(PrefKeys.softUpdateDismissedVersionV1, v.trim());
+
+  bool get homePyqHeroExplanationsOpened =>
+      _p.getBool(PrefKeys.homePyqHeroExplanationsOpenedV1) ?? false;
+  set homePyqHeroExplanationsOpened(bool v) =>
+      _p.setBool(PrefKeys.homePyqHeroExplanationsOpenedV1, v);
 }
 
 @Riverpod(keepAlive: true)

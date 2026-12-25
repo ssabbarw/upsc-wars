@@ -1247,12 +1247,11 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     return (row.read<int?>('c') ?? 0) > 0;
   }
 
-  /// Whether this PYQ 25-question pack has at least one completed session.
-  Future<bool> hasCompletedPyqPack({
+  /// Whether [subject] + [topic] has at least one completed session.
+  Future<bool> hasCompletedSessionTopic({
     required String subject,
-    required int packIndex,
+    required String topic,
   }) async {
-    final topic = 'pyq_25:$packIndex';
     final row = await customSelect(
       "SELECT COUNT(*) AS c FROM sessions "
       "WHERE subject = ? AND topic = ? AND status = 'completed'",
@@ -1260,6 +1259,17 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
       readsFrom: {sessions},
     ).getSingle();
     return (row.read<int?>('c') ?? 0) > 0;
+  }
+
+  /// Whether this PYQ 25-question pack has at least one completed session.
+  Future<bool> hasCompletedPyqPack({
+    required String subject,
+    required int packIndex,
+  }) async {
+    return hasCompletedSessionTopic(
+      subject: subject,
+      topic: 'pyq_25:$packIndex',
+    );
   }
 
   /// Whether a home revision-queue session was completed in the hub window.
