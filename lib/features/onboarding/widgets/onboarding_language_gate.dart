@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../shared/widgets/free_app_flash_line.dart';
 import '../../mini_games/shared/revision_games_theme.dart';
 import 'onboarding_language_showcase.dart';
 
@@ -40,9 +41,24 @@ class OnboardingLanguageGate extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: RgColors.pageBg,
         body: SafeArea(
-          child: isTablet
-              ? _TabletLayout(onPick: onPick)
-              : _PhoneLayout(onPick: onPick),
+          child: Column(
+            children: [
+              Expanded(
+                child: isTablet
+                    ? _TabletLayout(onPick: onPick)
+                    : _PhoneLayout(onPick: onPick),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
+                child: FreeAppFlashLine(alternateLanguages: true),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -56,13 +72,12 @@ class _PhoneLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.xl,
         AppSpacing.xl,
-        bottom + AppSpacing.xl,
+        AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,7 +111,7 @@ class _TabletLayout extends StatelessWidget {
 
         if (landscape) {
           return Padding(
-            padding: const EdgeInsets.all(_pad),
+            padding: const EdgeInsets.fromLTRB(_pad, _pad, _pad, AppSpacing.md),
             child: Row(
               children: [
                 const Expanded(flex: 11, child: OnboardingLanguageShowcase()),
@@ -111,7 +126,12 @@ class _TabletLayout extends StatelessWidget {
         }
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(_pad, _pad * 1.5, _pad, _pad),
+          padding: const EdgeInsets.fromLTRB(
+            _pad,
+            _pad * 1.5,
+            _pad,
+            AppSpacing.md,
+          ),
           child: Column(
             children: [
               Center(child: picker),

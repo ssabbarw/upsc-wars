@@ -22,6 +22,7 @@ import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/utils/youtube_thumb_cache.dart';
 import '../../../shared/widgets/explainer_home_flight.dart';
 import '../../../shared/widgets/explainer_video_player_screen.dart';
+import '../../../shared/widgets/free_app_flash_line.dart';
 
 /// First-run "Understand UPSC Wars" sheet with the explainer video.
 ///
@@ -920,6 +921,13 @@ class _UnderstandUpscWarsSheetState
                       },
                     ),
                   ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                FreeAppFlashLine(
+                  isHindi: widget.isHindi,
+                  color: isDark
+                      ? AppColors.primaryLight
+                      : AppColors.primaryDark,
                 ),
                 if (_ended) ...[
                   const SizedBox(height: AppSpacing.sm),
