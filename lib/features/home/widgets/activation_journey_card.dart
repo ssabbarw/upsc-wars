@@ -25,12 +25,16 @@ class ActivationJourneyCard extends HookConsumerWidget {
     required this.state,
     this.onDismiss,
     this.beforeDemo,
+    this.showCloseButton = true,
   });
 
   final HomeActivationJourneyState state;
 
   /// When set (Understand section), X uses two-strike dismiss instead of snooze.
   final VoidCallback? onDismiss;
+
+  /// False when the parent section already owns the close control.
+  final bool showCloseButton;
 
   /// Optional gate run before the demo starts (e.g. explainer-video sheet).
   /// Returning `false` aborts the demo launch.
@@ -70,7 +74,8 @@ class ActivationJourneyCard extends HookConsumerWidget {
     // New big-card hero style matching the home redesign.
     final bg = isDark ? const Color(0xFF0D2818) : const Color(0xFF1B4332);
     final ctaColor = AppColors.primary;
-    final showClose = onDismiss != null || state.canSnoozeChecklist;
+    final showClose =
+        showCloseButton && (onDismiss != null || state.canSnoozeChecklist);
 
     Future<void> attemptDemo() async {
       final gate = beforeDemo;
@@ -209,10 +214,14 @@ class SoftDemoRow extends ConsumerWidget {
     required this.borderColor,
     required this.onDismiss,
     this.beforeDemo,
+    this.showCloseButton = true,
   });
 
   final Color borderColor;
   final VoidCallback onDismiss;
+
+  /// False when the parent section already owns the close control.
+  final bool showCloseButton;
 
   /// Optional gate run before the demo starts (e.g. explainer-video sheet).
   /// Returning `false` aborts the demo launch.
@@ -290,16 +299,17 @@ class SoftDemoRow extends ConsumerWidget {
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: onDismiss,
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
+              if (showCloseButton)
+                IconButton(
+                  onPressed: onDismiss,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              ),
             ],
           ),
         ),

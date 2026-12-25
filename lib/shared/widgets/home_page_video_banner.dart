@@ -37,6 +37,7 @@ class HomePageVideoBanner extends ConsumerWidget {
     super.key,
     required this.borderColor,
     this.onWatchedAndReturned,
+    this.showCloseButton = true,
   });
 
   final Color borderColor;
@@ -48,7 +49,10 @@ class HomePageVideoBanner extends ConsumerWidget {
   final void Function(int version, {required bool celebrate})?
   onWatchedAndReturned;
 
-  static void _dismiss(WidgetRef ref, int version) {
+  /// False when the parent section already owns the close control.
+  final bool showCloseButton;
+
+  static void dismiss(WidgetRef ref, int version) {
     final key = UnderstandHomeDismissKeys.video(version);
     dismissUnderstandHomeItem(
       ref,
@@ -60,6 +64,67 @@ class HomePageVideoBanner extends ConsumerWidget {
         }
       },
     );
+  }
+
+  /// Skip-confirm sheet used by the video card and the Start here header.
+  static Future<void> confirmDismiss(
+    BuildContext context,
+    WidgetRef ref, {
+    required HomePageVideoPayload payload,
+    void Function(int version, {required bool celebrate})? onWatchedAndReturned,
+  }) async {
+    Future<void> open({String source = 'home_card'}) async {
+      final isHindi = watchAppLanguage(ref) == 'hi';
+      final watched = await showUnderstandUpscWarsSheet(
+        context,
+        video: payload.primaryVideo,
+        isHindi: isHindi,
+        fromHomeCard: true,
+        source: source,
+        videoVersion: payload.version,
+      );
+      if (!context.mounted) return;
+      if (watched) {
+        onWatchedAndReturned?.call(payload.version, celebrate: true);
+      }
+    }
+
+    final lang = watchAppLanguage(ref);
+    final prefs = ref.read(prefsServiceProvider).asData?.value;
+    final currentStrikes =
+        prefs?.understandHomeDismissCount(
+          UnderstandHomeDismissKeys.video(payload.version),
+        ) ??
+        0;
+    final choice = await showSkipStoryConfirmSheet(
+      context,
+      duration: payload.primaryVideo.duration,
+    );
+    if (!context.mounted) return;
+    unawaited(
+      Analytics.track(
+        ref,
+        ExplainerSkipPromptActionEvent(
+          choice: switch (choice) {
+            SkipStoryChoice.watch => 'watch',
+            SkipStoryChoice.hide => 'skip',
+            null => 'dismissed',
+          },
+          language: lang,
+          strikeCount: choice == SkipStoryChoice.hide
+              ? currentStrikes + 1
+              : currentStrikes,
+        ),
+      ),
+    );
+    switch (choice) {
+      case SkipStoryChoice.watch:
+        await open(source: 'skip_prompt_recovery');
+      case SkipStoryChoice.hide:
+        dismiss(ref, payload.version);
+      case null:
+        break;
+    }
   }
 
   @override
@@ -87,53 +152,22 @@ class HomePageVideoBanner extends ConsumerWidget {
           }
         }
 
-        Future<void> confirmDismiss() async {
-          final lang = watchAppLanguage(ref);
-          final prefs = ref.read(prefsServiceProvider).asData?.value;
-          final currentStrikes =
-              prefs?.understandHomeDismissCount(
-                UnderstandHomeDismissKeys.video(payload.version),
-              ) ??
-              0;
-          final choice = await showSkipStoryConfirmSheet(
-            context,
-            duration: payload.primaryVideo.duration,
-          );
-          if (!context.mounted) return;
-          unawaited(
-            Analytics.track(
-              ref,
-              ExplainerSkipPromptActionEvent(
-                choice: switch (choice) {
-                  SkipStoryChoice.watch => 'watch',
-                  SkipStoryChoice.hide => 'skip',
-                  null => 'dismissed',
-                },
-                language: lang,
-                strikeCount: choice == SkipStoryChoice.hide
-                    ? currentStrikes + 1
-                    : currentStrikes,
-              ),
-            ),
-          );
-          switch (choice) {
-            case SkipStoryChoice.watch:
-              await open(source: 'skip_prompt_recovery');
-            case SkipStoryChoice.hide:
-              _dismiss(ref, payload.version);
-            case null:
-              break;
-          }
-        }
-
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
           child: _Entrance(
             child: _VideoCard(
               payload: payload,
               borderColor: borderColor,
+              showCloseButton: showCloseButton,
               onOpen: () => unawaited(open()),
-              onDismiss: () => unawaited(confirmDismiss()),
+              onDismiss: () => unawaited(
+                confirmDismiss(
+                  context,
+                  ref,
+                  payload: payload,
+                  onWatchedAndReturned: onWatchedAndReturned,
+                ),
+              ),
             ),
           ),
         );
@@ -148,12 +182,14 @@ class _VideoCard extends HookConsumerWidget {
     required this.borderColor,
     required this.onOpen,
     required this.onDismiss,
+    required this.showCloseButton,
   });
 
   final HomePageVideoPayload payload;
   final Color borderColor;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
+  final bool showCloseButton;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -222,6 +258,7 @@ class _VideoCard extends HookConsumerWidget {
         cta: cta,
         onOpen: onOpen,
         thumb: thumb,
+        reserveCloseSpace: showCloseButton,
       ),
       HomePageVideoLayout.hero when isPortrait => _PortraitHero(
         title: title,
@@ -229,6 +266,7 @@ class _VideoCard extends HookConsumerWidget {
         cta: cta,
         onOpen: onOpen,
         thumb: thumb,
+        reserveCloseSpace: showCloseButton,
       ),
       HomePageVideoLayout.hero => _LandscapeHero(
         message: message,
@@ -255,11 +293,12 @@ class _VideoCard extends HookConsumerWidget {
           child: Stack(
             children: [
               body,
-              Positioned(
-                top: AppSpacing.sm,
-                right: AppSpacing.sm,
-                child: _DismissButton(onPressed: onDismiss),
-              ),
+              if (showCloseButton)
+                Positioned(
+                  top: AppSpacing.sm,
+                  right: AppSpacing.sm,
+                  child: _DismissButton(onPressed: onDismiss),
+                ),
             ],
           ),
         ),
@@ -336,6 +375,7 @@ class _PortraitHero extends StatelessWidget {
     required this.cta,
     required this.onOpen,
     required this.thumb,
+    required this.reserveCloseSpace,
   });
 
   final String title;
@@ -343,6 +383,7 @@ class _PortraitHero extends StatelessWidget {
   final String cta;
   final VoidCallback onOpen;
   final _ThumbBuilder thumb;
+  final bool reserveCloseSpace;
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +416,9 @@ class _PortraitHero extends StatelessWidget {
                 const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.lg),
+                    padding: EdgeInsets.only(
+                      right: reserveCloseSpace ? AppSpacing.lg : 0,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,6 +470,7 @@ class _CompactLayout extends StatelessWidget {
     required this.cta,
     required this.onOpen,
     required this.thumb,
+    required this.reserveCloseSpace,
   });
 
   final bool isPortrait;
@@ -434,6 +478,7 @@ class _CompactLayout extends StatelessWidget {
   final String cta;
   final VoidCallback onOpen;
   final _ThumbBuilder thumb;
+  final bool reserveCloseSpace;
 
   @override
   Widget build(BuildContext context) {
@@ -463,10 +508,10 @@ class _CompactLayout extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   AppSpacing.md,
                   AppSpacing.md,
-                  AppSpacing.xxl,
+                  reserveCloseSpace ? AppSpacing.xxl : AppSpacing.md,
                   AppSpacing.md,
                 ),
                 child: Column(

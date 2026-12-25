@@ -11320,8 +11320,14 @@ abstract class AppLocalizations {
   /// No description provided for @homeRightNowTitle.
   ///
   /// In en, this message translates to:
-  /// **'Understand UPSC Wars'**
+  /// **'Start here'**
   String get homeRightNowTitle;
+
+  /// No description provided for @explainedVideosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand UPSC Wars'**
+  String get explainedVideosTitle;
 
   /// No description provided for @todayQueueTitle.
   ///
@@ -11449,17 +11455,47 @@ abstract class AppLocalizations {
   /// **'TODAY\'S CURRENT AFFAIRS'**
   String get dcaHomeEyebrow;
 
+  /// No description provided for @dcaHomeBasedOnNews.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on {date} news'**
+  String dcaHomeBasedOnNews(String date);
+
+  /// No description provided for @dcaHomeBasedOnLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on last week\'s news'**
+  String get dcaHomeBasedOnLastWeek;
+
+  /// No description provided for @dcaHomeCurrentAffairsPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Affairs'**
+  String get dcaHomeCurrentAffairsPhrase;
+
   /// No description provided for @dcaHomeLiveTitle.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s paper is live'**
+  /// **'Today\'s Current Affairs test is live'**
   String get dcaHomeLiveTitle;
+
+  /// No description provided for @dcaHomeWeeklyLiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly Current Affairs revision test'**
+  String get dcaHomeWeeklyLiveTitle;
 
   /// No description provided for @dcaHomeMeta.
   ///
   /// In en, this message translates to:
-  /// **'5–10 MCQs · ~5 min'**
+  /// **'10 MCQs ~10 mins'**
   String get dcaHomeMeta;
+
+  /// No description provided for @dcaHomeLiveMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'10 MCQs from {date} news ~10 mins'**
+  String dcaHomeLiveMeta(String date);
 
   /// No description provided for @dcaHomeLiveFor.
   ///
@@ -11470,7 +11506,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeStart.
   ///
   /// In en, this message translates to:
-  /// **'Start'**
+  /// **'Start test'**
   String get dcaHomeStart;
 
   /// No description provided for @dcaHomeDoneTitle.
@@ -11482,13 +11518,13 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeDoneTitleNoScore.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s paper'**
+  /// **'Today\'s Current Affairs test'**
   String get dcaHomeDoneTitleNoScore;
 
   /// No description provided for @dcaHomeNextIn.
   ///
   /// In en, this message translates to:
-  /// **'Next paper in {time}'**
+  /// **'Next test in {time}'**
   String dcaHomeNextIn(String time);
 
   /// No description provided for @dcaHomeSeeRank.
@@ -11572,7 +11608,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeNextOpens.
   ///
   /// In en, this message translates to:
-  /// **'Next paper opens at 6 AM'**
+  /// **'Next test opens at 6 AM'**
   String get dcaHomeNextOpens;
 
   /// No description provided for @dcaHomeOpensIn.
@@ -11584,13 +11620,13 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeSundayBody.
   ///
   /// In en, this message translates to:
-  /// **'Saturday\'s paper opens Sunday at 6 AM.'**
+  /// **'Saturday\'s test opens Sunday at 6 AM.'**
   String get dcaHomeSundayBody;
 
   /// No description provided for @dcaHomePreparingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s paper is on its way'**
+  /// **'Today\'s Current Affairs test is on its way'**
   String get dcaHomePreparingTitle;
 
   /// No description provided for @dcaHomePreparingBody.
@@ -11608,7 +11644,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomePastPapers.
   ///
   /// In en, this message translates to:
-  /// **'Practice past papers'**
+  /// **'Practice past tests'**
   String get dcaHomePastPapers;
 
   /// No description provided for @dcaHomeLeaderboardLink.

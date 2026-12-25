@@ -654,7 +654,7 @@ class _TabletTopRow extends ConsumerWidget {
 }
 
 /// Home onboarding tips: explainer video (when configured) or the dismissible
-/// demo START HERE card (when no explainer video is configured).
+/// demo card (when no explainer video is configured).
 class _RightNowSection extends ConsumerStatefulWidget {
   const _RightNowSection({required this.borderColor});
 
@@ -824,28 +824,65 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
                 key: ValueKey(videoVisible ? 'video' : 'demo'),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    context.l10n.homeRightNowTitle,
-                    style: AppTextStyles.h2().copyWith(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.l10n.homeRightNowTitle,
+                          style: AppTextStyles.h2().copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          final videoPayload = visibleVideo;
+                          if (videoVisible && videoPayload != null) {
+                            unawaited(
+                              HomePageVideoBanner.confirmDismiss(
+                                context,
+                                ref,
+                                payload: videoPayload,
+                                onWatchedAndReturned:
+                                    _startVideoCompletionCelebration,
+                              ),
+                            );
+                            return;
+                          }
+                          unawaited(showDemoDismissPitchSheet(context, ref));
+                        },
+                        tooltip: context.l10n.commonDismiss,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.md),
                   if (videoVisible)
                     HomePageVideoBanner(
                       borderColor: widget.borderColor,
+                      showCloseButton: false,
                       onWatchedAndReturned: _startVideoCompletionCelebration,
                     )
                   else if (demoVisible && journey != null)
                     ActivationJourneyCard(
                       state: journey,
-                      onDismiss: () =>
-                          unawaited(showDemoDismissPitchSheet(context, ref)),
+                      showCloseButton: false,
                     )
                   else if (softDemoVisible)
                     SoftDemoRow(
                       borderColor: widget.borderColor,
+                      showCloseButton: false,
                       onDismiss: () =>
                           unawaited(showDemoDismissPitchSheet(context, ref)),
                     ),

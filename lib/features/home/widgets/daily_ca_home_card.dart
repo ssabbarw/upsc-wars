@@ -31,9 +31,9 @@ enum _CardState { live, done, preparing, closed }
 
 /// Today's Daily CA on Home: one tap from here to question 1.
 ///
-/// Live: start the paper. Done: score, then rank and answers. Before 6 AM, on
-/// Sunday, or while the paper is late: when the next one opens, plus
-/// yesterday's paper so the card is never a dead end.
+/// Live: start the test. Done: score, then rank and answers. Before 6 AM, on
+/// Sunday, or while the test is late: when the next one opens, plus
+/// yesterday's test so the card is never a dead end.
 class DailyCaHomeCard extends HookConsumerWidget {
   const DailyCaHomeCard({super.key, this.showStreak = true});
 
@@ -165,26 +165,35 @@ class DailyCaHomeCard extends HookConsumerWidget {
     final String body;
     final String cta;
     final VoidCallback? onCta;
+    final isWeekly =
+        paperIso != null && DailyCaSchedule.isWeeklyPaperId(paperIso);
+    final String eyebrow;
+    if (isWeekly) {
+      eyebrow = l10n.dcaHomeBasedOnLastWeek;
+    } else if (paperIso != null) {
+      final newsDay = DateFormat(
+        'd MMM',
+        Localizations.localeOf(context).toString(),
+      ).format(DateTime.parse(paperIso));
+      eyebrow = l10n.dcaHomeBasedOnNews(newsDay);
+    } else {
+      eyebrow = l10n.dcaHomeEyebrow;
+    }
+
     switch (state) {
       case _CardState.live:
-        title = l10n.dcaHomeLiveTitle;
-        if (DailyCaSchedule.isWeeklyPaperId(paperIso!)) {
-          body = l10n.dcaWeeklyRevisionBody;
-        } else {
-          final newsDay = DateFormat(
-            'd MMM',
-            Localizations.localeOf(context).toString(),
-          ).format(DateTime.parse(paperIso));
-          body = l10n.dcaBasedOnNews(newsDay);
-        }
+        title = isWeekly ? l10n.dcaHomeWeeklyLiveTitle : l10n.dcaHomeLiveTitle;
+        body = isWeekly ? l10n.dcaWeeklyRevisionBody : l10n.dcaHomeMeta;
         cta = l10n.dcaHomeStart;
-        onCta = () => unawaited(start(paperIso, isRevise: false));
+        onCta = () => unawaited(start(paperIso!, isRevise: false));
       case _CardState.done:
         final score = latest != null && latest.isoDate == paperIso
             ? latest
             : null;
         title = score == null
-            ? l10n.dcaHomeDoneTitleNoScore
+            ? (isWeekly
+                  ? l10n.dcaHomeWeeklyLiveTitle
+                  : l10n.dcaHomeDoneTitleNoScore)
             : l10n.dcaHomeDoneTitle(score.correct, score.questionCount);
         body = l10n.dcaHomeNextIn(untilNextLabel);
         cta = l10n.dcaHomeSeeRank;
@@ -302,6 +311,7 @@ class DailyCaHomeCard extends HookConsumerWidget {
         return _DoneReviseHeroCard(
           bg: bg,
           muted: muted,
+          eyebrow: eyebrow,
           scoreTitle: title,
           streak: showStreak ? data.streak : 0,
           caShotsEnabled: data.caShotsEnabled,
@@ -337,6 +347,7 @@ class DailyCaHomeCard extends HookConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           _DoneStrip(
+            eyebrow: eyebrow,
             title: title,
             subtitle: body,
             seeRankLabel: cta,
@@ -364,11 +375,10 @@ class DailyCaHomeCard extends HookConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  l10n.dcaHomeEyebrow,
+                  eyebrow,
                   style: AppTextStyles.caption().copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
                   ),
                 ),
               ),
@@ -387,8 +397,8 @@ class DailyCaHomeCard extends HookConsumerWidget {
                 const SizedBox(width: AppSpacing.xs),
               ],
               Expanded(
-                child: Text(
-                  title,
+                child: _CaTitleText(
+                  title: title,
                   style: AppTextStyles.h1().copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -502,6 +512,7 @@ class _DoneReviseHeroCard extends StatelessWidget {
   const _DoneReviseHeroCard({
     required this.bg,
     required this.muted,
+    required this.eyebrow,
     required this.scoreTitle,
     required this.streak,
     required this.caShotsEnabled,
@@ -512,6 +523,7 @@ class _DoneReviseHeroCard extends StatelessWidget {
 
   final Color bg;
   final Color muted;
+  final String eyebrow;
   final String scoreTitle;
   final int streak;
   final bool caShotsEnabled;
@@ -536,11 +548,10 @@ class _DoneReviseHeroCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  l10n.dcaHomeEyebrow,
+                  eyebrow,
                   style: AppTextStyles.caption().copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
                   ),
                 ),
               ),
@@ -741,6 +752,7 @@ class _NextUpHeroCard extends StatelessWidget {
 
 class _DoneStrip extends StatelessWidget {
   const _DoneStrip({
+    required this.eyebrow,
     required this.title,
     required this.subtitle,
     required this.seeRankLabel,
@@ -751,6 +763,7 @@ class _DoneStrip extends StatelessWidget {
     required this.onOpenCaShots,
   });
 
+  final String eyebrow;
   final String title;
   final String subtitle;
   final String seeRankLabel;
@@ -804,13 +817,12 @@ class _DoneStrip extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            l10n.dcaHomeEyebrow,
+                            eyebrow,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.caption().copyWith(
                               color: correctText,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 1.0,
                             ),
                           ),
                         ),
@@ -1019,6 +1031,37 @@ class _CardLink extends StatelessWidget {
           ],
           Text(label, style: AppTextStyles.labelSm().copyWith(color: color)),
           Icon(Icons.chevron_right, size: 18, color: color),
+        ],
+      ),
+    );
+  }
+}
+
+/// Headline with the localized “current affairs” phrase in a highlight color.
+class _CaTitleText extends StatelessWidget {
+  const _CaTitleText({required this.title, required this.style});
+
+  final String title;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final phrase = context.l10n.dcaHomeCurrentAffairsPhrase;
+    final index = title.toLowerCase().indexOf(phrase.toLowerCase());
+    if (index < 0) {
+      return Text(title, style: style);
+    }
+    final highlight = style.copyWith(color: AppColors.summaryOrange);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: title.substring(0, index)),
+          TextSpan(
+            text: title.substring(index, index + phrase.length),
+            style: highlight,
+          ),
+          TextSpan(text: title.substring(index + phrase.length)),
         ],
       ),
     );

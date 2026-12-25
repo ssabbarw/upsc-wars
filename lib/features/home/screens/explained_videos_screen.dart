@@ -33,7 +33,7 @@ class ExplainedVideosScreen extends ConsumerWidget {
     final payloadAsync = ref.watch(homePageVideoPayloadProvider);
     final watchedIds = ref.watch(watchedExplainerVideosProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.homeRightNowTitle)),
+      appBar: AppBar(title: Text(context.l10n.explainedVideosTitle)),
       body: SafeArea(
         child: payloadAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),

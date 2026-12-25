@@ -1922,6 +1922,7 @@ class _QuestionArea extends HookConsumerWidget {
       return null;
     }, [question.uuid]);
     final explanationKey = useMemoized(GlobalKey.new);
+    final caExplanationPromptKey = useMemoized(GlobalKey.new);
     final explanationWasVisible = useRef<bool?>(null);
     useEffect(() {
       final was = explanationWasVisible.value;
@@ -1974,6 +1975,23 @@ class _QuestionArea extends HookConsumerWidget {
       });
       return () => cancelled = true;
     }, [explanationVisible, question.uuid]);
+    useEffect(() {
+      if (mode != 'learning' ||
+          !isCurrentAffairs ||
+          !explanationVisible ||
+          caExplanationExpanded.value) {
+        return null;
+      }
+      var cancelled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          if (cancelled) return;
+          _scrollToExplanation(caExplanationPromptKey);
+        }());
+      });
+      return () => cancelled = true;
+    }, [explanationVisible, question.uuid, caExplanationExpanded.value]);
     final isHindi = uiLanguage == 'hi';
     final displayText = isHindi ? question.displayTextHi : question.displayText;
     final optionA = isHindi ? question.optionAHi : question.optionA;
@@ -2008,33 +2026,30 @@ class _QuestionArea extends HookConsumerWidget {
       ],
     );
 
+    final showCaExplanationCta =
+        mode == 'learning' &&
+        isCurrentAffairs &&
+        explanationVisible &&
+        !caExplanationExpanded.value;
+
+    void revealCaExplanation() {
+      caExplanationExpanded.value = true;
+      unawaited(
+        BattleMessagingService.noteExplanationSeen(
+          questionUuid: question.uuid,
+          source: 'learning_explanation',
+        ),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToExplanation(explanationKey);
+      });
+    }
+
     final explanationBlock = mode == 'learning'
         ? AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: !explanationVisible
+            child: !explanationVisible || showCaExplanationCta
                 ? const SizedBox.shrink()
-                : (isCurrentAffairs && !caExplanationExpanded.value)
-                ? SizedBox(
-                    key: const ValueKey('show-explanation-cta'),
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        caExplanationExpanded.value = true;
-                        unawaited(
-                          BattleMessagingService.noteExplanationSeen(
-                            questionUuid: question.uuid,
-                            source: 'learning_explanation',
-                          ),
-                        );
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          _scrollToExplanation(explanationKey);
-                        });
-                      },
-                      iconAlignment: IconAlignment.end,
-                      icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                      label: Text(context.l10n.testShowExplanation),
-                    ),
-                  )
                 : _ExplanationCard(
                     question: question,
                     uiLanguage: uiLanguage,
@@ -2074,6 +2089,12 @@ class _QuestionArea extends HookConsumerWidget {
       askConfidence:
           !shortStemTwoCol && askingConfidence && pendingOption == 'd',
       showConfidenceStrip: !shortStemTwoCol,
+      showCaExplanationPrompt:
+          !shortStemTwoCol &&
+          showCaExplanationCta &&
+          question.selectedOption?.toLowerCase() == 'd',
+      caExplanationPromptKey: caExplanationPromptKey,
+      onShowCaExplanation: revealCaExplanation,
       onTap: optionRowInteractive ? () => onSelectOption('d') : null,
     );
 
@@ -2098,6 +2119,12 @@ class _QuestionArea extends HookConsumerWidget {
           askConfidence:
               !shortStemTwoCol && askingConfidence && pendingOption == 'a',
           showConfidenceStrip: !shortStemTwoCol,
+          showCaExplanationPrompt:
+              !shortStemTwoCol &&
+              showCaExplanationCta &&
+              question.selectedOption?.toLowerCase() == 'a',
+          caExplanationPromptKey: caExplanationPromptKey,
+          onShowCaExplanation: revealCaExplanation,
           onTap: optionRowInteractive ? () => onSelectOption('a') : null,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -2119,6 +2146,12 @@ class _QuestionArea extends HookConsumerWidget {
           askConfidence:
               !shortStemTwoCol && askingConfidence && pendingOption == 'b',
           showConfidenceStrip: !shortStemTwoCol,
+          showCaExplanationPrompt:
+              !shortStemTwoCol &&
+              showCaExplanationCta &&
+              question.selectedOption?.toLowerCase() == 'b',
+          caExplanationPromptKey: caExplanationPromptKey,
+          onShowCaExplanation: revealCaExplanation,
           onTap: optionRowInteractive ? () => onSelectOption('b') : null,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -2140,6 +2173,12 @@ class _QuestionArea extends HookConsumerWidget {
           askConfidence:
               !shortStemTwoCol && askingConfidence && pendingOption == 'c',
           showConfidenceStrip: !shortStemTwoCol,
+          showCaExplanationPrompt:
+              !shortStemTwoCol &&
+              showCaExplanationCta &&
+              question.selectedOption?.toLowerCase() == 'c',
+          caExplanationPromptKey: caExplanationPromptKey,
+          onShowCaExplanation: revealCaExplanation,
           onTap: optionRowInteractive ? () => onSelectOption('c') : null,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -2227,6 +2266,9 @@ class _QuestionArea extends HookConsumerWidget {
                           question: question,
                           askConfidence:
                               askingConfidence && pendingOption != null,
+                          showCaExplanationPrompt: showCaExplanationCta,
+                          caExplanationPromptKey: caExplanationPromptKey,
+                          onShowCaExplanation: revealCaExplanation,
                         ),
                         if (explanationBlock != null) ...[
                           const SizedBox(height: AppSpacing.lg),
@@ -2349,6 +2391,9 @@ class _ShortStemOptionPad extends ConsumerWidget {
     required this.sessionId,
     required this.question,
     this.askConfidence = false,
+    this.showCaExplanationPrompt = false,
+    this.caExplanationPromptKey,
+    this.onShowCaExplanation,
   });
 
   final _OptionVisual Function(String key) visualFor;
@@ -2358,6 +2403,9 @@ class _ShortStemOptionPad extends ConsumerWidget {
   final String sessionId;
   final TestQuestion question;
   final bool askConfidence;
+  final bool showCaExplanationPrompt;
+  final Key? caExplanationPromptKey;
+  final VoidCallback? onShowCaExplanation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2470,6 +2518,15 @@ class _ShortStemOptionPad extends ConsumerWidget {
                   ),
           ),
         ],
+        if (showCaExplanationPrompt && onShowCaExplanation != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          KeyedSubtree(
+            key: caExplanationPromptKey,
+            child: _CaShowExplanationFlashButton(
+              onPressed: onShowCaExplanation!,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -2488,6 +2545,9 @@ class _OptionRow extends HookConsumerWidget {
     required this.question,
     this.askConfidence = false,
     this.showConfidenceStrip = true,
+    this.showCaExplanationPrompt = false,
+    this.caExplanationPromptKey,
+    this.onShowCaExplanation,
   });
 
   final String keyLabel;
@@ -2505,6 +2565,11 @@ class _OptionRow extends HookConsumerWidget {
 
   /// False when confidence is shown under [_ShortStemOptionPad] instead.
   final bool showConfidenceStrip;
+
+  /// Current Affairs: flashing explanation CTA under the selected option.
+  final bool showCaExplanationPrompt;
+  final Key? caExplanationPromptKey;
+  final VoidCallback? onShowCaExplanation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2587,7 +2652,8 @@ class _OptionRow extends HookConsumerWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: onTap,
-                    borderRadius: showOptionConfidenceStrip
+                    borderRadius:
+                        showOptionConfidenceStrip || showCaExplanationPrompt
                         ? const BorderRadius.vertical(
                             top: Radius.circular(AppRadius.md),
                           )
@@ -2699,8 +2765,60 @@ class _OptionRow extends HookConsumerWidget {
                     interactionLocked: learningConfidenceInteractionLocked,
                   ),
               ],
+              if (showCaExplanationPrompt && onShowCaExplanation != null) ...[
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: border.withValues(alpha: isDark ? 0.45 : 0.35),
+                ),
+                KeyedSubtree(
+                  key: caExplanationPromptKey,
+                  child: _CaShowExplanationFlashButton(
+                    onPressed: onShowCaExplanation!,
+                  ),
+                ),
+              ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CaShowExplanationFlashButton extends HookWidget {
+  const _CaShowExplanationFlashButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final blinkController = useAnimationController(
+      duration: const Duration(milliseconds: 420),
+    );
+    useEffect(() {
+      blinkController.repeat(reverse: true);
+      return null;
+    }, [blinkController]);
+    final blinkOpacity = useMemoized(
+      () => Tween<double>(begin: 0.2, end: 1.0).animate(
+        CurvedAnimation(parent: blinkController, curve: Curves.easeInOut),
+      ),
+      [blinkController],
+    );
+
+    return FadeTransition(
+      opacity: blinkOpacity,
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            foregroundColor: scheme.onSurfaceVariant,
+          ),
+          child: Text(context.l10n.testShowExplanation),
         ),
       ),
     );

@@ -6893,7 +6893,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsUnlock => 'Unlock full stats';
 
   @override
-  String get homeRightNowTitle => 'Understand UPSC Wars';
+  String get homeRightNowTitle => 'Start here';
+
+  @override
+  String get explainedVideosTitle => 'Understand UPSC Wars';
 
   @override
   String get todayQueueTitle => 'What to do today?';
@@ -6981,10 +6984,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaHomeEyebrow => 'TODAY\'S CURRENT AFFAIRS';
 
   @override
-  String get dcaHomeLiveTitle => 'Today\'s paper is live';
+  String dcaHomeBasedOnNews(String date) {
+    return 'Based on $date news';
+  }
 
   @override
-  String get dcaHomeMeta => '5–10 MCQs · ~5 min';
+  String get dcaHomeBasedOnLastWeek => 'Based on last week\'s news';
+
+  @override
+  String get dcaHomeCurrentAffairsPhrase => 'Current Affairs';
+
+  @override
+  String get dcaHomeLiveTitle => 'Today\'s Current Affairs test is live';
+
+  @override
+  String get dcaHomeWeeklyLiveTitle => 'Weekly Current Affairs revision test';
+
+  @override
+  String get dcaHomeMeta => '10 MCQs ~10 mins';
+
+  @override
+  String dcaHomeLiveMeta(String date) {
+    return '10 MCQs from $date news ~10 mins';
+  }
 
   @override
   String dcaHomeLiveFor(String time) {
@@ -6992,7 +7014,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeStart => 'Start';
+  String get dcaHomeStart => 'Start test';
 
   @override
   String dcaHomeDoneTitle(int score, int total) {
@@ -7000,11 +7022,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeDoneTitleNoScore => 'Today\'s paper';
+  String get dcaHomeDoneTitleNoScore => 'Today\'s Current Affairs test';
 
   @override
   String dcaHomeNextIn(String time) {
-    return 'Next paper in $time';
+    return 'Next test in $time';
   }
 
   @override
@@ -7053,7 +7075,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeNextOpens => 'Next paper opens at 6 AM';
+  String get dcaHomeNextOpens => 'Next test opens at 6 AM';
 
   @override
   String dcaHomeOpensIn(String time) {
@@ -7061,10 +7083,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeSundayBody => 'Saturday\'s paper opens Sunday at 6 AM.';
+  String get dcaHomeSundayBody => 'Saturday\'s test opens Sunday at 6 AM.';
 
   @override
-  String get dcaHomePreparingTitle => 'Today\'s paper is on its way';
+  String get dcaHomePreparingTitle =>
+      'Today\'s Current Affairs test is on its way';
 
   @override
   String get dcaHomePreparingBody =>
@@ -7074,7 +7097,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dcaHomeTryYesterday => 'Try yesterday\'s CA';
 
   @override
-  String get dcaHomePastPapers => 'Practice past papers';
+  String get dcaHomePastPapers => 'Practice past tests';
 
   @override
   String get dcaHomeLeaderboardLink => 'Leaderboard & past days';
