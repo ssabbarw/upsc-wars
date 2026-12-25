@@ -13,6 +13,7 @@ import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/analytics/session_analytics_derive.dart';
+import '../../../core/constants/pyq_constants.dart';
 import '../../../core/constants/question_source_constants.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/domain/errors/app_errors.dart';
@@ -32,7 +33,6 @@ import '../../../shared/widgets/reading_font_resize_button.dart';
 import '../../../shared/theme/dark_mode_toggle.dart';
 import '../../../shared/widgets/debug_correct_answer_banner.dart';
 import '../../../shared/widgets/dismissible_modal_sheet.dart';
-import '../../../shared/widgets/en_hi_language_toggle.dart';
 import '../../question_editor/widgets/question_editor_access.dart';
 import '../../../shared/widgets/selectable_copy_search_text.dart';
 import '../../../shared/widgets/side_drawer_host.dart';
@@ -45,7 +45,6 @@ import '../../practice_tests/domain/insight_improve.dart';
 import '../../push_spot_test/push_spot_test_constants.dart';
 import '../providers/test_session_provider.dart';
 import '../providers/test_session_state.dart';
-import '../widgets/demo_language_coach_overlay.dart';
 import '../widgets/exam_option_confidence_strip.dart';
 import '../widgets/test_engine_question_shimmer.dart';
 import '../../../l10n/l10n.dart';
@@ -81,6 +80,59 @@ void _openSessionResults(
   } else {
     context.go(route);
   }
+}
+
+Future<void> _showTimeOverSheet(BuildContext context) async {
+  final scheme = Theme.of(context).colorScheme;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: true,
+    enableDrag: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return DismissOnScrimTap(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: MediaQuery.paddingOf(ctx).bottom + AppSpacing.lg,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                border: Border.all(
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    context.l10n.testTimeOver,
+                    style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(context.l10n.testViewExplanation),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 Future<void> _showDemoExplanationCoachSheet(
@@ -445,6 +497,7 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
     useEffect(() {
       if (!run) return null;
       var autoSubmitDone = false;
+      var learningTimeoutInFlight = false;
       Timer? timer;
       timer = Timer.periodic(const Duration(seconds: 1), (_) async {
         final notifier = ref.read(testSessionProvider(sessionId).notifier);
@@ -454,8 +507,32 @@ class _TestEngineTimerTicker extends HookConsumerWidget {
         if (now == null || current == null) return;
 
         if (current.mode == 'learning') {
-          if (!now.explanationVisible && now.learningRemainingSecs == 0) {
-            await notifier.onLearningTimedOut();
+          final q = current.questions[now.currentIndex];
+          if (!now.explanationVisible &&
+              now.learningRemainingSecs == 0 &&
+              q.status != 'timed_out' &&
+              !learningTimeoutInFlight) {
+            learningTimeoutInFlight = true;
+            try {
+              await notifier.onLearningTimedOut();
+              if (!context.mounted) return;
+              final after = ref
+                  .read(testSessionProvider(sessionId))
+                  .asData
+                  ?.value;
+              final afterQ = after?.session?.questions[after.currentIndex];
+              if (afterQ?.status == 'timed_out' &&
+                  after?.explanationVisible != true) {
+                await _showTimeOverSheet(context);
+                if (context.mounted) {
+                  ref
+                      .read(testSessionProvider(sessionId).notifier)
+                      .revealTimedOutExplanation();
+                }
+              }
+            } finally {
+              learningTimeoutInFlight = false;
+            }
           }
         } else if (current.isTimed && current.timeLimitSecs != null) {
           final remain = current.timeLimitSecs! - now.totalElapsedSecs;
@@ -523,38 +600,6 @@ class _TestEngineLoaded extends HookConsumerWidget {
       demoCoachesResetForVisit.value = true;
     }
     final featureStartedSent = useRef(false);
-    final languageToggleKey = useMemoized(GlobalKey.new);
-    final languageCoachRequested = useRef(false);
-    useEffect(() {
-      if (languageCoachRequested.value) return null;
-      if (!isDemoSession || prefs == null) return null;
-      languageCoachRequested.value = true;
-      var cancelled = false;
-      OverlayEntry? entry;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (cancelled || !context.mounted) return;
-        if (prefs.demoLanguageCoachSeen) return;
-        prefs.demoLanguageCoachSeen = true;
-        void dismiss() {
-          final current = entry;
-          if (current == null || !current.mounted) return;
-          current.remove();
-        }
-
-        entry = OverlayEntry(
-          builder: (ctx) => DemoLanguageCoachOverlay(
-            toggleKey: languageToggleKey,
-            onDismiss: dismiss,
-          ),
-        );
-        Overlay.of(context).insert(entry!);
-      });
-      return () {
-        cancelled = true;
-        final current = entry;
-        if (current != null && current.mounted) current.remove();
-      };
-    }, [isDemoSession, prefs != null]);
     useEffect(() {
       final s = sessionForFx;
       if (s == null || featureStartedSent.value) return null;
@@ -633,8 +678,7 @@ class _TestEngineLoaded extends HookConsumerWidget {
           ).select((a) => a.asData?.value.session?.language),
         ) ??
         'en';
-    final preferredLanguage = watchAppLanguage(ref, fallback: sessionLanguage);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref, fallback: sessionLanguage);
     final showBanner = ref.watch(
       testSessionProvider(
         sessionId,
@@ -682,11 +726,6 @@ class _TestEngineLoaded extends HookConsumerWidget {
       );
     }
 
-    void onLanguageChanged(String value) {
-      uiLanguage.value = value;
-      unawaited(switchAppLanguage(context, ref, value));
-    }
-
     final bottomBar = isSingleQuestionTutorial
         ? null
         : _BottomBar(
@@ -702,16 +741,20 @@ class _TestEngineLoaded extends HookConsumerWidget {
     if (isLandscape) {
       header = _TopBar(
         sessionId: sessionId,
-        uiLanguage: uiLanguage.value,
-        languageToggleKey: languageToggleKey,
-        onLanguageChanged: onLanguageChanged,
         onBack: () => Navigator.of(context).maybePop(),
         middle: isSingleQuestionTutorial
             ? null
             : _ExamStatusLabel(sessionId: sessionId),
         trailing: isSingleQuestionTutorial
             ? null
-            : _SubmitTestButton(onPressed: confirmSubmit),
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _FlagButton(sessionId: sessionId),
+                  const SizedBox(width: AppSpacing.sm),
+                  _SubmitTestButton(onPressed: confirmSubmit),
+                ],
+              ),
       );
     } else {
       header = Column(
@@ -719,9 +762,6 @@ class _TestEngineLoaded extends HookConsumerWidget {
         children: [
           _TopBar(
             sessionId: sessionId,
-            uiLanguage: uiLanguage.value,
-            languageToggleKey: languageToggleKey,
-            onLanguageChanged: onLanguageChanged,
             onBack: () => Navigator.of(context).maybePop(),
           ),
           if (!isSingleQuestionTutorial)
@@ -765,7 +805,7 @@ class _TestEngineLoaded extends HookConsumerWidget {
         Expanded(
           child: _QuestionArea(
             sessionId: sessionId,
-            uiLanguage: uiLanguage.value,
+            uiLanguage: uiLanguage,
             onSelectOption: notifier.selectOption,
             twoColumn: isLandscape,
             optionsFooter: isLandscape ? bottomBar : null,
@@ -1501,19 +1541,13 @@ class _LegendItem extends HookConsumerWidget {
 class _TopBar extends HookConsumerWidget {
   const _TopBar({
     required this.sessionId,
-    required this.uiLanguage,
-    required this.onLanguageChanged,
     required this.onBack,
-    this.languageToggleKey,
     this.middle,
     this.trailing,
   });
 
   final String sessionId;
-  final String uiLanguage;
-  final ValueChanged<String> onLanguageChanged;
   final VoidCallback onBack;
-  final GlobalKey? languageToggleKey;
 
   /// Fills the space between the question counter and the actions.
   final Widget? middle;
@@ -1530,13 +1564,13 @@ class _TopBar extends HookConsumerWidget {
         final i = v.currentIndex;
         if (i < 0 || i >= s.questions.length) return null;
         final q = s.questions[i];
-        return (v.currentIndex, s.questions.length, q.flagged, q.uuid);
+        return (v.currentIndex, s.questions.length, q.uuid);
       }),
     );
 
     if (snap == null) return const SizedBox.shrink();
 
-    final (currentIndex, qLen, flagged, questionUuid) = snap;
+    final (currentIndex, qLen, questionUuid) = snap;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -1571,35 +1605,6 @@ class _TopBar extends HookConsumerWidget {
             onReturned: () =>
                 ref.read(testSessionProvider(sessionId).notifier).reload(),
           ),
-          EnHiLanguageToggle(
-            key: languageToggleKey,
-            language: uiLanguage,
-            onChanged: onLanguageChanged,
-            minHeight: 28,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          InkWell(
-            onTap: () =>
-                ref.read(testSessionProvider(sessionId).notifier).toggleFlag(),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: flagged
-                    ? (context.isDarkMode
-                          ? AppColors.warningBgDark
-                          : AppColors.warningBg)
-                    : AppColors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Icon(
-                flagged ? Icons.flag : Icons.outlined_flag,
-                size: 18,
-                color: flagged ? AppColors.warning : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
           const ReadingFontResizeButton(),
           const SizedBox(width: AppSpacing.xs),
           const _TopBarDarkModeToggle(),
@@ -1608,6 +1613,66 @@ class _TopBar extends HookConsumerWidget {
             trailing!,
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _FlagButton extends HookConsumerWidget {
+  const _FlagButton({required this.sessionId});
+
+  final String sessionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final flagged = ref.watch(
+      testSessionProvider(sessionId).select((a) {
+        final v = a.asData?.value;
+        final s = v?.session;
+        if (v == null || s == null) return false;
+        final i = v.currentIndex;
+        if (i < 0 || i >= s.questions.length) return false;
+        return s.questions[i].flagged;
+      }),
+    );
+
+    return OutlinedButton(
+      onPressed: () async {
+        final marked = await ref
+            .read(testSessionProvider(sessionId).notifier)
+            .toggleFlag();
+        if (!context.mounted || !marked) return;
+        showTopSnackBar(
+          context,
+          content: Text(
+            context.l10n.testMarkedForReview,
+            style: AppTextStyles.bodyMd().copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        );
+      },
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        backgroundColor: flagged
+            ? (context.isDarkMode
+                  ? AppColors.warningBgDark
+                  : AppColors.warningBg)
+            : null,
+        side: BorderSide(
+          color: flagged
+              ? AppColors.warning
+              : (context.isDarkMode
+                    ? AppColors.borderDark
+                    : AppColors.borderLight),
+        ),
+      ),
+      child: Icon(
+        flagged ? Icons.flag : Icons.outlined_flag,
+        size: 18,
+        color: flagged ? AppColors.warning : scheme.onSurfaceVariant,
       ),
     );
   }
@@ -1662,14 +1727,20 @@ class _TopBarTimerLabel extends HookConsumerWidget {
               0,
               1 << 30,
             );
-            return ('et', remain, remain <= 300, v.currentIndex);
+            return ('et', remain, remain <= 300, v.currentIndex, false);
           }
-          return ('eu', v.totalElapsedSecs, false, v.currentIndex);
+          return ('eu', v.totalElapsedSecs, false, v.currentIndex, false);
         }
         if (v.learningRemainingSecs < 0) {
-          return ('lr', 0, false, v.currentIndex);
+          return ('lr', 0, false, v.currentIndex, v.explanationVisible);
         }
-        return ('l', v.learningRemainingSecs, false, v.currentIndex);
+        return (
+          'l',
+          v.learningRemainingSecs,
+          false,
+          v.currentIndex,
+          v.explanationVisible,
+        );
       }),
     );
 
@@ -1710,12 +1781,38 @@ class _TopBarTimerLabel extends HookConsumerWidget {
       [pulseController],
     );
 
-    final isTimedQuestion = t != null && t.$1 == 'l' && t.$2 > 0;
+    final learningLeft = t != null && t.$1 == 'l' ? t.$2 : null;
+    final explanationVisible = t?.$5 == true;
+    final timerLive =
+        learningLeft != null && learningLeft > 0 && !explanationVisible;
+    final urgentFlash = timerLive && learningLeft <= 10;
+    final warnFlash = timerLive && learningLeft == 15;
     final currentIndex = t?.$4;
     useEffect(() {
-      if (isTimedQuestion) pulseController.forward(from: 0);
+      if (timerLive) pulseController.forward(from: 0);
       return null;
-    }, [currentIndex, isTimedQuestion]);
+    }, [currentIndex, timerLive]);
+
+    useEffect(() {
+      if (!timerLive) {
+        if (pulseController.isAnimating) {
+          pulseController.stop();
+          pulseController.value = 0;
+        }
+        return null;
+      }
+      if (urgentFlash) {
+        pulseController.repeat();
+        return () {
+          pulseController.stop();
+          pulseController.value = 0;
+        };
+      }
+      if (warnFlash) {
+        pulseController.forward(from: 0);
+      }
+      return null;
+    }, [urgentFlash, warnFlash, timerLive]);
 
     if (t == null) return const SizedBox.shrink();
 
@@ -1938,7 +2035,9 @@ class _QuestionArea extends HookConsumerWidget {
     );
     final shortStemTwoCol = twoColumn && isShortStem;
     final optionRowInteractive =
-        !shortStemTwoCol && !(mode == 'learning' && explanationVisible);
+        !shortStemTwoCol &&
+        !(mode == 'learning' &&
+            (explanationVisible || question.status == 'timed_out'));
 
     Widget optionDRow = _OptionRow(
       keyLabel: 'D',
@@ -2057,7 +2156,9 @@ class _QuestionArea extends HookConsumerWidget {
     );
 
     if (twoColumn && isShortStem) {
-      final locked = mode == 'learning' && explanationVisible;
+      final locked =
+          mode == 'learning' &&
+          (explanationVisible || question.status == 'timed_out');
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2497,6 +2598,7 @@ class _OptionRow extends HookConsumerWidget {
                                   keyLabel,
                                   style: AppTextStyles.labelSm().copyWith(
                                     color: badgeText,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -2547,6 +2649,7 @@ class _OptionRow extends HookConsumerWidget {
                               keyLabel,
                               style: AppTextStyles.labelSm().copyWith(
                                 color: badgeText,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -2903,12 +3006,16 @@ class _ExamStatusLabel extends HookConsumerWidget {
         sessionId,
       ).select((a) => a.asData?.value.session?.topic),
     );
+    final packIndex = PyqConstants.packIndexFromTopic(topic);
+    final topicLabel = packIndex != null
+        ? context.l10n.pyqTestN(packIndex + 1)
+        : topic;
     return Row(
       children: [
-        if (topic != null && topic.isNotEmpty)
+        if (topicLabel != null && topicLabel.isNotEmpty)
           Expanded(
             child: Text(
-              topic,
+              topicLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.caption().copyWith(
@@ -2955,6 +3062,8 @@ class _ExamActionRow extends StatelessWidget {
           children: [
             Expanded(child: _ExamStatusLabel(sessionId: sessionId)),
             const SizedBox(width: AppSpacing.md),
+            _FlagButton(sessionId: sessionId),
+            const SizedBox(width: AppSpacing.sm),
             _PaletteButton(onPressed: onPalette),
             const SizedBox(width: AppSpacing.sm),
             _SubmitTestButton(onPressed: onSubmit),
@@ -2970,6 +3079,8 @@ class _ExamActionRow extends StatelessWidget {
           Row(
             children: [
               _PaletteButton(onPressed: onPalette),
+              const SizedBox(width: AppSpacing.sm),
+              _FlagButton(sessionId: sessionId),
               const Spacer(),
               _SubmitTestButton(onPressed: onSubmit),
             ],

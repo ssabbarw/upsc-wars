@@ -25,7 +25,6 @@ import 'package:upsc_wars/features/test_engine/providers/test_session_state.dart
 import 'package:upsc_wars/shared/extensions/context_extensions.dart';
 import 'package:upsc_wars/shared/theme/dark_mode_toggle.dart';
 import 'package:upsc_wars/shared/widgets/debug_correct_answer_banner.dart';
-import 'package:upsc_wars/shared/widgets/en_hi_language_toggle.dart';
 import 'package:upsc_wars/shared/widgets/question_stem_text.dart';
 import 'package:upsc_wars/shared/widgets/question_table_view.dart';
 import 'package:upsc_wars/shared/widgets/reading_font_resize_button.dart';
@@ -160,8 +159,7 @@ class _BattleTestSessionView extends HookConsumerWidget {
     final selectedForCurrent =
         battle.playerResponsesByQuestion[q.uuid] ?? q.selectedOption;
     final revealed = selectedForCurrent != null || q.status != 'unattempted';
-    final preferredLanguage = watchAppLanguage(ref, fallback: session.language);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref, fallback: session.language);
     final remain = _remainingSecs(state);
     final scheme = Theme.of(context).colorScheme;
     final isDark = context.isDarkMode;
@@ -206,7 +204,21 @@ class _BattleTestSessionView extends HookConsumerWidget {
     final submitLocked = state.isSubmitting || state.waitingForGuestToJoin;
 
     final flagToggle = InkWell(
-      onTap: submitLocked ? null : notifier.toggleFlag,
+      onTap: submitLocked
+          ? null
+          : () async {
+              final marked = await notifier.toggleFlag();
+              if (!context.mounted || !marked) return;
+              showTopSnackBar(
+                context,
+                content: Text(
+                  context.l10n.testMarkedForReview,
+                  style: AppTextStyles.bodyMd().copyWith(
+                    color: scheme.onSurface,
+                  ),
+                ),
+              );
+            },
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -394,11 +406,7 @@ class _BattleTestSessionView extends HookConsumerWidget {
         Expanded(
           child: _BattleQuestionArea(
             question: q,
-            uiLanguage: uiLanguage.value,
-            onLanguageChanged: (value) {
-              uiLanguage.value = value;
-              unawaited(switchAppLanguage(context, ref, value));
-            },
+            uiLanguage: uiLanguage,
             revealed: revealed,
             selectedOption: selectedForCurrent,
             optionsLocked: state.waitingForGuestToJoin,
@@ -1002,7 +1010,6 @@ class _BattleQuestionArea extends StatelessWidget {
   const _BattleQuestionArea({
     required this.question,
     required this.uiLanguage,
-    required this.onLanguageChanged,
     required this.revealed,
     required this.selectedOption,
     required this.onSelectOption,
@@ -1013,7 +1020,6 @@ class _BattleQuestionArea extends StatelessWidget {
 
   final TestQuestion question;
   final String uiLanguage;
-  final ValueChanged<String> onLanguageChanged;
   final bool revealed;
   final String? selectedOption;
   final bool optionsLocked;
@@ -1042,22 +1048,14 @@ class _BattleQuestionArea extends StatelessWidget {
           : LearningVerdict.incorrect;
     }
 
-    final headerRow = Row(
-      children: [
-        Expanded(
-          child: Text(
-            context.l10n.shareQuestion,
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+    final headerRow = Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        context.l10n.shareQuestion,
+        style: AppTextStyles.caption().copyWith(
+          color: scheme.onSurfaceVariant,
         ),
-        EnHiLanguageToggle(
-          language: uiLanguage,
-          onChanged: onLanguageChanged,
-          minHeight: 28,
-        ),
-      ],
+      ),
     );
 
     final questionContent = Column(
@@ -1306,6 +1304,7 @@ class _BattleOptionRow extends StatelessWidget {
                                   keyLabel,
                                   style: AppTextStyles.labelSm().copyWith(
                                     color: badgeText,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -1349,6 +1348,7 @@ class _BattleOptionRow extends StatelessWidget {
                               keyLabel,
                               style: AppTextStyles.labelSm().copyWith(
                                 color: badgeText,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),

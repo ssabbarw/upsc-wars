@@ -151,7 +151,10 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     if (current == null || s == null) return;
     final q = s.questions[current.currentIndex];
 
-    if (s.mode == 'learning' && current.explanationVisible) return;
+    if (s.mode == 'learning' &&
+        (current.explanationVisible || q.status == 'timed_out')) {
+      return;
+    }
 
     // Inline confidence is showing: the pick is still open, so switch it.
     if (current.confidencePromptVisible) {
@@ -382,7 +385,7 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     final s = current?.session;
     if (current == null || s == null || s.mode != 'learning') return;
     final q = s.questions[current.currentIndex];
-    if (current.explanationVisible) return;
+    if (current.explanationVisible || q.status == 'timed_out') return;
     if (current.pendingSelectedOption != null) {
       await commitPendingOption();
       return;
@@ -398,8 +401,8 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       state = AsyncData(
         current.copyWith(
           session: s.copyWith(questions: updated),
-          explanationVisible: true,
-          learningVerdict: LearningVerdict.timedOut,
+          explanationVisible: false,
+          clearLearningVerdict: true,
           furthestAnsweredIndex:
               current.currentIndex > current.furthestAnsweredIndex
               ? current.currentIndex
@@ -411,10 +414,24 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     }
   }
 
-  Future<void> toggleFlag() async {
+  void revealTimedOutExplanation() {
     final current = state.asData?.value;
     final s = current?.session;
-    if (current == null || s == null) return;
+    if (current == null || s == null || s.mode != 'learning') return;
+    final q = s.questions[current.currentIndex];
+    if (q.status != 'timed_out' || current.explanationVisible) return;
+    state = AsyncData(
+      current.copyWith(
+        explanationVisible: true,
+        learningVerdict: LearningVerdict.timedOut,
+      ),
+    );
+  }
+
+  Future<bool> toggleFlag() async {
+    final current = state.asData?.value;
+    final s = current?.session;
+    if (current == null || s == null) return false;
     final q = s.questions[current.currentIndex];
 
     final next = !q.flagged;
@@ -427,8 +444,10 @@ class TestSessionNotifier extends _$TestSessionNotifier {
       state = AsyncData(
         current.copyWith(session: s.copyWith(questions: updated)),
       );
+      return next;
     } catch (_) {
       _showStorageSnack();
+      return q.flagged;
     }
   }
 

@@ -51,8 +51,7 @@ class QuestionListReviewScreen extends HookConsumerWidget {
     }
 
     final index = useState(0);
-    final preferredLanguage = watchAppLanguage(ref);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref);
     final bookmarks = useState<Map<String, bool>>({});
     final queue = useState<Map<String, bool>>({});
 
@@ -133,11 +132,7 @@ class QuestionListReviewScreen extends HookConsumerWidget {
             );
             queue.value = {...queue.value, q.uuid: true};
           },
-          uiLanguage: uiLanguage.value,
-          onLanguageChanged: (lang) {
-            uiLanguage.value = lang;
-            unawaited(switchAppLanguage(context, ref, lang));
-          },
+          uiLanguage: uiLanguage,
         ),
       ),
     );

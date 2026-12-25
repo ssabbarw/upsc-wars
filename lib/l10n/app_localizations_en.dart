@@ -939,6 +939,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testShowExplanation => 'Show explanation';
 
   @override
+  String get testTimeOver => 'Time over';
+
+  @override
+  String get testViewExplanation => 'View explanation';
+
+  @override
   String get testConfidenceIntroTitle =>
       'From now on, let\'s also check how sure you are.';
 
@@ -999,6 +1005,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get testBookmarkRemoved => 'Bookmark removed';
+
+  @override
+  String get testMarkedForReview => 'Marked for review later';
 
   @override
   String get testGridHint => 'Tap any number to jump to that question';

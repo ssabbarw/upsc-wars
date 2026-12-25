@@ -57,8 +57,7 @@ class DailyWarHistoryReviseScreen extends HookConsumerWidget {
                 ? 0
                 : initialIndex.clamp(0, questions.length - 1);
             final index = useState(start);
-            final preferredLanguage = watchAppLanguage(ref);
-            final uiLanguage = useState(preferredLanguage);
+            final uiLanguage = watchAppLanguage(ref);
             final bookmarks = useState<Map<String, bool>>({});
             final queued = useState<Map<String, bool>>({});
 
@@ -129,11 +128,7 @@ class DailyWarHistoryReviseScreen extends HookConsumerWidget {
                   index.value = index.value + 1;
                 }
               },
-              uiLanguage: uiLanguage.value,
-              onLanguageChanged: (lang) {
-                uiLanguage.value = lang;
-                unawaited(switchAppLanguage(context, ref, lang));
-              },
+              uiLanguage: uiLanguage,
             );
           },
         ),

@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -173,8 +171,7 @@ class _TierPager extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final index = useState(0);
-    final preferredLanguage = watchAppLanguage(ref);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref);
     final bookmarks = useState<Map<String, bool>>({});
 
     useEffect(() {
@@ -236,11 +233,7 @@ class _TierPager extends HookConsumerWidget {
         }
       },
       onAddToRevision: null,
-      uiLanguage: uiLanguage.value,
-      onLanguageChanged: (lang) {
-        uiLanguage.value = lang;
-        unawaited(switchAppLanguage(context, ref, lang));
-      },
+      uiLanguage: uiLanguage,
       confidenceBanner: context.l10n.resultsLoggedAs(tierLabel, filterSuffix),
     );
   }

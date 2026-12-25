@@ -1,16 +1,18 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../core/domain/entities/test_question.dart';
+import '../../core/providers/prefs_provider.dart';
 import '../../core/providers/super_user_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../features/question_editor/widgets/question_editor_access.dart';
 
 /// Shows the keyed correct answer and question UUID for verifying DB / stats.
-/// Visible in [kDebugMode] and to signed-in super users (admins).
+/// Visible only when Internal settings enable it, and only for debug / admin
+/// / question-editor access.
 class DebugCorrectAnswerBanner extends ConsumerWidget {
   const DebugCorrectAnswerBanner({super.key, required this.question});
 
@@ -19,9 +21,18 @@ class DebugCorrectAnswerBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isAdmin = ref.watch(isSuperUserProvider);
-    if (!kDebugMode && !isAdmin) return const SizedBox.shrink();
+    if (!canAccessQuestionEditor(isSuperUser: isAdmin)) {
+      return const SizedBox.shrink();
+    }
+    final show =
+        ref
+            .watch(prefsServiceProvider)
+            .asData
+            ?.value
+            .showCorrectAnswerOnQuestion ??
+        false;
+    if (!show) return const SizedBox.shrink();
     final letter = question.correctOption.trim().toUpperCase();
-    final label = kDebugMode ? 'Debug' : 'Admin';
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
@@ -39,7 +50,7 @@ class DebugCorrectAnswerBanner extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$label — correct option: $letter',
+              'Internal — correct option: $letter',
               style: AppTextStyles.labelSm().copyWith(
                 color: AppColors.warningText,
                 fontWeight: FontWeight.w700,

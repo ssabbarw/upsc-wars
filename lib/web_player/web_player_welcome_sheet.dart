@@ -7,6 +7,7 @@ import 'package:upsc_wars/core/theme/app_radius.dart';
 import 'package:upsc_wars/core/theme/app_spacing.dart';
 import 'package:upsc_wars/core/theme/app_text_styles.dart';
 import 'package:upsc_wars/shared/extensions/count_formatting.dart';
+import 'package:upsc_wars/shared/widgets/en_hi_language_toggle.dart';
 import 'package:upsc_wars/shared/widgets/test_config_sheet_widgets.dart';
 import 'package:upsc_wars/web_player/web_player_ui_tokens.dart';
 
@@ -37,6 +38,8 @@ Future<WebPlayerWelcomeOutcome?> showWebPlayerWelcomeSheet({
   required int questionCount,
   String? participantName,
   bool learningOnly = false,
+  String language = 'en',
+  ValueChanged<String>? onLanguageChanged,
   VoidCallback? onFeedbackPressed,
 }) {
   return showModalBottomSheet<WebPlayerWelcomeOutcome>(
@@ -52,6 +55,8 @@ Future<WebPlayerWelcomeOutcome?> showWebPlayerWelcomeSheet({
       questionCount: questionCount,
       participantName: participantName,
       learningOnly: learningOnly,
+      language: language,
+      onLanguageChanged: onLanguageChanged,
       onFeedbackPressed: onFeedbackPressed,
     ),
   );
@@ -65,6 +70,8 @@ class _WebPlayerWelcomeSheetBody extends StatefulWidget {
     required this.questionCount,
     required this.participantName,
     required this.learningOnly,
+    required this.language,
+    this.onLanguageChanged,
     this.onFeedbackPressed,
   });
 
@@ -74,6 +81,8 @@ class _WebPlayerWelcomeSheetBody extends StatefulWidget {
   final int questionCount;
   final String? participantName;
   final bool learningOnly;
+  final String language;
+  final ValueChanged<String>? onLanguageChanged;
   final VoidCallback? onFeedbackPressed;
 
   @override
@@ -87,6 +96,7 @@ class _WebPlayerWelcomeSheetBodyState
   String _sessionMode = 'exam';
   bool _examTimed = true;
   int _learningSecs = 60;
+  late String _language = widget.language;
 
   String get _kindLabel => switch (widget.kind) {
     ShareLinkKind.question => 'Shared question',
@@ -220,7 +230,15 @@ class _WebPlayerWelcomeSheetBodyState
                       ),
                     ),
                   ),
-                  const SizedBox(width: 44),
+                  EnHiLanguageToggle(
+                    language: _language,
+                    onChanged: (v) {
+                      setState(() => _language = v);
+                      widget.onLanguageChanged?.call(v);
+                    },
+                    minHeight: 28,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
                 ],
               ),
             ),

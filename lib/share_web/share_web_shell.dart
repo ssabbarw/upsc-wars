@@ -27,6 +27,7 @@ import 'package:upsc_wars/shared/widgets/question_table_view.dart';
 import 'package:upsc_wars/core/constants/app_constants.dart';
 import 'package:upsc_wars/shared/widgets/question_stem_text.dart';
 import 'package:upsc_wars/shared/widgets/app_toast.dart';
+import 'package:upsc_wars/shared/widgets/en_hi_language_toggle.dart';
 
 class ShareWebRoot extends StatefulWidget {
   const ShareWebRoot({super.key});
@@ -108,6 +109,8 @@ class _ShareWebShellState extends State<ShareWebShell>
   @override
   void initState() {
     super.initState();
+    final code = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    _uiLang = code == 'hi' ? 'hi' : 'en';
     unawaited(_bootstrap());
   }
 
@@ -521,6 +524,8 @@ class _ShareWebShellState extends State<ShareWebShell>
       questionCount: _questions.length,
       participantName: _participantName,
       learningOnly: true,
+      language: _uiLang,
+      onLanguageChanged: (v) => setState(() => _uiLang = v),
       onFeedbackPressed: () => unawaited(_launchFeedbackMail()),
     );
     if (!mounted || outcome == null) return;
@@ -558,6 +563,8 @@ class _ShareWebShellState extends State<ShareWebShell>
       questionCount: _questions.length,
       leaderboard: leaderboard,
       initialName: _participantName,
+      language: _uiLang,
+      onLanguageChanged: (v) => setState(() => _uiLang = v),
     );
     if (!mounted || outcome == null) return false;
     _participantName = outcome.participantName;
@@ -837,6 +844,12 @@ class _ShareWebShellState extends State<ShareWebShell>
         appBar: AppBar(
           title: const Text('Shared practice'),
           actions: [
+            EnHiLanguageToggle(
+              language: _uiLang,
+              onChanged: (v) => setState(() => _uiLang = v),
+              minHeight: 28,
+            ),
+            const SizedBox(width: AppSpacing.sm),
             InkWell(
               onTap: widget.onToggleTheme,
               borderRadius: BorderRadius.circular(AppRadius.md),

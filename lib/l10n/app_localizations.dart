@@ -1616,6 +1616,18 @@ abstract class AppLocalizations {
   /// **'Show explanation'**
   String get testShowExplanation;
 
+  /// No description provided for @testTimeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Time over'**
+  String get testTimeOver;
+
+  /// No description provided for @testViewExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'View explanation'**
+  String get testViewExplanation;
+
   /// No description provided for @testConfidenceIntroTitle.
   ///
   /// In en, this message translates to:
@@ -1729,6 +1741,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bookmark removed'**
   String get testBookmarkRemoved;
+
+  /// No description provided for @testMarkedForReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked for review later'**
+  String get testMarkedForReview;
 
   /// No description provided for @testGridHint.
   ///

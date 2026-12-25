@@ -6,6 +6,7 @@ import 'package:upsc_wars/core/theme/app_radius.dart';
 import 'package:upsc_wars/core/theme/app_spacing.dart';
 import 'package:upsc_wars/core/theme/app_text_styles.dart';
 import '../../l10n/l10n.dart';
+import '../../shared/widgets/en_hi_language_toggle.dart';
 
 /// Result of the colorful shared-test landing (name + Top 5 leaderboard).
 class SharedTestIntroOutcome {
@@ -37,6 +38,8 @@ Future<SharedTestIntroOutcome?> showSharedTestIntroSheet({
   required List<SharedLeaderboardEntry> leaderboard,
   String initialName = '',
   bool dismissible = false,
+  String? language,
+  ValueChanged<String>? onLanguageChanged,
 }) {
   return showModalBottomSheet<SharedTestIntroOutcome>(
     context: context,
@@ -52,6 +55,8 @@ Future<SharedTestIntroOutcome?> showSharedTestIntroSheet({
       leaderboard: leaderboard,
       initialName: initialName,
       dismissible: dismissible,
+      language: language,
+      onLanguageChanged: onLanguageChanged,
     ),
   );
 }
@@ -65,6 +70,8 @@ class _SharedTestIntroSheetBody extends StatefulWidget {
     required this.leaderboard,
     required this.initialName,
     required this.dismissible,
+    this.language,
+    this.onLanguageChanged,
   });
 
   final String sharedBy;
@@ -74,6 +81,8 @@ class _SharedTestIntroSheetBody extends StatefulWidget {
   final List<SharedLeaderboardEntry> leaderboard;
   final String initialName;
   final bool dismissible;
+  final String? language;
+  final ValueChanged<String>? onLanguageChanged;
 
   @override
   State<_SharedTestIntroSheetBody> createState() =>
@@ -83,6 +92,7 @@ class _SharedTestIntroSheetBody extends StatefulWidget {
 class _SharedTestIntroSheetBodyState extends State<_SharedTestIntroSheetBody> {
   late final TextEditingController _controller;
   String _validationError = '';
+  late String _language = widget.language ?? 'en';
 
   @override
   void initState() {
@@ -150,6 +160,18 @@ class _SharedTestIntroSheetBodyState extends State<_SharedTestIntroSheetBody> {
                         ),
                       ),
                     ),
+                    if (widget.language != null &&
+                        widget.onLanguageChanged != null) ...[
+                      EnHiLanguageToggle(
+                        language: _language,
+                        onChanged: (v) {
+                          setState(() => _language = v);
+                          widget.onLanguageChanged!(v);
+                        },
+                        minHeight: 28,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     if (widget.dismissible)
                       IconButton(
                         visualDensity: VisualDensity.compact,

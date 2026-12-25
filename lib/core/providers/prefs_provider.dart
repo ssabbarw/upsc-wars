@@ -47,6 +47,10 @@ abstract final class PrefKeys {
   /// Ask confidence before reveal in practice (adaptive); default on.
   static const confidenceTrackingEnabled = 'confidence_tracking_enabled';
 
+  /// Internal: show the keyed correct option on the question screen.
+  static const showCorrectAnswerOnQuestionV1 =
+      'show_correct_answer_on_question_v1';
+
   /// Multiplier for question statements and explanation copy.
   static const readingFontScale = 'reading_font_scale';
 
@@ -392,6 +396,11 @@ class PrefsService {
       _p.getBool(PrefKeys.confidenceTrackingEnabled) ?? true;
   set confidenceTrackingEnabled(bool v) =>
       _p.setBool(PrefKeys.confidenceTrackingEnabled, v);
+
+  bool get showCorrectAnswerOnQuestion =>
+      _p.getBool(PrefKeys.showCorrectAnswerOnQuestionV1) ?? false;
+  set showCorrectAnswerOnQuestion(bool v) =>
+      _p.setBool(PrefKeys.showCorrectAnswerOnQuestionV1, v);
 
   /// 1.0 is the designed size. The settings slider snaps this to fixed steps.
   double get readingFontScale => _p.getDouble(PrefKeys.readingFontScale) ?? 1.0;

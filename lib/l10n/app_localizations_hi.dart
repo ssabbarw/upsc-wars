@@ -918,6 +918,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get testShowExplanation => 'Explanation देखें';
 
   @override
+  String get testTimeOver => 'समय समाप्त';
+
+  @override
+  String get testViewExplanation => 'Explanation देखें';
+
+  @override
   String get testConfidenceIntroTitle =>
       'अब से हम यह भी देखेंगे कि आप कितने sure हैं।';
 
@@ -980,6 +986,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get testBookmarkRemoved => 'Bookmark हटाया';
+
+  @override
+  String get testMarkedForReview => 'बाद में review के लिए mark किया';
 
   @override
   String get testGridHint => 'किसी भी नंबर पर tap करके उस सवाल पर जाइए';

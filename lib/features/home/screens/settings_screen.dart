@@ -527,6 +527,7 @@ class _AdminSection extends ConsumerWidget {
     return _Section(
       title: isSuperUser && !kDebugMode ? 'Admin tools' : 'Internal',
       children: [
+        const _ShowCorrectAnswerTile(),
         if (canAccessDailyCaReview(isSuperUser: isSuperUser)) ...[
           _NavTile(
             icon: Icons.bolt_rounded,
@@ -1284,6 +1285,48 @@ class _ReadingSizePreview extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _ShowCorrectAnswerTile extends ConsumerWidget {
+  const _ShowCorrectAnswerTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return ref
+        .watch(prefsServiceProvider)
+        .when(
+          data: (prefs) {
+            return SwitchListTile(
+              value: prefs.showCorrectAnswerOnQuestion,
+              onChanged: (v) async {
+                final s = await ref.read(prefsServiceProvider.future);
+                s.showCorrectAnswerOnQuestion = v;
+                ref.invalidate(prefsServiceProvider);
+              },
+              secondary: const _LeadingIcon(
+                icon: Icons.fact_check_outlined,
+                accent: AppColors.warning,
+                lightBg: AppColors.warningBg,
+                darkBg: AppColors.warningBgDark,
+              ),
+              title: Text('Show correct option', style: AppTextStyles.label()),
+              subtitle: Text(
+                'Reveal the keyed answer on the question screen',
+                style: AppTextStyles.bodySm().copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: 10,
+              ),
+            );
+          },
+          loading: () => const _SettingsLoadingTile(),
+          error: (_, _) => const SizedBox.shrink(),
+        );
   }
 }
 

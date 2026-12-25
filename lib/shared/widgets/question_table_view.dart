@@ -103,7 +103,10 @@ class QuestionTableView extends StatelessWidget {
           SelectableCopySearchText(
             header,
             style: context.readingFont(
-              AppTextStyles.bodySm().copyWith(color: scheme.onSurfaceVariant),
+              AppTextStyles.question().copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -158,7 +161,10 @@ class QuestionTableView extends StatelessWidget {
           SelectableCopySearchText(
             footer,
             style: context.readingFont(
-              AppTextStyles.bodySm().copyWith(color: scheme.onSurfaceVariant),
+              AppTextStyles.question().copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

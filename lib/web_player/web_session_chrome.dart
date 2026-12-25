@@ -332,6 +332,7 @@ class WebPlayerOptionTile extends StatelessWidget {
                             keyLabel,
                             style: AppTextStyles.labelSm().copyWith(
                               color: badgeText,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -375,6 +376,7 @@ class WebPlayerOptionTile extends StatelessWidget {
                         keyLabel,
                         style: AppTextStyles.labelSm().copyWith(
                           color: badgeText,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),

@@ -126,8 +126,7 @@ class _DangerZonePager extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final index = useState(0);
-    final preferredLanguage = watchAppLanguage(ref);
-    final uiLanguage = useState(preferredLanguage);
+    final uiLanguage = watchAppLanguage(ref);
     final bookmarks = useState<Map<String, bool>>({});
 
     useEffect(() {
@@ -214,11 +213,7 @@ class _DangerZonePager extends HookConsumerWidget {
               }
             },
             onAddToRevision: null,
-            uiLanguage: uiLanguage.value,
-            onLanguageChanged: (lang) {
-              uiLanguage.value = lang;
-              unawaited(switchAppLanguage(context, ref, lang));
-            },
+            uiLanguage: uiLanguage,
             confidenceBanner: context.l10n.resultsYouWere(confLabel),
           ),
         ),
