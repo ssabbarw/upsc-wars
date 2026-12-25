@@ -36,7 +36,6 @@ import '../../daily_ca/providers/daily_ca_providers.dart';
 import '../../daily_war/providers/daily_war_providers.dart';
 import '../../practice_tests/widgets/practice_season_notice.dart';
 import '../widgets/revision_test_cards.dart';
-import '../widgets/today_queue_strip.dart';
 import '../providers/home_pyq_hero_provider.dart';
 import '../providers/today_hub_provider.dart';
 import '../providers/today_hero_intent_provider.dart';
@@ -445,7 +444,6 @@ class HomeScreen extends HookConsumerWidget {
                   ],
                   _PracticeUnit(borderColor: borderColor),
                   const SizedBox(height: AppSpacing.lg),
-                  const TodayQueueStrip(),
                   const RevisionTestCards(),
                   _MoreExplainerVideosCta(borderColor: borderColor),
                   if (size.shortestSide >= AppBreakpoints.tablet)
