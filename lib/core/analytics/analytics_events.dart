@@ -1196,7 +1196,33 @@ final class AppLanguageSwitchedEvent extends AnalyticsEvent {
   final String toLanguage;
 }
 
-/// **Understand UPSC Wars video sheet opened.**
+/// **The Understand UPSC Wars video card on Home was shown** — once per
+/// video id + version per app run.
+///
+/// Pair with [ExplainerSheetShownEvent] `source=home_card` for saw → played.
+/// Funnel start after [OnboardingFlowCompletedEvent] when a home video is
+/// configured.
+///
+/// **GA4:** `explainer_home_card_shown` with `language`, `video_id`,
+/// `video_version`.
+final class ExplainerHomeCardShownEvent extends AnalyticsEvent {
+  const ExplainerHomeCardShownEvent({
+    required this.language,
+    required this.videoId,
+    required this.videoVersion,
+  });
+
+  final String language;
+  final String videoId;
+  final int videoVersion;
+}
+
+/// **Understand UPSC Wars video sheet opened** after the user chose to play.
+///
+/// [source] is `home_card` | `skip_prompt_recovery`.
+///
+/// **GA4:** `explainer_sheet_shown` with `source`, `language`, `video_id`,
+/// `video_version`.
 final class ExplainerSheetShownEvent extends AnalyticsEvent {
   const ExplainerSheetShownEvent({
     required this.source,
@@ -1212,6 +1238,13 @@ final class ExplainerSheetShownEvent extends AnalyticsEvent {
 }
 
 /// **User unmuted the explainer video inside the sheet.**
+///
+/// Home-card opens start with sound, so this fires only if they mute and
+/// later unmute, or unmute after opening muted. Watch conversion uses
+/// [ExplainerSheetShownEvent] and [ExplainerVideoProgressEvent].
+///
+/// **GA4:** `explainer_video_unmuted` with `source`, `language`,
+/// `position_sec`.
 final class ExplainerVideoUnmutedEvent extends AnalyticsEvent {
   const ExplainerVideoUnmutedEvent({
     required this.source,
@@ -1225,6 +1258,9 @@ final class ExplainerVideoUnmutedEvent extends AnalyticsEvent {
 }
 
 /// **Explainer video reached a watch progress milestone (25 / 50 / 85%).**
+///
+/// **GA4:** `explainer_video_progress` with `milestone_pct`, `source`,
+/// `language`, `video_id`.
 final class ExplainerVideoProgressEvent extends AnalyticsEvent {
   const ExplainerVideoProgressEvent({
     required this.milestonePct,
@@ -1240,6 +1276,9 @@ final class ExplainerVideoProgressEvent extends AnalyticsEvent {
 }
 
 /// **User dismissed the explainer video sheet.**
+///
+/// **GA4:** `explainer_sheet_dismissed` with `method`, `watched_pct`,
+/// `source`, `language`.
 final class ExplainerSheetDismissedEvent extends AnalyticsEvent {
   const ExplainerSheetDismissedEvent({
     required this.method,

@@ -48,14 +48,13 @@ class LocalDailyRemindersSync {
       hasMissedQuestions: missed > 0,
       // Daily CA owns paper mornings. The drill reminder waits for a day
       // with no paper, so the two study pings do not land together.
-      skipDay: DailyCaSchedule.isTestDay,
+      skipDay: DailyCaSchedule.isQuizMorning,
     );
   }
 
   static Future<bool> _paperCompletedToday({required UserDatabase db}) async {
-    final paperDate = DailyCaSchedule.paperQuizContentDate();
-    if (paperDate == null) return false;
-    final iso = DailyCaSchedule.formatIsoDate(paperDate);
-    return db.sessionsDao.hasCompletedDailyCa(iso);
+    final paperId = DailyCaSchedule.paperQuizPaperId();
+    if (paperId == null) return false;
+    return db.sessionsDao.hasCompletedDailyCa(paperId);
   }
 }

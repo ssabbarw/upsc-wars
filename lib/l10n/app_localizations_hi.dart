@@ -2778,6 +2778,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get dcaSeeAllRanks => 'सभी ranks देखें';
 
   @override
+  String get dcaAllRanks => 'सभी ranks';
+
+  @override
+  String get dcaColRank => 'Rank';
+
+  @override
+  String get dcaColName => 'नाम';
+
+  @override
+  String get dcaColScore => 'Score';
+
+  @override
+  String get dcaProfileUnavailable => 'इस rank की profile अभी उपलब्ध नहीं है।';
+
+  @override
   String dcaPaperMeta(int count, int marks) {
     return 'Current Affairs Test · $count Qs · $marks marks';
   }
@@ -2844,6 +2859,13 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get dcaCaFromYesterday => 'कल की खबरों से current affairs test।';
+
+  @override
+  String get dcaWeeklyRevisionBody =>
+      'साप्ताहिक revision: पिछले हफ़्ते जो सवाल ज़्यादातर लोग गलत कर बैठे।';
+
+  @override
+  String get dcaWeeklyRevisionTitle => 'इस हफ़्ते का revision';
 
   @override
   String get dcaReviseThisDay =>
@@ -6937,8 +6959,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get dcaHomeSundayBody =>
-      'रविवार को paper नहीं — सोमवार सुबह 6 बजे फिर।';
+  String get dcaHomeSundayBody => 'शनिवार का paper रविवार सुबह 6 बजे खुलता है।';
 
   @override
   String get dcaHomePreparingTitle => 'आज का paper आ रहा है';

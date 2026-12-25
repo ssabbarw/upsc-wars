@@ -2,6 +2,17 @@
 /// labeling a person who is the viewer.
 const String kViewerSelfDisplayLabel = 'You';
 
+/// Capitalizes the first letter of each whitespace-separated part of a name.
+String capitalizePersonName(String raw) {
+  final parts = raw
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty);
+  return parts
+      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+      .join(' ');
+}
+
 /// Returns [kViewerSelfDisplayLabel] when [subjectUid] matches [viewerUid], or
 /// when [subjectEmail] matches [viewerEmail] (case-insensitive). Otherwise
 /// returns [name].
@@ -25,5 +36,5 @@ String displayNameForViewer({
   if (ve != null && se != null && ve.isNotEmpty && se.isNotEmpty && ve == se) {
     return kViewerSelfDisplayLabel;
   }
-  return name;
+  return capitalizePersonName(name);
 }

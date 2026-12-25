@@ -65,22 +65,23 @@ class _DailyCaDaySheet extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? AppColors.infoTextDark : AppColors.infoText;
     final softBg = isDark ? AppColors.infoBgDark : AppColors.infoBg;
-    final date = DailyCaSchedule.parseIsoDate(isoDate);
+    final weekly = DailyCaSchedule.isWeeklyPaperId(isoDate);
+    final date = weekly
+        ? (DailyCaSchedule.mondayFromWeeklyPaperId(isoDate) ??
+              DailyCaSchedule.nowIst())
+        : DailyCaSchedule.parseIsoDate(isoDate);
     final newsLabel = DateFormat('d MMM').format(date);
     final now = DailyCaSchedule.nowIst();
-    final openPaper = DailyCaSchedule.paperQuizContentDate(referenceIst: now);
-    final isOpenPaper =
-        openPaper != null &&
-        DailyCaSchedule.dateOnly(openPaper) == DailyCaSchedule.dateOnly(date);
-    final isTodaysPaper = DailyCaSchedule.isTodaysPaper(
-      date,
-      referenceIst: now,
-    );
+    final openPaperId = DailyCaSchedule.paperQuizPaperId(referenceIst: now);
+    final isOpenPaper = openPaperId == isoDate;
+    final isTodaysPaper = weekly
+        ? isOpenPaper
+        : DailyCaSchedule.isTodaysPaper(date, referenceIst: now);
     final titleDate = isOpenPaper
         ? DailyCaSchedule.quizMorningDate(date)
         : date;
     final dateLabel = DateFormat('d MMMM yyyy').format(titleDate);
-    final board = isOpenPaper
+    final board = isOpenPaper && !weekly
         ? ref.watch(dailyCaLeaderboardProvider(isoDate)).asData?.value
         : null;
     final attemptCount = board == null

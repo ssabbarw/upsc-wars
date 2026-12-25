@@ -84,7 +84,10 @@ class DailyCaResultsScreen extends HookConsumerWidget {
           final uid = user?.uid;
           final displayName = user?.displayName?.trim();
 
-          if (!ranksOn || !accountSignedIn || uid == null) {
+          if (!ranksOn ||
+              !accountSignedIn ||
+              uid == null ||
+              iso.startsWith('weekly-')) {
             syncState.value = _SyncState.ready;
             return;
           }

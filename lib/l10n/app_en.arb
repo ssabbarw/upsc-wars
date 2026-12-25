@@ -1855,6 +1855,11 @@
   "dcaEyebrowYesterday": "YESTERDAY",
   "dcaLiveFirst": "Live ranks · be the first to finish",
   "dcaSeeAllRanks": "See all ranks",
+  "dcaAllRanks": "All ranks",
+  "dcaColRank": "Rank",
+  "dcaColName": "Name",
+  "dcaColScore": "Score",
+  "dcaProfileUnavailable": "Profile is not available for this rank yet.",
   "dcaPaperMeta": "Current Affairs Test · {count} Qs · {marks} marks",
   "@dcaPaperMeta": {
     "placeholders": {
@@ -1910,6 +1915,8 @@
   "dcaNoPaperToday": "No paper today. The next one lands tomorrow at 6 AM.",
   "dcaQuizDone": "Quiz done. Open the explanations if a line still nags.",
   "dcaCaFromYesterday": "Current affairs test from yesterday's news.",
+  "dcaWeeklyRevisionBody": "Weekly revision: questions most people missed last week.",
+  "dcaWeeklyRevisionTitle": "This week's revision",
   "dcaReviseThisDay": "You can revise this day's current affairs from these links.",
   "dcaNotStartedYet": "Not started yet",
   "dcaViewResults": "View results",
@@ -4717,7 +4724,7 @@
   "@dcaHomeOpensIn": {
     "placeholders": {"time": {"type": "String"}}
   },
-  "dcaHomeSundayBody": "No paper on Sundays — back Monday at 6 AM.",
+  "dcaHomeSundayBody": "Saturday's paper opens Sunday at 6 AM.",
   "dcaHomePreparingTitle": "Today's paper is on its way",
   "dcaHomePreparingBody": "It usually goes live by 6 AM. Pull down to refresh.",
   "dcaHomeTryYesterday": "Try yesterday's CA",

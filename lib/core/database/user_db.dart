@@ -1420,7 +1420,8 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     final rows = await customSelect(
       "SELECT DISTINCT topic FROM sessions "
       "WHERE subject = ? AND status = 'completed' "
-      "AND topic IS NOT NULL AND topic >= ? AND topic <= ?",
+      "AND topic IS NOT NULL AND ("
+      "(topic >= ? AND topic <= ?) OR topic LIKE 'weekly-%')",
       variables: [
         Variable.withString(QuestionSourceConstants.dailyCaSessionSubject),
         Variable.withString(startInclusive),
@@ -1430,7 +1431,8 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     ).get();
     return {
       for (final row in rows)
-        if (_isIsoDate(row.read<String?>('topic'))) row.read<String>('topic'),
+        if (_isDailyCaPaperId(row.read<String?>('topic')))
+          row.read<String>('topic'),
     };
   }
 }
@@ -1438,6 +1440,12 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
 bool _isIsoDate(String? value) {
   if (value == null || value.length != 10) return false;
   return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value);
+}
+
+bool _isDailyCaPaperId(String? value) {
+  if (_isIsoDate(value)) return true;
+  if (value == null) return false;
+  return RegExp(r'^weekly-\d{4}-\d{2}-\d{2}$').hasMatch(value);
 }
 
 @DriftAccessor(tables: [QuestionAttemptRecords, Sessions])

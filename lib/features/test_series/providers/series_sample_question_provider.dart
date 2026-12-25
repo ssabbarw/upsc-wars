@@ -20,14 +20,18 @@ final seriesSampleQuestionProvider =
         if (!enabled) return SeriesSampleQuestion.fallback;
 
         final now = DailyCaSchedule.nowIst();
-        final date =
-            DailyCaSchedule.paperQuizContentDate(referenceIst: now) ??
-            DailyCaSchedule.previousPaperQuizContentDate(referenceIst: now);
-        if (date == null) return SeriesSampleQuestion.fallback;
+        final liveId = DailyCaSchedule.paperQuizPaperId(referenceIst: now);
+        final previous = DailyCaSchedule.previousPaperQuizContentDate(
+          referenceIst: now,
+        );
+        final paperId =
+            liveId ??
+            (previous == null ? null : DailyCaSchedule.formatIsoDate(previous));
+        if (paperId == null) return SeriesSampleQuestion.fallback;
 
         final doc = await ref
             .watch(dailyCaRepositoryProvider)
-            .fetchDay(DailyCaSchedule.formatIsoDate(date))
+            .fetchDay(paperId)
             .timeout(const Duration(seconds: 8));
         if (doc == null) return SeriesSampleQuestion.fallback;
 

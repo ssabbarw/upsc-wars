@@ -8,10 +8,12 @@ import 'package:intl/intl.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/layout/system_insets.dart';
 import '../../../core/providers/user_database_provider.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../shared/widgets/app_toast.dart';
 import '../domain/daily_ca_schedule.dart';
 import '../domain/daily_ca_scoring.dart';
 import '../domain/daily_ca_source_links.dart';
@@ -22,6 +24,7 @@ import '../daily_ca_share_constants.dart';
 import '../data/daily_ca_share.dart';
 import '../providers/daily_ca_providers.dart';
 import '../widgets/daily_ca_date_strip.dart';
+import '../widgets/daily_ca_month_calendar.dart';
 import '../widgets/daily_ca_source_link_row.dart';
 import '../widgets/daily_ca_streak_card.dart';
 import '../widgets/daily_ca_yesterday_leaderboard_hero.dart';
@@ -52,10 +55,7 @@ class DailyCaScreen extends HookConsumerWidget {
           orElse: () => DailyCaSchedule.defaultCalendarMinDate,
         );
     final istNow = DailyCaSchedule.nowIst();
-    final paperDate = DailyCaSchedule.expectedPaperContentDate(
-      referenceIst: istNow,
-    );
-    final paperIso = DailyCaSchedule.formatIsoDate(paperDate);
+    final paperIso = DailyCaSchedule.expectedPaperId(referenceIst: istNow);
     final paperLiveAsync = ref.watch(dailyCaScheduledPaperIsLiveProvider);
     final paperLive = paperLiveAsync.asData?.value ?? false;
     final paperChecking = paperLiveAsync.isLoading;
@@ -66,11 +66,14 @@ class DailyCaScreen extends HookConsumerWidget {
     final selectedMorning = useState<DateTime?>(
       days.isEmpty ? null : days.last,
     );
+    final visibleMonth = useState(DateTime(istNow.year, istNow.month));
     final stripKey = useMemoized(GlobalKey<DailyCaDateStripState>.new);
     final attemptedAsync = ref.watch(dailyCaLocalAttemptedDatesProvider);
     final attempted = attemptedAsync.asData?.value ?? const <String>{};
     final launching = useState(false);
-    final compact = MediaQuery.sizeOf(context).height < 760;
+    final size = MediaQuery.sizeOf(context);
+    final landscape = AppBreakpoints.isLandscapeTablet(size);
+    final compact = !landscape && size.height < 760;
 
     useEffect(() {
       unawaited(markDailyRitualOpened(ref, DailyRitualIds.dailyCa));
@@ -188,22 +191,28 @@ class DailyCaScreen extends HookConsumerWidget {
     final contentDate = morning == null
         ? null
         : DailyCaSchedule.calendarTapContentDate(morning, referenceIst: istNow);
-    final contentIso = contentDate == null
+    final contentIso = morning == null
         ? null
-        : DailyCaSchedule.formatIsoDate(contentDate);
+        : DailyCaSchedule.paperIdForQuizMorning(morning, referenceIst: istNow);
     final selectedIsToday =
-        contentDate != null &&
-        DailyCaSchedule.isTodaysPaper(contentDate, referenceIst: istNow);
+        contentIso != null &&
+        contentIso == DailyCaSchedule.paperQuizPaperId(referenceIst: istNow);
     final selectedAttempted =
         contentIso != null && attempted.contains(contentIso);
     final selectedOpen =
-        contentDate != null &&
+        contentIso != null &&
         (selectedIsToday
             ? paperLive
-            : DailyCaSchedule.isPublishedForDate(
-                contentDate,
+            : DailyCaSchedule.isWeeklyPaperId(contentIso)
+            ? DailyCaSchedule.isWeeklyPaperPublished(
+                DailyCaSchedule.mondayFromWeeklyPaperId(contentIso)!,
                 referenceIst: istNow,
-              ));
+              )
+            : contentDate != null &&
+                  DailyCaSchedule.isPublishedForDate(
+                    contentDate,
+                    referenceIst: istNow,
+                  ));
 
     final questionCount = contentIso == null
         ? 0
@@ -258,7 +267,11 @@ class DailyCaScreen extends HookConsumerWidget {
             ),
             IconButton(
               tooltip: context.l10n.dcaEyebrowToday,
-              onPressed: () => stripKey.currentState?.jumpToLatest(),
+              onPressed: () {
+                if (days.isNotEmpty) selectedMorning.value = days.last;
+                visibleMonth.value = DateTime(istNow.year, istNow.month);
+                stripKey.currentState?.jumpToLatest();
+              },
               icon: const Icon(
                 Icons.event_available_rounded,
                 color: AppColors.primary,
@@ -266,117 +279,532 @@ class DailyCaScreen extends HookConsumerWidget {
             ),
           ],
         ),
-        body: Padding(
+        body: landscape
+            ? _LandscapeHub(
+                minDate: minDate,
+                today: istNow,
+                paperIso: paperIso,
+                attempted: attempted,
+                selectedMorning: morning,
+                visibleMonth: visibleMonth.value,
+                onMonthChanged: (month) => visibleMonth.value = month,
+                onSelected: (day) {
+                  selectedMorning.value = day;
+                  visibleMonth.value = DateTime(day.year, day.month);
+                },
+                contentIso: contentIso,
+                contentDate: contentDate,
+                selectedIsToday: selectedIsToday,
+                selectedAttempted: selectedAttempted,
+                attemptLabel: attemptLabel,
+                questionCount: questionCount,
+                marks: marks,
+                launching: launching.value,
+                paperChecking: paperChecking,
+                selectedOpen: selectedOpen,
+                onAttempt: contentIso == null
+                    ? null
+                    : () => unawaited(
+                        selectedAttempted
+                            ? openSubmittedPaper(contentIso)
+                            : openDayTest(contentIso, isRevise: false),
+                      ),
+                onReview: contentIso == null || !selectedAttempted
+                    ? null
+                    : () => unawaited(openPaperResults(contentIso)),
+              )
+            : _PortraitHub(
+                compact: compact,
+                stripKey: stripKey,
+                days: days,
+                today: istNow,
+                attempted: attempted,
+                onSelected: (day) => selectedMorning.value = day,
+                contentIso: contentIso,
+                contentDate: contentDate,
+                selectedIsToday: selectedIsToday,
+                selectedAttempted: selectedAttempted,
+                attemptLabel: attemptLabel,
+                questionCount: questionCount,
+                marks: marks,
+                launching: launching.value,
+                paperChecking: paperChecking,
+                selectedOpen: selectedOpen,
+                onAttempt: contentIso == null
+                    ? null
+                    : () => unawaited(
+                        selectedAttempted
+                            ? openSubmittedPaper(contentIso)
+                            : openDayTest(contentIso, isRevise: false),
+                      ),
+                onReview: contentIso == null || !selectedAttempted
+                    ? null
+                    : () => unawaited(openPaperResults(contentIso)),
+              ),
+      ),
+    );
+  }
+}
+
+class _PortraitHub extends StatelessWidget {
+  const _PortraitHub({
+    required this.compact,
+    required this.stripKey,
+    required this.days,
+    required this.today,
+    required this.attempted,
+    required this.onSelected,
+    required this.contentIso,
+    required this.contentDate,
+    required this.selectedIsToday,
+    required this.selectedAttempted,
+    required this.attemptLabel,
+    required this.questionCount,
+    required this.marks,
+    required this.launching,
+    required this.paperChecking,
+    required this.selectedOpen,
+    required this.onAttempt,
+    required this.onReview,
+  });
+
+  final bool compact;
+  final GlobalKey<DailyCaDateStripState> stripKey;
+  final List<DateTime> days;
+  final DateTime today;
+  final Set<String> attempted;
+  final ValueChanged<DateTime> onSelected;
+  final String? contentIso;
+  final DateTime? contentDate;
+  final bool selectedIsToday;
+  final bool selectedAttempted;
+  final String attemptLabel;
+  final int questionCount;
+  final int marks;
+  final bool launching;
+  final bool paperChecking;
+  final bool selectedOpen;
+  final VoidCallback? onAttempt;
+  final VoidCallback? onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final portraitTablet = AppBreakpoints.isPortraitTablet(
+      MediaQuery.sizeOf(context),
+    );
+    final hPad = portraitTablet
+        ? AppSpacing.xxl
+        : (compact ? AppSpacing.md : AppSpacing.lg);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: portraitTablet
+              ? AppBreakpoints.readingMaxWidth
+              : double.infinity,
+        ),
+        child: Padding(
           padding: EdgeInsets.fromLTRB(
-            compact ? AppSpacing.md : AppSpacing.lg,
+            hPad,
             compact ? AppSpacing.sm : AppSpacing.md,
-            compact ? AppSpacing.md : AppSpacing.lg,
+            hPad,
             0,
           ),
-          child: Column(
+          child: ListView(
+            padding: EdgeInsets.only(
+              bottom: paddedBottomInset(
+                context,
+                compact ? AppSpacing.sm : AppSpacing.md,
+              ),
+            ),
             children: [
               DailyCaDateStrip(
                 key: stripKey,
                 days: days,
-                today: istNow,
+                today: today,
                 attemptedContentDates: attempted,
-                onSelected: (day) => selectedMorning.value = day,
+                onSelected: onSelected,
               ),
               SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
+              if (contentIso != null &&
+                  !DailyCaSchedule.isWeeklyPaperId(contentIso!))
+                DailyCaYesterdayLeaderboardHero(
+                  contentIso: contentIso!,
+                  compact: compact,
+                ),
+              const SizedBox(height: AppSpacing.sm),
+              _AttemptButton(
+                label: attemptLabel,
+                questionCount: questionCount,
+                marks: marks,
+                onPressed:
+                    launching ||
+                        contentIso == null ||
+                        (selectedIsToday && paperChecking) ||
+                        !selectedOpen
+                    ? null
+                    : onAttempt,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const DailyCaStreakCard(),
+              const SizedBox(height: AppSpacing.lg),
+              _DayReading(
+                contentDate: contentDate,
+                isToday: selectedIsToday,
+                attempted: selectedAttempted,
+                onReview: onReview,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const _LastTestLine(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Landscape tablet: month calendar on the left, paper widgets on the right.
+/// The attempt button sits under the leaderboard so the selected day's
+/// action stays with the paper, not the calendar.
+class _LandscapeHub extends StatelessWidget {
+  const _LandscapeHub({
+    required this.minDate,
+    required this.today,
+    required this.paperIso,
+    required this.attempted,
+    required this.selectedMorning,
+    required this.visibleMonth,
+    required this.onMonthChanged,
+    required this.onSelected,
+    required this.contentIso,
+    required this.contentDate,
+    required this.selectedIsToday,
+    required this.selectedAttempted,
+    required this.attemptLabel,
+    required this.questionCount,
+    required this.marks,
+    required this.launching,
+    required this.paperChecking,
+    required this.selectedOpen,
+    required this.onAttempt,
+    required this.onReview,
+  });
+
+  final DateTime minDate;
+  final DateTime today;
+  final String paperIso;
+  final Set<String> attempted;
+  final DateTime? selectedMorning;
+  final DateTime visibleMonth;
+  final ValueChanged<DateTime> onMonthChanged;
+  final ValueChanged<DateTime> onSelected;
+  final String? contentIso;
+  final DateTime? contentDate;
+  final bool selectedIsToday;
+  final bool selectedAttempted;
+  final String attemptLabel;
+  final int questionCount;
+  final int marks;
+  final bool launching;
+  final bool paperChecking;
+  final bool selectedOpen;
+  final VoidCallback? onAttempt;
+  final VoidCallback? onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = paddedBottomInset(context, AppSpacing.sm);
+    final showBoard =
+        contentIso != null && !DailyCaSchedule.isWeeklyPaperId(contentIso!);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xxl,
+        AppSpacing.sm,
+        AppSpacing.xxl,
+        bottom,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1180),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.only(
-                    bottom: paddedBottomInset(
-                      context,
-                      compact ? AppSpacing.sm : AppSpacing.md,
-                    ),
-                  ),
-                  children: [
-                    if (contentIso != null)
-                      DailyCaYesterdayLeaderboardHero(
-                        contentIso: contentIso,
-                        compact: compact,
-                      ),
-                    const SizedBox(height: AppSpacing.xs),
-                    SizedBox(
-                      width: double.infinity,
-                      height: questionCount > 0 ? 64 : 48,
-                      child: FilledButton(
-                        onPressed:
-                            launching.value ||
-                                contentIso == null ||
-                                (selectedIsToday && paperChecking) ||
-                                !selectedOpen
-                            ? null
-                            : () => unawaited(
-                                selectedAttempted
-                                    ? openSubmittedPaper(contentIso)
-                                    : openDayTest(contentIso, isRevise: false),
+                flex: 5,
+                child: _LandscapeCalendarPane(
+                  minDate: minDate,
+                  today: today,
+                  paperIso: paperIso,
+                  attempted: attempted,
+                  selectedMorning: selectedMorning,
+                  visibleMonth: visibleMonth,
+                  onMonthChanged: onMonthChanged,
+                  onSelected: onSelected,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xl),
+              Expanded(
+                flex: 6,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showBoard) ...[
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topCenter,
+                              child: SizedBox(
+                                width: constraints.maxWidth,
+                                child: DailyCaYesterdayLeaderboardHero(
+                                  contentIso: contentIso!,
+                                  compact: true,
+                                ),
                               ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            ),
                           ),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        _AttemptButton(
+                          label: attemptLabel,
+                          questionCount: questionCount,
+                          marks: marks,
+                          tall: true,
+                          onPressed:
+                              launching ||
+                                  contentIso == null ||
+                                  (selectedIsToday && paperChecking) ||
+                                  !selectedOpen
+                              ? null
+                              : onAttempt,
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    attemptLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.label().copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.onPrimary,
-                                    ),
-                                  ),
-                                  if (questionCount > 0)
-                                    Text(
-                                      context.l10n.dcaAttemptDetail(
-                                        questionCount,
-                                        marks,
-                                      ),
-                                      style: AppTextStyles.caption().copyWith(
-                                        color: AppColors.onPrimary.withValues(
-                                          alpha: 0.85,
-                                        ),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.onPrimary,
-                            ),
-                          ],
+                        const SizedBox(height: AppSpacing.md),
+                        const DailyCaStreakCard(),
+                        const SizedBox(height: AppSpacing.md),
+                        _DayReading(
+                          contentDate: contentDate,
+                          isToday: selectedIsToday,
+                          attempted: selectedAttempted,
+                          onReview: onReview,
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    const DailyCaStreakCard(),
-                    const SizedBox(height: AppSpacing.lg),
-                    _DayReading(
-                      contentDate: contentDate,
-                      isToday: selectedIsToday,
-                      attempted: selectedAttempted,
-                      onReview: contentIso == null || !selectedAttempted
-                          ? null
-                          : () => unawaited(openPaperResults(contentIso)),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    const _LastTestLine(),
-                  ],
+                        const SizedBox(height: AppSpacing.sm),
+                        const _LastTestLine(),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LandscapeCalendarPane extends StatelessWidget {
+  const _LandscapeCalendarPane({
+    required this.minDate,
+    required this.today,
+    required this.paperIso,
+    required this.attempted,
+    required this.selectedMorning,
+    required this.visibleMonth,
+    required this.onMonthChanged,
+    required this.onSelected,
+  });
+
+  final DateTime minDate;
+  final DateTime today;
+  final String paperIso;
+  final Set<String> attempted;
+  final DateTime? selectedMorning;
+  final DateTime visibleMonth;
+  final ValueChanged<DateTime> onMonthChanged;
+  final ValueChanged<DateTime> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final monthStart = DateTime(visibleMonth.year, visibleMonth.month);
+    final minMonth = DateTime(minDate.year, minDate.month);
+    final maxMonth = DateTime(today.year, today.month);
+    final canPrev = monthStart.isAfter(minMonth);
+    final canNext = monthStart.isBefore(maxMonth);
+    final selectedIso = selectedMorning == null
+        ? null
+        : DailyCaSchedule.formatIsoDate(selectedMorning!);
+    final selectedLabel = selectedMorning == null
+        ? null
+        : DateFormat('EEEE, d MMMM', 'en').format(selectedMorning!);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: MaterialLocalizations.of(
+                    context,
+                  ).previousMonthTooltip,
+                  onPressed: canPrev
+                      ? () => onMonthChanged(
+                          DateTime(monthStart.year, monthStart.month - 1),
+                        )
+                      : null,
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Expanded(
+                  child: Text(
+                    DateFormat('MMMM yyyy', 'en').format(monthStart),
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.label().copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).nextMonthTooltip,
+                  onPressed: canNext
+                      ? () => onMonthChanged(
+                          DateTime(monthStart.year, monthStart.month + 1),
+                        )
+                      : null,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Expanded(
+              child: SingleChildScrollView(
+                child: DailyCaMonthCalendar(
+                  year: monthStart.year,
+                  month: monthStart.month,
+                  completedDates: attempted,
+                  minDate: minDate,
+                  nowIst: today,
+                  paperIso: paperIso,
+                  selectedIso: selectedIso,
+                  onDateTap: (iso) {
+                    final day = DailyCaSchedule.parseIsoDate(iso);
+                    if (DailyCaSchedule.paperIdForQuizMorning(
+                          day,
+                          referenceIst: today,
+                        ) ==
+                        null) {
+                      AppToast.showText(context, context.l10n.dcaNoTestSunday);
+                      return;
+                    }
+                    onSelected(day);
+                  },
+                ),
+              ),
+            ),
+            if (selectedLabel != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                selectedLabel,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.label().copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
+                ),
+              ),
+              if (selectedMorning != null &&
+                  DailyCaSchedule.dateOnly(selectedMorning!) ==
+                      DailyCaSchedule.dateOnly(today)) ...[
+                const SizedBox(height: 4),
+                Text(
+                  context.l10n.dcaEyebrowToday,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.caption().copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AttemptButton extends StatelessWidget {
+  const _AttemptButton({
+    required this.label,
+    required this.questionCount,
+    required this.marks,
+    required this.onPressed,
+    this.tall = false,
+  });
+
+  final String label;
+  final int questionCount;
+  final int marks;
+  final VoidCallback? onPressed;
+  final bool tall;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: tall || questionCount > 0 ? 64 : 48,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.label().copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.onPrimary,
+                    ),
+                  ),
+                  if (questionCount > 0)
+                    Text(
+                      context.l10n.dcaAttemptDetail(questionCount, marks),
+                      style: AppTextStyles.caption().copyWith(
+                        color: AppColors.onPrimary.withValues(alpha: 0.85),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.onPrimary),
+          ],
         ),
       ),
     );
@@ -409,12 +837,16 @@ class _LastTestLine extends ConsumerWidget {
     if (latest == null || latest.questionCount <= 0) {
       return const SizedBox.shrink();
     }
-    final content = DailyCaSchedule.parseIsoDate(latest.isoDate);
-    final morning = DailyCaSchedule.quizMorningDate(content);
+    final morning = DailyCaSchedule.isWeeklyPaperId(latest.isoDate)
+        ? (DailyCaSchedule.mondayFromWeeklyPaperId(latest.isoDate) ??
+              DailyCaSchedule.nowIst())
+        : DailyCaSchedule.quizMorningDate(
+            DailyCaSchedule.parseIsoDate(latest.isoDate),
+          );
     final when = DateFormat('EEE d MMM').format(morning);
     final user = ref.watch(authStateChangesProvider).asData?.value;
     final signedIn = AuthSession.isAccountSignedIn(user);
-    final air = signedIn
+    final air = signedIn && !DailyCaSchedule.isWeeklyPaperId(latest.isoDate)
         ? ref
               .watch(dailyCaMySubmissionProvider(latest.isoDate))
               .asData
@@ -484,7 +916,7 @@ class _DayReading extends StatelessWidget {
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
-      child: SingleChildScrollView(
+      child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

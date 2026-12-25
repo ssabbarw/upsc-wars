@@ -48,18 +48,33 @@ final dailyCaScheduledPaperIsLiveProvider = StreamProvider.autoDispose<bool>((
   ref,
 ) async* {
   final minDate = await ref.watch(dailyCaCalendarMinDateProvider.future);
-  final scheduled = DailyCaSchedule.paperQuizContentDate();
+  final scheduled = DailyCaSchedule.paperQuizPaperId();
   if (scheduled == null) {
     yield false;
     return;
   }
-  if (!DailyCaSchedule.isOnOrAfterMinDate(scheduled, minDate)) {
+  if (DailyCaSchedule.isWeeklyPaperId(scheduled)) {
+    final monday = DailyCaSchedule.mondayFromWeeklyPaperId(scheduled);
+    if (monday == null ||
+        !DailyCaSchedule.isOnOrAfterMinDate(monday, minDate)) {
+      yield false;
+      return;
+    }
+    yield* DailyCaFirestore.weeklyDoc(
+      DailyCaSchedule.formatIsoDate(monday),
+    ).snapshots().map((snap) {
+      if (!snap.exists) return false;
+      return DailyCaRepository.snapshotHasQuestions(snap.data());
+    });
+    return;
+  }
+  final content = DailyCaSchedule.parseIsoDate(scheduled);
+  if (!DailyCaSchedule.isOnOrAfterMinDate(content, minDate)) {
     yield false;
     return;
   }
 
-  final iso = DailyCaSchedule.formatIsoDate(scheduled);
-  yield* DailyCaFirestore.dayDoc(iso).snapshots().map((snap) {
+  yield* DailyCaFirestore.dayDoc(scheduled).snapshots().map((snap) {
     if (!snap.exists) return false;
     return DailyCaRepository.snapshotHasQuestions(snap.data());
   });
@@ -127,10 +142,10 @@ final dailyCaLocalAttemptedDatesProvider =
     FutureProvider.autoDispose<Set<String>>((ref) async {
       final minDate = await ref.watch(dailyCaCalendarMinDateProvider.future);
       final db = ref.watch(userDatabaseProvider);
-      final end = DailyCaSchedule.expectedPaperContentDate();
+      final end = DailyCaSchedule.expectedPaperId();
       return db.sessionsDao.getCompletedDailyCaDatesBetween(
         startInclusive: DailyCaSchedule.formatIsoDate(minDate),
-        endInclusive: DailyCaSchedule.formatIsoDate(end),
+        endInclusive: end,
       );
     });
 
@@ -241,6 +256,11 @@ final dailyCaHubHeroBoardProvider =
         final iso = DailyCaSchedule.formatIsoDate(todayPaper);
         final lb = await ref.watch(dailyCaLeaderboardProvider(iso).future);
         return DailyCaHubHeroBoard(dateId: iso, lb: lb, isToday: true);
+      }
+      if (DailyCaSchedule.isWeeklyPaperId(
+        DailyCaSchedule.paperQuizPaperId() ?? '',
+      )) {
+        // Monday revision is unranked; fall through to the last daily board.
       }
 
       final prev = DailyCaSchedule.previousPaperQuizContentDate();

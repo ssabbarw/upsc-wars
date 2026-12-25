@@ -3,6 +3,11 @@ const { istParts, hashString, mulberry32, randInt } = require("./time");
 const { surfacedToday, getBot, warUidFor } = require("./roster");
 const { plannedAnswer, skillForBot } = require("./questions");
 const { enqueueJob } = require("./battles");
+const {
+  addDaysIso,
+  opensOnIso,
+  paperQuizContentIso,
+} = require("../daily_ca/schedule");
 
 const DAYS = "daily_ca_days";
 const MAX_ELAPSED_MS = 2 * 60 * 60 * 1000;
@@ -18,39 +23,6 @@ function dailyDoc(dateId) {
 
 function dayRef(dateId) {
   return db().collection(DAYS).doc(dateId);
-}
-
-function addDaysIso(iso, days) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
-}
-
-function isSundayIso(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
-}
-
-/** Monday when [iso] is Saturday — Saturday's news skips Sunday. */
-function opensOnIso(iso) {
-  const next = addDaysIso(iso, 1);
-  return isSundayIso(next) ? addDaysIso(next, 1) : next;
-}
-
-/** True once the paper quiz is open (6:00 AM IST on [opensOnIso]). */
-function isLive(iso, parts = istParts()) {
-  if (isSundayIso(iso)) return false;
-  const opensIso = opensOnIso(iso);
-  return parts.iso > opensIso || (parts.iso === opensIso && parts.hour >= 6);
-}
-
-/** Matches Flutter DailyCaSchedule.paperQuizContentDate. */
-function paperQuizContentIso(parts = istParts()) {
-  if (isSundayIso(parts.iso)) return null;
-  let cursor = addDaysIso(parts.iso, -1);
-  if (isSundayIso(cursor)) cursor = addDaysIso(cursor, -1);
-  if (isSundayIso(cursor) || !isLive(cursor, parts)) return null;
-  return cursor;
 }
 
 /** 6 AM IST the morning after this paper's quiz day. */
@@ -224,9 +196,13 @@ async function processDailyCaSubmit(job) {
     let participantCount =
       typeof lb.participant_count === "number" ? lb.participant_count : 0;
     participantCount += 1;
+    const email = String(bot.email || "")
+      .toLowerCase()
+      .trim();
     const row = {
       uid,
       display_name: bot.name || "",
+      email,
       score: breakdown.score,
       elapsed_ms: elapsedMs,
       correct: breakdown.correct,
@@ -250,6 +226,7 @@ async function processDailyCaSubmit(job) {
       elapsed_ms: elapsedMs,
       answers,
       display_name: bot.name || "",
+      email,
       submitted_at: admin.firestore.FieldValue.serverTimestamp(),
       submitted_at_ms: now,
     });

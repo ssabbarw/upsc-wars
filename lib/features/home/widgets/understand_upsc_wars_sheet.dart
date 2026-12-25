@@ -34,7 +34,7 @@ Future<bool> showUnderstandUpscWarsSheet(
   required ExplainerVideoItem video,
   required bool isHindi,
   bool fromHomeCard = false,
-  String source = 'auto_onboarding',
+  String source = 'home_card',
   int videoVersion = 0,
 }) {
   final done = Completer<bool>();
@@ -141,7 +141,7 @@ class _UnderstandUpscWarsSheet extends ConsumerStatefulWidget {
     required this.video,
     required this.isHindi,
     this.fromHomeCard = false,
-    this.source = 'auto_onboarding',
+    this.source = 'home_card',
     this.videoVersion = 0,
     required this.onDone,
   });
@@ -254,7 +254,8 @@ class _UnderstandUpscWarsSheetState
       if (c.value.aspectRatio > 0) {
         _cachedAspectRatios[url] = c.value.aspectRatio;
       }
-      // Muted autoplay on auto-open; sound on when explicitly tapped from Home.
+      // Home-card opens start with sound. Mute only if this sheet was opened
+      // without [fromHomeCard].
       await c.setVolume(_muted ? 0 : 1);
       setState(() => _initialized = true);
       await c.play();

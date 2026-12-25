@@ -19,7 +19,11 @@ abstract final class DailyCaShareConstants {
   static bool isPublicPathSegment(String raw) =>
       raw.trim().toLowerCase() == publicPathSegment;
 
-  static bool isValidDateId(String raw) => dateIdPattern.hasMatch(raw.trim());
+  static bool isValidDateId(String raw) {
+    final s = raw.trim();
+    return dateIdPattern.hasMatch(s) ||
+        RegExp(r'^weekly-\d{4}-\d{2}-\d{2}$').hasMatch(s);
+  }
 
   static bool isTodaySegment(String raw) =>
       raw.trim().toLowerCase() == todaySegment;

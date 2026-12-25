@@ -127,6 +127,9 @@ class _DailyCaTodaySectionState extends State<DailyCaTodaySection> {
       headline = context.l10n.dcaNoPaperToday;
     } else if (widget.paperCompleted) {
       headline = context.l10n.dcaQuizDone;
+    } else if (isTodaysPaper &&
+        DailyCaSchedule.usesWeeklyRevision(paperDate)) {
+      headline = context.l10n.dcaWeeklyRevisionBody;
     } else if (isTodaysPaper) {
       headline = context.l10n.dcaCaFromYesterday;
     } else {

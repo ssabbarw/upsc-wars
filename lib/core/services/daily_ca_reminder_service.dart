@@ -30,7 +30,7 @@ class DailyCaReminderService {
     // Sunday has no paper. Monday 7 AM carries Saturday's news.
     for (var i = 0; i < 8; i++) {
       final probe = DateTime(slot.year, slot.month, slot.day, 7);
-      if (DailyCaSchedule.paperQuizContentDate(referenceIst: probe) != null) {
+      if (DailyCaSchedule.paperQuizPaperId(referenceIst: probe) != null) {
         return slot;
       }
       slot = slot.add(const Duration(days: 1));

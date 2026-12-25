@@ -12,7 +12,7 @@ import '../domain/daily_ca_schedule.dart';
 import '../domain/daily_ca_streak_week.dart';
 import '../../../l10n/l10n.dart';
 
-/// Home streak for this week. Sunday is a rest day, with no paper.
+/// Home streak for this week. Pre-cutover Sundays are rest days.
 class DailyCaStreakCard extends ConsumerWidget {
   const DailyCaStreakCard({super.key});
 
@@ -37,8 +37,10 @@ class DailyCaStreakCard extends ConsumerWidget {
     final title = streak <= 0
         ? context.l10n.dcaStreakStartTitle
         : context.l10n.dcaStreakCount(streak);
-    final sunday = DailyCaSchedule.isSunday(DailyCaSchedule.dateOnly(now));
-    final body = sunday && !closed
+    final restDay = !DailyCaSchedule.isQuizMorning(
+      DailyCaSchedule.dateOnly(now),
+    );
+    final body = restDay && !closed
         ? context.l10n.dcaNoPaperToday
         : streak <= 0
         ? context.l10n.dcaStreakStartBody
@@ -79,7 +81,7 @@ class DailyCaStreakCard extends ConsumerWidget {
               AppSpacing.lg,
               AppSpacing.md,
               AppSpacing.lg,
-              AppSpacing.md,
+              AppSpacing.lg,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,7 +138,7 @@ class _WeekDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final iso = DailyCaStreakWeek.iso(day);
-    final sunday = day.weekday == DateTime.sunday;
+    final sunday = !DailyCaSchedule.isQuizMorning(day);
     final today = iso == todayIso;
     final future = iso.compareTo(todayIso) > 0;
     final done = !sunday && active.contains(iso) && !future;

@@ -806,6 +806,20 @@ AnalyticsEventMapping mapAnalyticsEvent(AnalyticsEvent event) {
         ],
         userProperties: {'app_language': toLanguage},
       );
+    case ExplainerHomeCardShownEvent(
+      :final language,
+      :final videoId,
+      :final videoVersion,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('explainer_home_card_shown', {
+            'language': language,
+            'video_id': videoId,
+            'video_version': videoVersion,
+          }),
+        ],
+      );
     case ExplainerSheetShownEvent(
       :final source,
       :final language,

@@ -34,9 +34,17 @@ Future<void> shareDailyCaPaper({String? isoDate}) async {
   if (useToday) {
     headline = "Today's Current Affairs quiz";
   } else {
-    final date = DailyCaSchedule.parseIsoDate(isoDate!.trim());
-    headline =
-        'Daily Current Affairs — ${DateFormat('d MMM yyyy').format(date)}';
+    final raw = isoDate!.trim();
+    if (DailyCaSchedule.isWeeklyPaperId(raw)) {
+      final monday = DailyCaSchedule.mondayFromWeeklyPaperId(raw);
+      headline = monday == null
+          ? 'Weekly Current Affairs revision'
+          : 'Weekly Current Affairs revision — ${DateFormat('d MMM yyyy').format(monday)}';
+    } else {
+      final date = DailyCaSchedule.parseIsoDate(raw);
+      headline =
+          'Daily Current Affairs — ${DateFormat('d MMM yyyy').format(date)}';
+    }
   }
 
   final text = '$headline\n$uri';

@@ -24,6 +24,10 @@ import '../../l10n/l10n.dart';
 import 'explainer_home_flight.dart';
 import 'skip_story_confirm_sheet.dart';
 
+/// Video id + version keys already logged as [ExplainerHomeCardShownEvent]
+/// this app run.
+final _explainerHomeCardShownThisRun = <String>{};
+
 /// Remote Config [homePageVideoRemoteConfigKey]: video card with dismiss.
 ///
 /// Landscape videos get a full-width cover; portrait (Shorts) videos get a
@@ -167,6 +171,21 @@ class _VideoCard extends HookConsumerWidget {
 
     final isHindi = watchAppLanguage(ref) == 'hi';
     final primary = payload.primaryVideo;
+    final shownKey = '${primary.id}|${payload.version}';
+    useEffect(() {
+      if (!_explainerHomeCardShownThisRun.add(shownKey)) return null;
+      unawaited(
+        Analytics.track(
+          ref,
+          ExplainerHomeCardShownEvent(
+            language: isHindi ? 'hi' : 'en',
+            videoId: primary.id,
+            videoVersion: payload.version,
+          ),
+        ),
+      );
+      return null;
+    }, [shownKey]);
     final title = primary.effectiveTitle(isHindi: isHindi);
     final rawMessage = primary.effectiveMessage(isHindi: isHindi);
     final message = rawMessage.isNotEmpty

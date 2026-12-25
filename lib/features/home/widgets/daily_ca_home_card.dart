@@ -167,12 +167,16 @@ class DailyCaHomeCard extends HookConsumerWidget {
     final VoidCallback? onCta;
     switch (state) {
       case _CardState.live:
-        final newsDay = DateFormat(
-          'd MMM',
-          Localizations.localeOf(context).toString(),
-        ).format(DateTime.parse(paperIso!));
         title = l10n.dcaHomeLiveTitle;
-        body = l10n.dcaBasedOnNews(newsDay);
+        if (DailyCaSchedule.isWeeklyPaperId(paperIso!)) {
+          body = l10n.dcaWeeklyRevisionBody;
+        } else {
+          final newsDay = DateFormat(
+            'd MMM',
+            Localizations.localeOf(context).toString(),
+          ).format(DateTime.parse(paperIso));
+          body = l10n.dcaBasedOnNews(newsDay);
+        }
         cta = l10n.dcaHomeStart;
         onCta = () => unawaited(start(paperIso, isRevise: false));
       case _CardState.done:
@@ -197,9 +201,9 @@ class DailyCaHomeCard extends HookConsumerWidget {
         );
       case _CardState.closed:
         title = l10n.dcaHomeNextOpens;
-        body = DailyCaSchedule.isSunday(DailyCaSchedule.dateOnly(ist))
-            ? l10n.dcaHomeSundayBody
-            : l10n.dcaHomeOpensIn(untilNextLabel);
+        body = DailyCaSchedule.isQuizMorning(DailyCaSchedule.dateOnly(ist))
+            ? l10n.dcaHomeOpensIn(untilNextLabel)
+            : l10n.dcaHomeSundayBody;
         (cta, onCta) = _fallbackCta(
           l10n,
           previousIso,

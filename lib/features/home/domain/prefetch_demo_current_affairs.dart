@@ -13,20 +13,24 @@ Future<void> prefetchDemoCurrentAffairs(WidgetRef ref) {
 /// so Home can start the test without waiting on the network.
 Future<void> prefetchLatestCurrentAffairs(DailyCaRepository repo) async {
   try {
-    final live = DailyCaSchedule.paperQuizContentDate();
+    final liveId = DailyCaSchedule.paperQuizPaperId();
     final previous = DailyCaSchedule.previousPaperQuizContentDate();
-    final dates = <DateTime>[
-      ?live,
-      if (previous != null && previous != live) previous,
+    final ids = <String>[
+      ?liveId,
+      if (previous != null) DailyCaSchedule.formatIsoDate(previous),
     ];
-    if (dates.isEmpty) {
-      dates.addAll(DailyCaSchedule.recentTestContentDates(count: 1));
+    if (ids.isEmpty) {
+      ids.addAll(
+        DailyCaSchedule.recentTestContentDates(
+          count: 1,
+        ).map(DailyCaSchedule.formatIsoDate),
+      );
     }
-    for (final day in dates) {
+    for (final id in ids.toSet()) {
       try {
-        await repo.ensureCachedForDate(DailyCaSchedule.formatIsoDate(day));
+        await repo.ensureCachedForDate(id);
       } on Object {
-        // Missing papers (Sunday gap, unpublished day) are fine.
+        // Missing papers (unpublished day, weekly not built yet) are fine.
       }
     }
   } on Object {

@@ -4694,6 +4694,36 @@ abstract class AppLocalizations {
   /// **'See all ranks'**
   String get dcaSeeAllRanks;
 
+  /// No description provided for @dcaAllRanks.
+  ///
+  /// In en, this message translates to:
+  /// **'All ranks'**
+  String get dcaAllRanks;
+
+  /// No description provided for @dcaColRank.
+  ///
+  /// In en, this message translates to:
+  /// **'Rank'**
+  String get dcaColRank;
+
+  /// No description provided for @dcaColName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get dcaColName;
+
+  /// No description provided for @dcaColScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get dcaColScore;
+
+  /// No description provided for @dcaProfileUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile is not available for this rank yet.'**
+  String get dcaProfileUnavailable;
+
   /// No description provided for @dcaPaperMeta.
   ///
   /// In en, this message translates to:
@@ -4801,6 +4831,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Current affairs test from yesterday\'s news.'**
   String get dcaCaFromYesterday;
+
+  /// No description provided for @dcaWeeklyRevisionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly revision: questions most people missed last week.'**
+  String get dcaWeeklyRevisionBody;
+
+  /// No description provided for @dcaWeeklyRevisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This week\'s revision'**
+  String get dcaWeeklyRevisionTitle;
 
   /// No description provided for @dcaReviseThisDay.
   ///
@@ -11542,7 +11584,7 @@ abstract class AppLocalizations {
   /// No description provided for @dcaHomeSundayBody.
   ///
   /// In en, this message translates to:
-  /// **'No paper on Sundays — back Monday at 6 AM.'**
+  /// **'Saturday\'s paper opens Sunday at 6 AM.'**
   String get dcaHomeSundayBody;
 
   /// No description provided for @dcaHomePreparingTitle.
