@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../debug/app_logging.dart';
 import 'prelims_surfaces_refresh.dart';
 
 @pragma('vm:entry-point')
@@ -13,6 +14,7 @@ void prelimsWorkmanagerCallbackDispatcher() {
     Map<String, dynamic>? inputData,
   ) async {
     WidgetsFlutterBinding.ensureInitialized();
+    configureAppLogging();
     try {
       await PrelimsSurfacesRefresh.refreshAllSurfaces();
     } catch (e, st) {

@@ -524,7 +524,7 @@ GoRouter appRouter(Ref ref) {
     observers: [
       AnalyticsRouteObserver(ref),
       ScreenDwellRouteObserver(ref),
-      UpscWarsRouteTraceObserver(),
+      if (kDebugMode) UpscWarsRouteTraceObserver(),
     ],
     routes: [
       GoRoute(

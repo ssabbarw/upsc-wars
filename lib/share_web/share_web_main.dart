@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'package:upsc_wars/core/debug/app_logging.dart';
 import 'package:upsc_wars/share_web/share_web_firebase.dart';
 import 'package:upsc_wars/share_web/share_web_shell.dart';
 
@@ -12,6 +13,7 @@ import 'package:upsc_wars/share_web/share_web_shell.dart';
 /// Build: `flutter build web -t lib/share_web/share_web_main.dart`
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureAppLogging();
   if (!kIsWeb) {
     debugPrint('share_web_main is intended for Flutter Web only.');
   }
