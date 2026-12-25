@@ -20,6 +20,23 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // enableEdgeToEdge() in MainActivity. 1.8+ is required; plugins may resolve higher.
     implementation("androidx.activity:activity-ktx:1.10.1")
+    constraints {
+        // posthog_flutter 5.55.0 requests com.posthog:posthog-android:[3.71.0,4.0.0).
+        // A range makes Gradle list Maven Central on every dynamic-version refresh.
+        // Pin the versions this tree already resolves so release builds stay reproducible.
+        implementation("com.posthog:posthog-android") {
+            version {
+                strictly("3.77.1")
+            }
+            because("posthog_flutter declares an open Android SDK range")
+        }
+        implementation("com.posthog:posthog") {
+            version {
+                strictly("6.49.1")
+            }
+            because("posthog-android 3.77.1 depends on this core version")
+        }
+    }
 }
 
 android {
