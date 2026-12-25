@@ -1751,6 +1751,7 @@ class _AppShell extends HookConsumerWidget {
         : AppBreakpoints.tablet;
     final isTablet = !hasDuoSideChrome && size.shortestSide >= tabletThreshold;
     final isLargeTablet = size.width >= AppBreakpoints.largeTablet;
+    final isPortraitTablet = isTablet && size.height >= size.width;
 
     if (hasDuoSideChrome) {
       final duoRail = Material(
@@ -1860,7 +1861,9 @@ class _AppShell extends HookConsumerWidget {
               onDestinationSelected: handleTab,
               extended: isLargeTablet,
               leading: NavRailBrand(extended: isLargeTablet),
-              trailing: isLargeTablet ? const NavRailProfileCard() : null,
+              trailing: isLargeTablet
+                  ? const NavRailProfileCard()
+                  : (isPortraitTablet ? const NavRailProfileButton() : null),
               trailingAtBottom: true,
               selectedIconTheme: IconThemeData(color: AppColors.primary),
               unselectedIconTheme: IconThemeData(

@@ -358,10 +358,10 @@ class ResultsScreen extends ConsumerWidget {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg + hPad.left,
                         0,
-                        AppSpacing.lg,
+                        AppSpacing.lg + hPad.right,
                         AppSpacing.md,
                       ),
                       child: SessionSummaryCoachContent(

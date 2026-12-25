@@ -4525,7 +4525,7 @@
   "practiceDrillImproveEmpty": "No new questions left here.",
   "practiceTrapsEmpty": "Not enough answers yet to spot which traps catch you when you are Sure.",
   "practiceTrapsInfoTitle": "What these traps are",
-  "practiceTrapsInfoBody": "When you mark Sure and still get it wrong, the question usually plants a specific trap — entity swap, partial truth, and the others in this list. Tap i to see what that trap is and an example.",
+  "practiceTrapsInfoBody": "When you mark Sure and still get a question wrong, it usually used a specific trap — entity swap, partial truth, and the others in this list. Tap the info icon beside a trap to see what it means and an example.",
   "practiceSeeStats": "See stats",
   "practiceInsightsTitle": "Stats: {subject}",
   "@practiceInsightsTitle": {

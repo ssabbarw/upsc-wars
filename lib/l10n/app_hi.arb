@@ -1800,7 +1800,7 @@
   "practiceDrillImproveEmpty": "यहाँ नए सवाल नहीं बचे।",
   "practiceTrapsEmpty": "Sure होने पर कौन-सा trap फँसा रहा है, यह बताने के लिए अभी जवाब कम हैं।",
   "practiceTrapsInfoTitle": "ये traps क्या हैं",
-  "practiceTrapsInfoBody": "जब आप Sure मार्क करके भी गलत होते हैं, सवाल में आमतौर पर एक खास trap होता है — entity swap, partial truth, और इस सूची के बाकी। i दबाकर उस trap की परिभाषा और example देखें।",
+  "practiceTrapsInfoBody": "जब आप Sure मार्क करके भी सवाल गलत करते हैं, उसमें आमतौर पर एक खास trap होता है — entity swap, partial truth, और इस सूची के बाकी। trap के नाम के पास जानकारी वाले आइकन पर टैप करके देखें कि वह trap क्या है और उसका example।",
   "practiceSeeStats": "Stats देखें",
   "practiceInsightsTitle": "Stats: {subject}",
   "practiceLensSure": "Sure",

@@ -12,6 +12,7 @@ import '../../../core/admin_dashboard/admin_dashboard_service.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../widgets/memory_pairs_layout.dart';
 import '../../mini_games/shared/revision_game_analytics.dart';
 import '../data/memory_pair_sets_data.dart';
 import '../domain/memory_pair_catalog_grouping.dart';
@@ -248,7 +249,10 @@ class MemoryPairsScreen extends HookConsumerWidget {
       return set.pairs.take(set.difficulty.pairCount).toList();
     }();
 
-    final showAppBarTitle = step.value != _MemoryPairsStep.subjects;
+    final landscape = memoryPairsLandscapeTablet(MediaQuery.sizeOf(context));
+    final showAppBarTitle =
+        step.value != _MemoryPairsStep.subjects &&
+        !(landscape && step.value == _MemoryPairsStep.subject);
     final atCatalog = step.value == _MemoryPairsStep.subjects;
     final canLeaveRoute = atCatalog && context.canPop();
 
@@ -292,7 +296,8 @@ class MemoryPairsScreen extends HookConsumerWidget {
                     else
                       const Spacer(),
                     if (step.value == _MemoryPairsStep.subject &&
-                        subject != null)
+                        subject != null &&
+                        !landscape)
                       MemoryPairSubjectIcon(
                         icon: memoryPairSubjectVisual(subject.subjectKey).icon,
                         color: memoryPairSubjectVisual(

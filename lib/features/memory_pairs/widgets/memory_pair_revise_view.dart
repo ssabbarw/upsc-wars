@@ -8,6 +8,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../domain/memory_pair_models.dart';
 import 'memory_pair_flash_deck.dart';
 import 'memory_pair_shared_widgets.dart';
+import 'memory_pairs_layout.dart';
 import '../../../l10n/l10n.dart';
 
 class MemoryPairReviseView extends HookWidget {
@@ -31,49 +32,119 @@ class MemoryPairReviseView extends HookWidget {
     final pairs = set.pairs.take(difficulty.pairCount).toList();
     final mode = useState(_ReviseMode.cards);
     final revealedRows = useState(<int>{});
+    final landscape = memoryPairsLandscapeTablet(MediaQuery.sizeOf(context));
+
+    void toggleRow(int i) {
+      final next = Set<int>.from(revealedRows.value);
+      if (next.contains(i)) {
+        next.remove(i);
+      } else {
+        next.add(i);
+      }
+      revealedRows.value = next;
+    }
+
+    final header = Padding(
+      padding: EdgeInsets.fromLTRB(
+        landscape ? AppSpacing.xl : AppSpacing.lg,
+        AppSpacing.xs,
+        landscape ? AppSpacing.xl : AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  set.nameForLang(lang),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.label().copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                Text(
+                  context.l10n.mpPairsCount(pairs.length),
+                  style: AppTextStyles.caption().copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!landscape)
+            _ViewModeToggle(
+              mode: mode.value,
+              isDark: isDark,
+              onChanged: (m) => mode.value = m,
+            ),
+        ],
+      ),
+    );
+
+    if (landscape) {
+      return Column(
+        children: [
+          header,
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: MemoryPairFlashDeck(
+                    pairs: pairs,
+                    lang: lang,
+                    accentColor: set.accentColor,
+                    onPlay: onPlay,
+                    showPlayButton: false,
+                  ),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: _FlashList(
+                          pairs: pairs,
+                          lang: lang,
+                          revealed: revealedRows.value,
+                          onToggle: toggleRow,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.xl,
+                          AppSpacing.lg,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: onPlay,
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: Text(context.l10n.mpPlayNow),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.xs,
-            AppSpacing.lg,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      set.nameForLang(lang),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.label().copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    Text(
-                      context.l10n.mpPairsCount(pairs.length),
-                      style: AppTextStyles.caption().copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _ViewModeToggle(
-                mode: mode.value,
-                isDark: isDark,
-                onChanged: (m) => mode.value = m,
-              ),
-            ],
-          ),
-        ),
+        header,
         Expanded(
           child: mode.value == _ReviseMode.cards
               ? MemoryPairFlashDeck(
@@ -86,15 +157,7 @@ class MemoryPairReviseView extends HookWidget {
                   pairs: pairs,
                   lang: lang,
                   revealed: revealedRows.value,
-                  onToggle: (i) {
-                    final next = Set<int>.from(revealedRows.value);
-                    if (next.contains(i)) {
-                      next.remove(i);
-                    } else {
-                      next.add(i);
-                    }
-                    revealedRows.value = next;
-                  },
+                  onToggle: toggleRow,
                 ),
         ),
         if (mode.value == _ReviseMode.list)

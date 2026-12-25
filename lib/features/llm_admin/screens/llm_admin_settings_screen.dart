@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/responsive/app_breakpoints.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -82,9 +84,80 @@ class LlmAdminSettingsScreen extends HookConsumerWidget {
 
     final current = settings.value;
     final models = current?.models ?? kFallbackLlmModels;
+    final scheme = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final landscape =
+        AppBreakpoints.isLandscapeTablet(size) &&
+        size.width >= AppBreakpoints.largeTablet;
+    final portraitTablet = AppBreakpoints.isPortraitTablet(size);
+    final sideBySide = landscape || portraitTablet;
+
+    final shotsCard = _PipelineCard(
+      title: 'CA Shots',
+      subtitle: 'Breaking-news brief + 1 MCQ push',
+      models: models,
+      modelValue: current?.shotsModel ?? kDefaultShotsModel,
+      onModelChanged: saving.value
+          ? null
+          : (id) => unawaited(
+              persist(shotsModel: id, success: 'Shots model saved.'),
+            ),
+      keySet: current?.shotsKeySet ?? false,
+      keyFromEnv: current?.shotsKeyFromEnv ?? false,
+      keyHint: current?.shotsKeyHint ?? '',
+      controller: shotsKeyCtrl,
+      saving: saving.value,
+      onSaveKey: () {
+        final key = shotsKeyCtrl.text.trim();
+        if (key.isEmpty) return;
+        unawaited(persist(shotsApiKey: key, success: 'Shots API key saved.'));
+      },
+      onClearKey: current?.shotsKeyHint.isNotEmpty == true
+          ? () => unawaited(
+              persist(
+                clearShotsKey: true,
+                success: 'Shots stored key cleared.',
+              ),
+            )
+          : null,
+    );
+    final caCard = _PipelineCard(
+      title: 'Daily CA MCQs',
+      subtitle: 'Nightly harvest and question set',
+      models: models,
+      modelValue: current?.caModel ?? kDefaultCaModel,
+      onModelChanged: saving.value
+          ? null
+          : (id) => unawaited(
+              persist(caModel: id, success: 'Daily CA model saved.'),
+            ),
+      keySet: current?.caKeySet ?? false,
+      keyFromEnv: current?.caKeyFromEnv ?? false,
+      keyHint: current?.caKeyHint ?? '',
+      controller: caKeyCtrl,
+      saving: saving.value,
+      onSaveKey: () {
+        final key = caKeyCtrl.text.trim();
+        if (key.isEmpty) return;
+        unawaited(persist(caApiKey: key, success: 'Daily CA API key saved.'));
+      },
+      onClearKey: current?.caKeyHint.isNotEmpty == true
+          ? () => unawaited(
+              persist(
+                clearCaKey: true,
+                success: 'Daily CA stored key cleared.',
+              ),
+            )
+          : null,
+    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('LLM & API keys')),
+      backgroundColor: scheme.surfaceContainerLowest,
+      appBar: AppBar(
+        title: const Text('LLM & API keys'),
+        backgroundColor: scheme.surfaceContainerLowest,
+        surfaceTintColor: AppColors.transparent,
+      ),
       body: loading.value && current == null
           ? const Center(child: CircularProgressIndicator())
           : error.value != null && current == null
@@ -104,95 +177,58 @@ class LlmAdminSettingsScreen extends HookConsumerWidget {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                Text(
-                  'Shots is the hero feature. Default to Sonnet — Haiku is too '
-                  'weak for trap quality. Fable is strongest but slow and '
-                  'expensive for a single MCQ.',
-                  style: AppTextStyles.bodySm().copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    height: 1.45,
+          : SafeArea(
+              top: false,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: landscape
+                        ? 1100
+                        : (portraitTablet
+                              ? AppBreakpoints.readingMaxWidth
+                              : double.infinity),
+                  ),
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      portraitTablet || landscape
+                          ? AppSpacing.xxl
+                          : AppSpacing.lg,
+                      AppSpacing.sm,
+                      portraitTablet || landscape
+                          ? AppSpacing.xxl
+                          : AppSpacing.lg,
+                      AppSpacing.xxxl,
+                    ),
+                    children: [
+                      Text(
+                        'Shots is the hero feature. Default to Sonnet — Haiku is too '
+                        'weak for trap quality. Fable is strongest but slow and '
+                        'expensive for a single MCQ.',
+                        style: AppTextStyles.bodySm().copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (sideBySide)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: shotsCard),
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(child: caCard),
+                          ],
+                        )
+                      else ...[
+                        shotsCard,
+                        const SizedBox(height: AppSpacing.lg),
+                        caCard,
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                _PipelineCard(
-                  title: 'CA Shots',
-                  subtitle: 'Breaking-news brief + 1 MCQ push',
-                  models: models,
-                  modelValue: current?.shotsModel ?? kDefaultShotsModel,
-                  onModelChanged: saving.value
-                      ? null
-                      : (id) => unawaited(
-                          persist(
-                            shotsModel: id,
-                            success: 'Shots model saved.',
-                          ),
-                        ),
-                  keySet: current?.shotsKeySet ?? false,
-                  keyFromEnv: current?.shotsKeyFromEnv ?? false,
-                  keyHint: current?.shotsKeyHint ?? '',
-                  controller: shotsKeyCtrl,
-                  saving: saving.value,
-                  onSaveKey: () {
-                    final key = shotsKeyCtrl.text.trim();
-                    if (key.isEmpty) return;
-                    unawaited(
-                      persist(
-                        shotsApiKey: key,
-                        success: 'Shots API key saved.',
-                      ),
-                    );
-                  },
-                  onClearKey: current?.shotsKeyHint.isNotEmpty == true
-                      ? () => unawaited(
-                          persist(
-                            clearShotsKey: true,
-                            success: 'Shots stored key cleared.',
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _PipelineCard(
-                  title: 'Daily CA MCQs',
-                  subtitle: 'Nightly harvest and question set',
-                  models: models,
-                  modelValue: current?.caModel ?? kDefaultCaModel,
-                  onModelChanged: saving.value
-                      ? null
-                      : (id) => unawaited(
-                          persist(
-                            caModel: id,
-                            success: 'Daily CA model saved.',
-                          ),
-                        ),
-                  keySet: current?.caKeySet ?? false,
-                  keyFromEnv: current?.caKeyFromEnv ?? false,
-                  keyHint: current?.caKeyHint ?? '',
-                  controller: caKeyCtrl,
-                  saving: saving.value,
-                  onSaveKey: () {
-                    final key = caKeyCtrl.text.trim();
-                    if (key.isEmpty) return;
-                    unawaited(
-                      persist(
-                        caApiKey: key,
-                        success: 'Daily CA API key saved.',
-                      ),
-                    );
-                  },
-                  onClearKey: current?.caKeyHint.isNotEmpty == true
-                      ? () => unawaited(
-                          persist(
-                            clearCaKey: true,
-                            success: 'Daily CA stored key cleared.',
-                          ),
-                        )
-                      : null,
-                ),
-              ],
+              ),
             ),
     );
   }
@@ -236,12 +272,17 @@ class _PipelineCard extends StatelessWidget {
         ? 'Using env fallback'
         : 'Stored key $keyHint';
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: scheme.surface,
+        border: Border.all(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 0.5,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -29,6 +29,7 @@ class SessionInsightHeroCard extends ConsumerWidget {
     required this.topRiskPct,
     required this.weakestTopicName,
     this.compact = false,
+    this.fillHeight = false,
     this.reviewCtaKey,
   });
 
@@ -39,6 +40,7 @@ class SessionInsightHeroCard extends ConsumerWidget {
   final int? topRiskPct;
   final String? weakestTopicName;
   final bool compact;
+  final bool fillHeight;
   final GlobalKey? reviewCtaKey;
 
   static const _getStartedKey = 'get_started_diagnostic';
@@ -57,6 +59,7 @@ class SessionInsightHeroCard extends ConsumerWidget {
         subject: result.subject,
         weakestTopic: weakestTopicName,
         compact: compact,
+        fillHeight: fillHeight,
         reviewCtaKey: reviewCtaKey,
       );
     }
@@ -78,141 +81,147 @@ class SessionInsightHeroCard extends ConsumerWidget {
         ? _incompleteSubtitle(result)
         : style.subtitle;
 
-    return Container(
+    final card = Container(
       decoration: BoxDecoration(
         color: style.background,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: style.border, width: 2),
       ),
       padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (style.eyebrow.isNotEmpty) ...[
+      child: _maybeScrollInsightCard(
+        fillHeight: fillHeight,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (style.eyebrow.isNotEmpty) ...[
+              Text(
+                style.eyebrow,
+                style: AppTextStyles.caption().copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                  color: style.accent,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+            ],
             Text(
-              style.eyebrow,
-              style: AppTextStyles.caption().copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
+              titleText,
+              style: AppTextStyles.h2().copyWith(
+                fontSize: compact ? 20 : 24,
+                fontWeight: FontWeight.w900,
                 color: style.accent,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-          ],
-          Text(
-            titleText,
-            style: AppTextStyles.h2().copyWith(
-              fontSize: compact ? 20 : 24,
-              fontWeight: FontWeight.w900,
-              color: style.accent,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            subtitleText,
-            style: AppTextStyles.bodySm().copyWith(
-              color: scheme.onSurface,
-              height: 1.35,
-            ),
-          ),
-          if (insightCase == SessionInsightCase.c) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: [
-                _Pill(
-                  label: '$sureWrong Confident',
-                  color: AppColors.wrong,
-                  isDark: isDark,
-                ),
-                _Pill(
-                  label: '$eduWrong Educated guess',
-                  color: AppColors.summaryOrange,
-                  isDark: isDark,
-                ),
-              ],
-            ),
-          ],
-          if (marks > 0 &&
-              insightCase != SessionInsightCase.e &&
-              insightCase != SessionInsightCase.gIncomplete &&
-              insightCase != SessionInsightCase.fLockedSettings &&
-              insightCase != SessionInsightCase.fLockedSkipped &&
-              insightCase != SessionInsightCase.fNoAttempts) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                const Icon(
-                  Icons.menu_book_outlined,
-                  size: 16,
-                  color: AppColors.wrong,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  context.l10n.resultsRealExamCost(marks.toStringAsFixed(2)),
-                  style: AppTextStyles.labelSm().copyWith(
-                    color: AppColors.wrong,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (topRiskTopic != null &&
-              (insightCase == SessionInsightCase.a ||
-                  insightCase == SessionInsightCase.b ||
-                  insightCase == SessionInsightCase.c)) ...[
-            const SizedBox(height: AppSpacing.xs),
             Text(
-              (topRiskPct != null
-                  ? context.l10n.resultsTopRiskPct(topRiskTopic!, topRiskPct!)
-                  : context.l10n.resultsTopRisk(topRiskTopic!)),
-              style: AppTextStyles.caption().copyWith(
-                color: scheme.onSurfaceVariant,
+              subtitleText,
+              style: AppTextStyles.bodySm().copyWith(
+                color: scheme.onSurface,
+                height: 1.35,
               ),
             ),
-          ],
-          if (weakestTopicName != null && result.wrong > 0) ...[
-            const SizedBox(height: AppSpacing.sm),
-            WeakestTopicPracticeLink(
-              subject: result.subject,
-              topic: weakestTopicName!,
-              color: style.accent,
-            ),
-          ],
-          if (insightCase != SessionInsightCase.fNoAttempts) ...[
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              key: reviewCtaKey,
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: style.ctaBackground,
-                  foregroundColor: style.ctaForeground,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+            if (insightCase == SessionInsightCase.c) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  _Pill(
+                    label: '$sureWrong Confident',
+                    color: AppColors.wrong,
+                    isDark: isDark,
                   ),
+                  _Pill(
+                    label: '$eduWrong Educated guess',
+                    color: AppColors.summaryOrange,
+                    isDark: isDark,
+                  ),
+                ],
+              ),
+            ],
+            if (marks > 0 &&
+                insightCase != SessionInsightCase.e &&
+                insightCase != SessionInsightCase.gIncomplete &&
+                insightCase != SessionInsightCase.fLockedSettings &&
+                insightCase != SessionInsightCase.fLockedSkipped &&
+                insightCase != SessionInsightCase.fNoAttempts) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.menu_book_outlined,
+                    size: 16,
+                    color: AppColors.wrong,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    context.l10n.resultsRealExamCost(marks.toStringAsFixed(2)),
+                    style: AppTextStyles.labelSm().copyWith(
+                      color: AppColors.wrong,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (topRiskTopic != null &&
+                (insightCase == SessionInsightCase.a ||
+                    insightCase == SessionInsightCase.b ||
+                    insightCase == SessionInsightCase.c)) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                (topRiskPct != null
+                    ? context.l10n.resultsTopRiskPct(topRiskTopic!, topRiskPct!)
+                    : context.l10n.resultsTopRisk(topRiskTopic!)),
+                style: AppTextStyles.caption().copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
-                onPressed: () => _onCta(context, ref),
-                icon: const Icon(Icons.adjust, size: 20),
-                label: Text(
-                  style.ctaLabel(
-                    sureWrong: sureWrong,
-                    eduWrong: eduWrong,
-                    wrong: result.wrong,
-                    weakestTopic: weakestTopicName,
+              ),
+            ],
+            if (weakestTopicName != null && result.wrong > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              WeakestTopicPracticeLink(
+                subject: result.subject,
+                topic: weakestTopicName!,
+                color: style.accent,
+              ),
+            ],
+            if (insightCase != SessionInsightCase.fNoAttempts) ...[
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                key: reviewCtaKey,
+                height: 44,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: style.ctaBackground,
+                    foregroundColor: style.ctaForeground,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
                   ),
-                  style: AppTextStyles.label().copyWith(
-                    fontWeight: FontWeight.w700,
+                  onPressed: () => _onCta(context, ref),
+                  icon: const Icon(Icons.adjust, size: 20),
+                  label: Text(
+                    style.ctaLabel(
+                      sureWrong: sureWrong,
+                      eduWrong: eduWrong,
+                      wrong: result.wrong,
+                      weakestTopic: weakestTopicName,
+                    ),
+                    style: AppTextStyles.label().copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
+    if (!fillHeight) return card;
+    return SizedBox.expand(child: card);
   }
 
   Future<void> _onCta(BuildContext context, WidgetRef ref) async {
@@ -598,4 +607,15 @@ Future<SessionInsightCase> resolveInsightCase(
     return SessionInsightCase.fLockedSkipped;
   }
   return base;
+}
+
+Widget _maybeScrollInsightCard({
+  required bool fillHeight,
+  required Widget child,
+}) {
+  if (!fillHeight) return child;
+  return SingleChildScrollView(
+    physics: const ClampingScrollPhysics(),
+    child: child,
+  );
 }

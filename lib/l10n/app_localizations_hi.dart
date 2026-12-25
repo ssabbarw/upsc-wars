@@ -6538,7 +6538,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get practiceTrapsInfoBody =>
-      'जब आप Sure मार्क करके भी गलत होते हैं, सवाल में आमतौर पर एक खास trap होता है — entity swap, partial truth, और इस सूची के बाकी। i दबाकर उस trap की परिभाषा और example देखें।';
+      'जब आप Sure मार्क करके भी सवाल गलत करते हैं, उसमें आमतौर पर एक खास trap होता है — entity swap, partial truth, और इस सूची के बाकी। trap के नाम के पास जानकारी वाले आइकन पर टैप करके देखें कि वह trap क्या है और उसका example।';
 
   @override
   String get practiceSeeStats => 'Stats देखें';

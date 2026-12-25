@@ -12,6 +12,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/analytics_global_dispatch.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/domain/entities/session_result.dart';
 import '../../../core/domain/entities/test_question.dart';
 import '../../../core/providers/catalog_providers.dart';
@@ -55,39 +56,46 @@ void _openSessionHistoryReview(
 
 /// Scales spacing and typography to fit smaller result viewports.
 class _SummaryLayoutMetrics {
-  const _SummaryLayoutMetrics(this.factor);
+  const _SummaryLayoutMetrics(this.factor, {this.tablet = false});
 
-  factory _SummaryLayoutMetrics.fromViewport(Size size) {
-    final maxFactor = size.shortestSide >= 600 ? 1.15 : 1.0;
-    final factor = (size.height / 740).clamp(0.72, maxFactor);
+  factory _SummaryLayoutMetrics.fromViewport(
+    Size size, {
+    required bool tablet,
+  }) {
+    if (tablet) {
+      final factor = (size.shortestSide / 720).clamp(1.0, 1.2);
+      return _SummaryLayoutMetrics(factor, tablet: true);
+    }
+    final factor = (size.height / 740).clamp(0.72, 1.0);
     return _SummaryLayoutMetrics(factor);
   }
 
   final double factor;
+  final bool tablet;
 
-  bool get compact => factor < 0.88;
-  double get sectionGap => AppSpacing.sm * factor;
-  double get cardPadding => AppSpacing.md * factor;
-  double get scoreFontSize => 32 * factor;
-  double get gaugeWidth => 96 * factor;
-  double get gaugeHeight => 54 * factor;
-  double get gaugeStroke => (7 * factor).clamp(5.0, 7.0);
+  bool get compact => !tablet && factor < 0.88;
+  double get sectionGap => (tablet ? AppSpacing.md : AppSpacing.sm) * factor;
+  double get cardPadding => (tablet ? AppSpacing.xl : AppSpacing.md) * factor;
+  double get scoreFontSize => (tablet ? 40 : 32) * factor;
+  double get gaugeWidth => (tablet ? 120 : 96) * factor;
+  double get gaugeHeight => (tablet ? 68 : 54) * factor;
+  double get gaugeStroke => (7 * factor).clamp(5.0, tablet ? 8.0 : 7.0);
   double get statIconSize => (16 * factor).clamp(12.0, 16.0);
   double get statSubFontSize => (8 * factor).clamp(7.0, 8.0);
   double get statLabelFontSize => (9 * factor).clamp(8.0, 9.0);
   double get revisionIconSize => (28 * factor).clamp(22.0, 28.0);
-  double get buttonHeight => (48 * factor).clamp(40.0, 48.0);
+  double get buttonHeight => tablet ? 52.0 : (48 * factor).clamp(40.0, 48.0);
   int get defaultTopicCount => factor < 0.82 ? 2 : 3;
 }
 
-/// Width at which the summary switches to a side-by-side layout.
-const _kWideLayoutMinWidth = 720.0;
+/// Max content width for the phone stacked layout.
+const _kPhoneMaxWidth = 560.0;
 
-/// Max content width for the single-column layout on tablets.
-const _kNarrowMaxWidth = 560.0;
+/// Max content width for a portrait tablet stacked layout.
+const _kPortraitTabletMaxWidth = 760.0;
 
-/// Max content width for the side-by-side layout.
-const _kWideMaxWidth = 1040.0;
+/// Max content width for a landscape tablet two-column layout.
+const _kLandscapeTabletMaxWidth = 1120.0;
 
 /// One-screen session summary: score, insight hero, and pinned actions.
 ///
@@ -200,9 +208,16 @@ class SessionSummaryCompactView extends HookConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final metrics = _SummaryLayoutMetrics.fromViewport(size);
+        final screen = MediaQuery.sizeOf(context);
+        final tablet = AppBreakpoints.isTabletSize(screen);
+        final landscapeTablet =
+            tablet && size.width >= 700 && size.width > size.height;
+        final metrics = _SummaryLayoutMetrics.fromViewport(
+          screen,
+          tablet: tablet,
+        );
 
-        final scoreCard = _CompactScoreRow(
+        Widget scoreCard({required bool fillHeight}) => _CompactScoreRow(
           result: result,
           displaySubjectName: displaySubjectName,
           scheme: scheme,
@@ -210,14 +225,16 @@ class SessionSummaryCompactView extends HookConsumerWidget {
           historyAsync: historyAsync,
           canScope: _canSubjectScope,
           metrics: metrics,
+          fillHeight: fillHeight,
         );
-        final heroCard = insightCaseAsync.when(
-          loading: () => SizedBox(
-            height: 120 * metrics.factor,
-            child: const Center(
+        Widget heroCard({required bool fillHeight}) => insightCaseAsync.when(
+          loading: () {
+            const spinner = Center(
               child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ),
+            );
+            if (fillHeight) return const SizedBox.expand(child: spinner);
+            return SizedBox(height: 120 * metrics.factor, child: spinner);
+          },
           error: (_, _) => const SizedBox.shrink(),
           data: (insightCase) => SessionInsightHeroCard(
             sessionId: sessionId,
@@ -227,6 +244,7 @@ class SessionSummaryCompactView extends HookConsumerWidget {
             topRiskPct: topRisk?.pctOfLoss,
             weakestTopicName: weak?.topic,
             compact: metrics.compact,
+            fillHeight: fillHeight,
             reviewCtaKey: highlightMistakes ? mistakesCtaKey : null,
           ),
         );
@@ -245,44 +263,48 @@ class SessionSummaryCompactView extends HookConsumerWidget {
         );
         final gap = metrics.sectionGap;
 
-        final wide =
-            size.width >= _kWideLayoutMinWidth &&
-            size.width > size.height * 1.05;
-        if (wide) {
-          return _WideSummaryLayout(
+        if (landscapeTablet) {
+          return _LandscapeTabletSummaryLayout(
             leading: leading,
-            scoreCard: scoreCard,
-            heroCard: heroCard,
+            scoreCard: scoreCard(fillHeight: true),
+            heroCard: heroCard(fillHeight: true),
             reviewAll: reviewAll,
             done: done,
             gap: gap,
           );
         }
-        return _NarrowSummaryLayout(
+        if (tablet) {
+          return _PortraitTabletSummaryLayout(
+            leading: leading,
+            scoreCard: scoreCard(fillHeight: false),
+            heroCard: heroCard(fillHeight: false),
+            reviewAll: reviewAll,
+            done: done,
+            gap: gap,
+          );
+        }
+        return _PhoneSummaryLayout(
           leading: leading,
-          scoreCard: scoreCard,
-          heroCard: heroCard,
+          scoreCard: scoreCard(fillHeight: false),
+          heroCard: heroCard(fillHeight: false),
           reviewAll: reviewAll,
           done: done,
           gap: gap,
-          centerVertically: size.shortestSide >= 600,
         );
       },
     );
   }
 }
 
-/// Phones and portrait tablets: stacked cards that shrink to fit the space
-/// above the pinned action buttons.
-class _NarrowSummaryLayout extends StatelessWidget {
-  const _NarrowSummaryLayout({
+/// Phones: stacked cards that shrink to fit the space above pinned actions.
+class _PhoneSummaryLayout extends StatelessWidget {
+  const _PhoneSummaryLayout({
     required this.leading,
     required this.scoreCard,
     required this.heroCard,
     required this.reviewAll,
     required this.done,
     required this.gap,
-    required this.centerVertically,
   });
 
   final List<Widget> leading;
@@ -291,21 +313,17 @@ class _NarrowSummaryLayout extends StatelessWidget {
   final Widget reviewAll;
   final Widget done;
   final double gap;
-  final bool centerVertically;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _kNarrowMaxWidth),
+        constraints: const BoxConstraints(maxWidth: _kPhoneMaxWidth),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _FitToHeight(
-                alignment: centerVertically
-                    ? Alignment.center
-                    : Alignment.topCenter,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -329,10 +347,9 @@ class _NarrowSummaryLayout extends StatelessWidget {
   }
 }
 
-/// Landscape tablets and desktop: score and insight side by side, actions in
-/// one row underneath.
-class _WideSummaryLayout extends StatelessWidget {
-  const _WideSummaryLayout({
+/// Portrait tablets: a wider stacked column, top-aligned, with actions in a row.
+class _PortraitTabletSummaryLayout extends StatelessWidget {
+  const _PortraitTabletSummaryLayout({
     required this.leading,
     required this.scoreCard,
     required this.heroCard,
@@ -352,28 +369,20 @@ class _WideSummaryLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _kWideMaxWidth),
+        constraints: const BoxConstraints(maxWidth: _kPortraitTabletMaxWidth),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _FitToHeight(
-                alignment: Alignment.center,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final w in leading) w,
-                          scoreCard,
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.lg),
-                    Expanded(child: heroCard),
+                    for (final w in leading) w,
+                    scoreCard,
+                    SizedBox(height: gap),
+                    heroCard,
                   ],
                 ),
               ),
@@ -393,19 +402,70 @@ class _WideSummaryLayout extends StatelessWidget {
   }
 }
 
+/// Landscape tablets: score and insight as equal-height columns, actions below.
+class _LandscapeTabletSummaryLayout extends StatelessWidget {
+  const _LandscapeTabletSummaryLayout({
+    required this.leading,
+    required this.scoreCard,
+    required this.heroCard,
+    required this.reviewAll,
+    required this.done,
+    required this.gap,
+  });
+
+  final List<Widget> leading;
+  final Widget scoreCard;
+  final Widget heroCard;
+  final Widget reviewAll;
+  final Widget done;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kLandscapeTabletMaxWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (leading.isNotEmpty) ...[
+              for (final w in leading) w,
+              SizedBox(height: gap),
+            ],
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: scoreCard),
+                  SizedBox(width: gap + AppSpacing.sm),
+                  Expanded(child: heroCard),
+                ],
+              ),
+            ),
+            SizedBox(height: gap),
+            Row(
+              children: [
+                Expanded(child: done),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(flex: 2, child: reviewAll),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Shrinks [child] uniformly so it fits the available height without
 /// scrolling. Below 78% text gets too small to read, so the child keeps that
 /// scale and scrolls instead.
 class _FitToHeight extends StatelessWidget {
-  const _FitToHeight({
-    required this.child,
-    this.alignment = Alignment.topCenter,
-  });
+  const _FitToHeight({required this.child});
 
   static const minScale = 0.78;
 
   final Widget child;
-  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +476,7 @@ class _FitToHeight extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Align(
-              alignment: alignment,
+              alignment: Alignment.topCenter,
               child: _ScaleDownToHeight(
                 availableHeight: constraints.maxHeight,
                 minScale: minScale,
@@ -542,8 +602,7 @@ class _RenderScaleDownToHeight extends RenderProxyBox {
     return result.addWithPaintTransform(
       transform: _transform,
       position: position,
-      hitTest: (result, position) =>
-          child!.hitTest(result, position: position),
+      hitTest: (result, position) => child!.hitTest(result, position: position),
     );
   }
 
@@ -588,6 +647,7 @@ class SessionScoreSummaryCard extends StatelessWidget {
     this.netScore,
     this.trend,
     this.factor = 1.0,
+    this.fillHeight = false,
   });
 
   final int correct;
@@ -597,6 +657,7 @@ class SessionScoreSummaryCard extends StatelessWidget {
   final double? netScore;
   final Widget? trend;
   final double factor;
+  final bool fillHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -627,80 +688,88 @@ class SessionScoreSummaryCard extends StatelessWidget {
                   ),
           );
 
-    return _SummarySurfaceCard(
+    final card = _SummarySurfaceCard(
       scheme: scheme,
       isDark: isDark,
       child: Padding(
         padding: EdgeInsets.all(metrics.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.resultsNetMarks,
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
+        child: _maybeScroll(
+          fillHeight: fillHeight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.l10n.resultsNetMarks,
+                          style: AppTextStyles.caption().copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        net.toStringAsFixed(2),
-                        style: AppTextStyles.h2().copyWith(
-                          fontSize: metrics.scoreFontSize,
-                          fontWeight: FontWeight.w900,
-                          color: netColor,
-                          height: 1.05,
-                          fontFeatures: const [ui.FontFeature.tabularFigures()],
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          net.toStringAsFixed(2),
+                          style: AppTextStyles.h2().copyWith(
+                            fontSize: metrics.scoreFontSize,
+                            fontWeight: FontWeight.w900,
+                            color: netColor,
+                            height: 1.05,
+                            fontFeatures: const [
+                              ui.FontFeature.tabularFigures(),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        marksBreakdown,
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.35,
+                        const SizedBox(height: 2),
+                        Text(
+                          marksBreakdown,
+                          style: AppTextStyles.caption().copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.35,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                _SemiCircularAccuracyGauge(
-                  accuracy: accuracy,
-                  correct: correct,
-                  attempted: attempted,
-                  accLabel: accLabel,
-                  accColor: accColor,
-                  scheme: scheme,
-                  isDark: isDark,
-                  metrics: metrics,
-                ),
+                  _SemiCircularAccuracyGauge(
+                    accuracy: accuracy,
+                    correct: correct,
+                    attempted: attempted,
+                    accLabel: accLabel,
+                    accColor: accColor,
+                    scheme: scheme,
+                    isDark: isDark,
+                    metrics: metrics,
+                  ),
+                ],
+              ),
+              SizedBox(height: AppSpacing.md * metrics.factor),
+              _SessionAttemptBar(
+                correct: correct,
+                wrong: wrong,
+                skipped: skipped,
+                total: total,
+                scheme: scheme,
+                isDark: isDark,
+                metrics: metrics,
+              ),
+              if (trend != null) ...[
+                SizedBox(height: AppSpacing.sm * metrics.factor),
+                trend!,
               ],
-            ),
-            SizedBox(height: AppSpacing.md * metrics.factor),
-            _SessionAttemptBar(
-              correct: correct,
-              wrong: wrong,
-              skipped: skipped,
-              total: total,
-              scheme: scheme,
-              isDark: isDark,
-              metrics: metrics,
-            ),
-            if (trend != null) ...[
-              SizedBox(height: AppSpacing.sm * metrics.factor),
-              trend!,
             ],
-          ],
+          ),
         ),
       ),
     );
+    if (!fillHeight) return card;
+    return SizedBox.expand(child: card);
   }
 }
 
@@ -713,6 +782,7 @@ class _CompactScoreRow extends StatelessWidget {
     required this.historyAsync,
     required this.canScope,
     required this.metrics,
+    this.fillHeight = false,
   });
 
   final SessionResult result;
@@ -722,6 +792,7 @@ class _CompactScoreRow extends StatelessWidget {
   final AsyncValue<SessionCoachHistory> historyAsync;
   final bool canScope;
   final _SummaryLayoutMetrics metrics;
+  final bool fillHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -753,6 +824,7 @@ class _CompactScoreRow extends StatelessWidget {
       netScore: result.netScore,
       trend: trend,
       factor: metrics.factor,
+      fillHeight: fillHeight,
     );
   }
 }
@@ -1010,6 +1082,14 @@ class _SemiArcPainter extends CustomPainter {
       oldDelegate.progress != progress ||
       oldDelegate.progressColor != progressColor ||
       oldDelegate.trackColor != trackColor;
+}
+
+Widget _maybeScroll({required bool fillHeight, required Widget child}) {
+  if (!fillHeight) return child;
+  return SingleChildScrollView(
+    physics: const ClampingScrollPhysics(),
+    child: child,
+  );
 }
 
 class _SummarySurfaceCard extends StatelessWidget {

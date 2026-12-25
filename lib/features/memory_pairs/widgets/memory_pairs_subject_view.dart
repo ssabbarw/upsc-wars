@@ -5,12 +5,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../shared/widgets/natural_height_card_grid.dart';
 import '../domain/memory_pair_catalog_grouping.dart';
 import '../domain/memory_pair_models.dart';
 import '../domain/memory_pair_scoring.dart';
 import '../domain/memory_pair_subject_meta.dart';
 import 'memory_pair_shared_widgets.dart';
 import 'memory_pairs_catalog_widgets.dart';
+import 'memory_pairs_layout.dart';
 import '../../../l10n/l10n.dart';
 
 class MemoryPairsSubjectView extends StatelessWidget {
@@ -27,9 +29,21 @@ class MemoryPairsSubjectView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final visual = memoryPairSubjectVisual(group.subjectKey);
     final items = group.sortedItems;
+    final landscape = memoryPairsLandscapeTablet(MediaQuery.sizeOf(context));
+
+    if (landscape) {
+      return _LandscapeSubjectView(
+        group: group,
+        lang: lang,
+        visual: visual,
+        items: items,
+        onOpenSet: onOpenSet,
+      );
+    }
+
+    final scheme = Theme.of(context).colorScheme;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -60,6 +74,121 @@ class MemoryPairsSubjectView extends StatelessWidget {
                   : null,
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _LandscapeSubjectView extends StatelessWidget {
+  const _LandscapeSubjectView({
+    required this.group,
+    required this.lang,
+    required this.visual,
+    required this.items,
+    required this.onOpenSet,
+  });
+
+  final MemoryPairSubjectGroup group;
+  final String lang;
+  final MemoryPairSubjectVisual visual;
+  final List<MemoryPairSetListItem> items;
+  final ValueChanged<MemoryPairSetDefinition> onOpenSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final railWidth = memoryPairsRailWidth(MediaQuery.sizeOf(context).width);
+    final railFill = Color.lerp(
+      scheme.surfaceContainerLowest,
+      visual.accent,
+      isDark ? 0.10 : 0.05,
+    )!;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: railWidth,
+          child: ColoredBox(
+            color: railFill,
+            child: ListView(
+              primary: false,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: visual.accent.withValues(
+                        alpha: isDark ? 0.22 : 0.14,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(visual.icon, color: visual.accent, size: 36),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  group.subjectLabel,
+                  style: AppTextStyles.h2().copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  visual.subtitleForLang(lang),
+                  style: AppTextStyles.bodySm().copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  context.l10n.mpTopics(group.totalSets),
+                  style: AppTextStyles.labelSm().copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                MemoryPairDifficultyCountStrip(
+                  easy: group.countForDifficulty(MemoryPairDifficulty.easy),
+                  medium: group.countForDifficulty(MemoryPairDifficulty.medium),
+                  hard: group.countForDifficulty(MemoryPairDifficulty.hard),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: NaturalHeightCardGrid(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
+              AppSpacing.xxl,
+            ),
+            itemCount: items.length,
+            itemBuilder: (context, i) => _TopicCard(
+              item: items[i],
+              lang: lang,
+              onTap: items[i].isUnlocked
+                  ? () => onOpenSet(items[i].definition)
+                  : null,
+            ),
+          ),
+        ),
       ],
     );
   }

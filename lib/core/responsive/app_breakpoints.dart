@@ -27,6 +27,10 @@ abstract final class AppBreakpoints {
   static bool isLandscapeTablet(Size size) =>
       isTabletSize(size) && size.width > size.height;
 
+  /// Tablet held in portrait.
+  static bool isPortraitTablet(Size size) =>
+      isTabletSize(size) && size.height >= size.width;
+
   /// Returns grid column count based on available layout width from LayoutBuilder.
   static int gridColumns(double availableWidth) {
     if (availableWidth >= 750) return 4;
@@ -57,4 +61,6 @@ extension ResponsiveContext on BuildContext {
       AppBreakpoints.isTabletSize(MediaQuery.sizeOf(this));
   bool get isLandscapeTablet =>
       AppBreakpoints.isLandscapeTablet(MediaQuery.sizeOf(this));
+  bool get isPortraitTablet =>
+      AppBreakpoints.isPortraitTablet(MediaQuery.sizeOf(this));
 }

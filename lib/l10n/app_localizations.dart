@@ -10895,7 +10895,7 @@ abstract class AppLocalizations {
   /// No description provided for @practiceTrapsInfoBody.
   ///
   /// In en, this message translates to:
-  /// **'When you mark Sure and still get it wrong, the question usually plants a specific trap — entity swap, partial truth, and the others in this list. Tap i to see what that trap is and an example.'**
+  /// **'When you mark Sure and still get a question wrong, it usually used a specific trap — entity swap, partial truth, and the others in this list. Tap the info icon beside a trap to see what it means and an example.'**
   String get practiceTrapsInfoBody;
 
   /// No description provided for @practiceSeeStats.

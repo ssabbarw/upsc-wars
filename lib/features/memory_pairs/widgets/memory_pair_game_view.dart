@@ -11,6 +11,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../domain/memory_pair_models.dart';
 import '../domain/memory_pair_scoring.dart';
 import '../domain/memory_pair_shuffle.dart';
+import 'memory_pairs_layout.dart';
 import '../../../l10n/l10n.dart';
 
 typedef MemoryPairGameDone = void Function(MemoryPairGameResult result);
@@ -132,206 +133,48 @@ class MemoryPairGameView extends HookWidget {
       return _TileState.idle;
     }
 
+    final landscape = memoryPairsLandscapeTablet(MediaQuery.sizeOf(context));
+
+    final hud = _GameHud(
+      elapsed: elapsed.value,
+      errors: errors.value,
+      matched: matched.value.length,
+      total: pairs.length,
+      landscape: landscape,
+      onPause: () => paused.value = true,
+    );
+
+    final board = _MatchBoard(
+      pairs: pairs,
+      lang: lang,
+      keyOrder: keyOrder,
+      valOrder: valOrder,
+      stateFor: stateFor,
+      onTapKey: tapKey,
+      onTapVal: tapVal,
+      landscape: landscape,
+    );
+
     return Stack(
       children: [
-        Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.sm,
+        if (landscape)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: memoryPairsRailWidth(MediaQuery.sizeOf(context).width),
+                child: hud,
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.timer_outlined,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    formatMemoryPairTime(elapsed.value),
-                    style: AppTextStyles.label().copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const Spacer(),
-                  Column(
-                    children: [
-                      Text(
-                        '${errors.value}',
-                        style: AppTextStyles.h2().copyWith(
-                          color: errors.value > 0
-                              ? AppColors.wrong
-                              : scheme.onSurfaceVariant,
-                          height: 1,
-                        ),
-                      ),
-                      Text(
-                        context.l10n.mpErrors,
-                        style: AppTextStyles.caption().copyWith(
-                          color: errors.value > 0
-                              ? AppColors.wrong
-                              : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => paused.value = true,
-                    icon: const Icon(Icons.pause_circle_outline),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        context.l10n.mpProgress,
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        context.l10n.mpMatched(
-                          matched.value.length,
-                          pairs.length,
-                        ),
-                        style: AppTextStyles.caption().copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
-                    child: LinearProgressIndicator(
-                      value: pairs.isEmpty
-                          ? 0
-                          : matched.value.length / pairs.length,
-                      minHeight: 5,
-                      backgroundColor: scheme.surfaceContainerHighest,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.l10n.mpTerms,
-                      style: AppTextStyles.caption().copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      context.l10n.mpAnswers,
-                      style: AppTextStyles.caption().copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = AppSpacing.sm;
-                  final columnWidth =
-                      (constraints.maxWidth - AppSpacing.lg * 2 - gap) / 2;
-                  final allTexts = [
-                    for (final p in pairs) ...[
-                      p.termForLang(lang),
-                      p.answerForLang(lang),
-                    ],
-                  ];
-                  final tileHeight = _uniformMatchTileHeight(
-                    columnWidth: columnWidth,
-                    texts: allTexts,
-                    textScaler: MediaQuery.textScalerOf(context),
-                  );
-
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.xs,
-                      AppSpacing.lg,
-                      AppSpacing.lg,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              for (final pid in keyOrder)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: _MatchTile(
-                                    text: pairs[pid].termForLang(lang),
-                                    minHeight: tileHeight,
-                                    state: stateFor(pid, true),
-                                    onTap: () => tapKey(pid),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: gap),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              for (final pid in valOrder)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: _MatchTile(
-                                    text: pairs[pid].answerForLang(lang),
-                                    minHeight: tileHeight,
-                                    state: stateFor(pid, false),
-                                    onTap: () => tapVal(pid),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+              Expanded(child: board),
+            ],
+          )
+        else
+          Column(
+            children: [
+              hud,
+              Expanded(child: board),
+            ],
+          ),
         if (celebrate.value) ...[
           Positioned.fill(
             child: ColoredBox(color: Colors.black.withValues(alpha: 0.25)),
@@ -383,6 +226,323 @@ class MemoryPairGameView extends HookWidget {
             onResume: () => paused.value = false,
             onQuit: onQuit,
           ),
+      ],
+    );
+  }
+}
+
+class _GameHud extends StatelessWidget {
+  const _GameHud({
+    required this.elapsed,
+    required this.errors,
+    required this.matched,
+    required this.total,
+    required this.landscape,
+    required this.onPause,
+  });
+
+  final int elapsed;
+  final int errors;
+  final int matched;
+  final int total;
+  final bool landscape;
+  final VoidCallback onPause;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final errorColor = errors > 0 ? AppColors.wrong : scheme.onSurfaceVariant;
+
+    final progress = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              context.l10n.mpProgress,
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              context.l10n.mpMatched(matched, total),
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(100),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : matched / total,
+            minHeight: 5,
+            backgroundColor: scheme.surfaceContainerHighest,
+            color: AppColors.primary,
+          ),
+        ),
+      ],
+    );
+
+    if (landscape) {
+      final railFill = Color.lerp(
+        scheme.surfaceContainerLowest,
+        AppColors.primary,
+        isDark ? 0.10 : 0.05,
+      )!;
+      return ColoredBox(
+        color: railFill,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.timer_outlined,
+                    size: 22,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formatMemoryPairTime(elapsed),
+                    style: AppTextStyles.h2().copyWith(
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                '$errors',
+                style: AppTextStyles.h1().copyWith(
+                  color: errorColor,
+                  height: 1,
+                ),
+              ),
+              Text(
+                context.l10n.mpErrors,
+                style: AppTextStyles.caption().copyWith(
+                  color: errorColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              progress,
+              const Spacer(),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton.filledTonal(
+                  onPressed: onPause,
+                  icon: const Icon(Icons.pause_circle_outline),
+                  iconSize: 28,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.timer_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                formatMemoryPairTime(elapsed),
+                style: AppTextStyles.label().copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const Spacer(),
+              Column(
+                children: [
+                  Text(
+                    '$errors',
+                    style: AppTextStyles.h2().copyWith(
+                      color: errorColor,
+                      height: 1,
+                    ),
+                  ),
+                  Text(
+                    context.l10n.mpErrors,
+                    style: AppTextStyles.caption().copyWith(
+                      color: errorColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              IconButton(
+                onPressed: onPause,
+                icon: const Icon(Icons.pause_circle_outline),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: progress,
+        ),
+      ],
+    );
+  }
+}
+
+class _MatchBoard extends StatelessWidget {
+  const _MatchBoard({
+    required this.pairs,
+    required this.lang,
+    required this.keyOrder,
+    required this.valOrder,
+    required this.stateFor,
+    required this.onTapKey,
+    required this.onTapVal,
+    required this.landscape,
+  });
+
+  final List<MemoryPair> pairs;
+  final String lang;
+  final List<int> keyOrder;
+  final List<int> valOrder;
+  final _TileState Function(int pid, bool isKey) stateFor;
+  final ValueChanged<int> onTapKey;
+  final ValueChanged<int> onTapVal;
+  final bool landscape;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hPad = landscape ? AppSpacing.xl : AppSpacing.lg;
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            landscape ? AppSpacing.md : AppSpacing.md,
+            hPad,
+            AppSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.l10n.mpTerms,
+                  style: AppTextStyles.caption().copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  context.l10n.mpAnswers,
+                  style: AppTextStyles.caption().copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = AppSpacing.sm;
+              final columnWidth = (constraints.maxWidth - hPad * 2 - gap) / 2;
+              final allTexts = [
+                for (final p in pairs) ...[
+                  p.termForLang(lang),
+                  p.answerForLang(lang),
+                ],
+              ];
+              final tileHeight = _uniformMatchTileHeight(
+                columnWidth: columnWidth,
+                texts: allTexts,
+                textScaler: MediaQuery.textScalerOf(context),
+              );
+
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.xs,
+                  hPad,
+                  AppSpacing.lg,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          for (final pid in keyOrder)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _MatchTile(
+                                text: pairs[pid].termForLang(lang),
+                                minHeight: tileHeight,
+                                state: stateFor(pid, true),
+                                onTap: () => onTapKey(pid),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: gap),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          for (final pid in valOrder)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _MatchTile(
+                                text: pairs[pid].answerForLang(lang),
+                                minHeight: tileHeight,
+                                state: stateFor(pid, false),
+                                onTap: () => onTapVal(pid),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ],
     );
   }
@@ -549,30 +709,33 @@ class _PauseOverlay extends StatelessWidget {
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Material(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.pause_circle_outline, size: 36),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(context.l10n.mpPaused, style: AppTextStyles.h3()),
-                  Text(context.l10n.mpTimeErrors(time, errors)),
-                  const SizedBox(height: AppSpacing.lg),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: onResume,
-                      child: Text(context.l10n.mpResume),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Material(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.pause_circle_outline, size: 36),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(context.l10n.mpPaused, style: AppTextStyles.h3()),
+                    Text(context.l10n.mpTimeErrors(time, errors)),
+                    const SizedBox(height: AppSpacing.lg),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: onResume,
+                        child: Text(context.l10n.mpResume),
+                      ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: onQuit,
-                    child: Text(context.l10n.mpQuitToSet),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: onQuit,
+                      child: Text(context.l10n.mpQuitToSet),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

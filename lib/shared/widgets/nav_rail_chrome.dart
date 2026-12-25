@@ -72,6 +72,72 @@ class NavRailBrand extends StatelessWidget {
   }
 }
 
+/// Compact profile control for the collapsed tablet rail. Used in portrait,
+/// where the rail is too narrow for [NavRailProfileCard].
+class NavRailProfileButton extends ConsumerWidget {
+  const NavRailProfileButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final user = ref.watch(authStateChangesProvider).asData?.value;
+    final signedIn = AuthSession.isAccountSignedIn(user);
+    final rawName = user?.displayName?.trim() ?? '';
+    final name =
+        signedIn && rawName.isNotEmpty && rawName.toLowerCase() != 'you'
+        ? rawName
+        : context.l10n.profileTitle;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Tooltip(
+        message: context.l10n.profileTitle,
+        child: InkWell(
+          onTap: () => context.push('/profile'),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                signedIn
+                    ? TappableCircularAvatar(
+                        imageUrl: user?.photoURL,
+                        displayName: name,
+                        size: 32,
+                        enableImageTap: false,
+                      )
+                    : CircleAvatar(
+                        radius: 16,
+                        backgroundColor: scheme.surfaceContainerLow,
+                        child: Icon(
+                          Icons.person_outline,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                const SizedBox(height: 4),
+                Text(
+                  context.l10n.profileTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.navLabel().copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Signed-in user + streak, pinned to the bottom of the extended tablet
 /// NavigationRail. Tapping opens the profile.
 class NavRailProfileCard extends ConsumerWidget {

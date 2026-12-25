@@ -6,6 +6,7 @@ import '../../../core/constants/subject_constants.dart';
 import '../../../core/presentation/topic_label.dart';
 import '../../../core/providers/app_language_helpers.dart';
 import '../../../core/providers/trap_descriptions_provider.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -153,14 +154,14 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
             if (topic != null) {
               return _scrollOrColumn(
                 primaryScroll: primaryScroll,
-                children: [_paddedLead(lead)],
+                children: [_paddedLead(context, lead)],
               );
             }
             if (!primaryScroll) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _paddedLead(lead),
+                  _paddedLead(context, lead),
                   _TopicList(
                     subject: subject,
                     sureLens: true,
@@ -211,7 +212,7 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
               length: 4,
               child: NestedScrollView(
                 headerSliverBuilder: (context, _) => [
-                  SliverToBoxAdapter(child: _paddedLead(lead)),
+                  SliverToBoxAdapter(child: _paddedLead(context, lead)),
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _TopicTabBarDelegate(
@@ -221,8 +222,8 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
                       tabBar: TabBar(
                         isScrollable: true,
                         tabAlignment: TabAlignment.start,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: _insightsHPad(context) - AppSpacing.sm,
                         ),
                         indicatorColor: AppColors.primary,
                         indicatorWeight: 2.5,
@@ -297,14 +298,20 @@ class PracticeSubjectInsightsView extends ConsumerWidget {
   }
 }
 
-Widget _paddedLead(Widget child) {
+bool _insightsTablet(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return AppBreakpoints.isPortraitTablet(size) ||
+      (AppBreakpoints.isLandscapeTablet(size) &&
+          size.width >= AppBreakpoints.largeTablet);
+}
+
+double _insightsHPad(BuildContext context) =>
+    _insightsTablet(context) ? AppSpacing.xl : AppSpacing.lg;
+
+Widget _paddedLead(BuildContext context, Widget child) {
+  final hPad = _insightsHPad(context);
   return Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.lg,
-      AppSpacing.sm,
-      AppSpacing.lg,
-      AppSpacing.md,
-    ),
+    padding: EdgeInsets.fromLTRB(hPad, AppSpacing.sm, hPad, AppSpacing.md),
     child: child,
   );
 }
@@ -403,6 +410,29 @@ class _InsightsLead extends StatelessWidget {
             correct: insights.educatedGuessCorrect,
             wrong: insights.educatedGuessWrong,
           );
+    final wide = _insightsTablet(context);
+    final snapshot = PracticeSnapshotCard(
+      progress: progress,
+      insights: AsyncValue.data(insights),
+    );
+    final sources = Text(
+      allSubjects
+          ? context.l10n.practiceStatsSourcesAll
+          : context.l10n.practiceStatsSourcesNote(displayName),
+      style: AppTextStyles.bodySm().copyWith(
+        color: scheme.onSurfaceVariant,
+        height: 1.4,
+      ),
+    );
+    final traps = insights.sureTraps.isEmpty
+        ? null
+        : _TrapsPreview(
+            subject: subject,
+            topic: topic,
+            allSubjects: allSubjects,
+            traps: insights.sureTraps,
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -419,20 +449,25 @@ class _InsightsLead extends StatelessWidget {
             ),
           ),
         ),
-        PracticeSnapshotCard(
-          progress: progress,
-          insights: AsyncValue.data(insights),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          allSubjects
-              ? context.l10n.practiceStatsSourcesAll
-              : context.l10n.practiceStatsSourcesNote(displayName),
-          style: AppTextStyles.bodySm().copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.4,
-          ),
-        ),
+        if (wide && traps != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: snapshot),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: traps),
+            ],
+          )
+        else ...[
+          snapshot,
+          const SizedBox(height: AppSpacing.md),
+          sources,
+          if (traps != null) ...[const SizedBox(height: AppSpacing.xl), traps],
+        ],
+        if (wide && traps != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          sources,
+        ],
         if (guessVerdict != null) ...[
           const SizedBox(height: AppSpacing.lg),
           _TopicGuessVerdictCard(
@@ -440,15 +475,6 @@ class _InsightsLead extends StatelessWidget {
             topic: topic!,
             title: displayName,
             verdict: guessVerdict,
-          ),
-        ],
-        if (insights.sureTraps.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xl),
-          _TrapsPreview(
-            subject: subject,
-            topic: topic,
-            allSubjects: allSubjects,
-            traps: insights.sureTraps,
           ),
         ],
       ],
@@ -649,49 +675,25 @@ class _TopicList extends ConsumerWidget {
       if (topics.isEmpty)
         _EmptyNote(empty)
       else
-        for (var i = 0; i < topics.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.sm),
-          _TopicRow(
-            topic: topics[i],
-            title: titleOf(topics[i]),
-            subjectRow: subjectRows,
-            positive: positive,
-            onOpen: subjectRows
-                ? () => context.go(
-                    '/stats?subject=${Uri.encodeQueryComponent(topics[i].topicKey)}',
-                  )
-                : null,
-            onRevise: subjectRows || topics[i].wrong == 0
-                ? null
-                : () => showInsightDrillSheet(
-                    context,
-                    target: InsightDrillTarget.topic(
-                      subject: subject!,
-                      topicKey: topics[i].topicKey,
-                      title: titleOf(topics[i]),
-                      sureLens: sureLens,
-                    ),
-                    intent: InsightDrillIntent.revise,
-                  ),
-            onImprove: subjectRows
-                ? null
-                : () => showInsightDrillSheet(
-                    context,
-                    target: InsightDrillTarget.topic(
-                      subject: subject!,
-                      topicKey: topics[i].topicKey,
-                      title: titleOf(topics[i]),
-                      sureLens: sureLens,
-                    ),
-                    intent: InsightDrillIntent.improve,
-                  ),
-          ),
-        ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _topicCards(
+                context: context,
+                topics: topics,
+                titleOf: titleOf,
+                columns: _topicColumns(constraints.maxWidth),
+              ),
+            );
+          },
+        ),
     ];
+    final hPad = _insightsHPad(context);
     final padding = EdgeInsets.fromLTRB(
-      AppSpacing.lg,
+      hPad,
       AppSpacing.md,
-      AppSpacing.lg,
+      hPad,
       primaryScroll ? AppSpacing.xxxl : AppSpacing.lg,
     );
     if (!primaryScroll) {
@@ -705,6 +707,89 @@ class _TopicList extends ConsumerWidget {
     }
     return ListView(padding: padding, children: children);
   }
+
+  List<Widget> _topicCards({
+    required BuildContext context,
+    required List<LensTopic> topics,
+    required String Function(LensTopic topic) titleOf,
+    required int columns,
+  }) {
+    Widget cardFor(int i) {
+      return _TopicRow(
+        topic: topics[i],
+        title: titleOf(topics[i]),
+        subjectRow: subjectRows,
+        positive: positive,
+        onOpen: subjectRows
+            ? () => context.go(
+                '/stats?subject=${Uri.encodeQueryComponent(topics[i].topicKey)}',
+              )
+            : null,
+        onRevise: subjectRows || topics[i].wrong == 0
+            ? null
+            : () => showInsightDrillSheet(
+                context,
+                target: InsightDrillTarget.topic(
+                  subject: subject!,
+                  topicKey: topics[i].topicKey,
+                  title: titleOf(topics[i]),
+                  sureLens: sureLens,
+                ),
+                intent: InsightDrillIntent.revise,
+              ),
+        onImprove: subjectRows
+            ? null
+            : () => showInsightDrillSheet(
+                context,
+                target: InsightDrillTarget.topic(
+                  subject: subject!,
+                  topicKey: topics[i].topicKey,
+                  title: titleOf(topics[i]),
+                  sureLens: sureLens,
+                ),
+                intent: InsightDrillIntent.improve,
+              ),
+      );
+    }
+
+    if (columns <= 1) {
+      return [
+        for (var i = 0; i < topics.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          cardFor(i),
+        ],
+      ];
+    }
+
+    final rows = <Widget>[];
+    for (var i = 0; i < topics.length; i += columns) {
+      if (i > 0) rows.add(const SizedBox(height: AppSpacing.sm));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var c = 0; c < columns; c++) ...[
+                if (c > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: i + c < topics.length
+                      ? cardFor(i + c)
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return rows;
+  }
+}
+
+int _topicColumns(double width) {
+  if (width >= 820) return 3;
+  if (width >= 560) return 2;
+  return 1;
 }
 
 class _TrapsPreview extends StatelessWidget {
