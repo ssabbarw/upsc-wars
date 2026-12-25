@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -25,8 +26,11 @@ import 'package:upsc_wars/shared/extensions/context_extensions.dart';
 import 'package:upsc_wars/shared/theme/dark_mode_toggle.dart';
 import 'package:upsc_wars/shared/widgets/debug_correct_answer_banner.dart';
 import 'package:upsc_wars/shared/widgets/en_hi_language_toggle.dart';
+import 'package:upsc_wars/shared/widgets/question_stem_text.dart';
 import 'package:upsc_wars/shared/widgets/question_table_view.dart';
+import 'package:upsc_wars/shared/widgets/reading_font_resize_button.dart';
 import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
+import 'package:upsc_wars/shared/widgets/side_drawer_host.dart';
 import 'package:upsc_wars/shared/widgets/top_snack_bar.dart';
 import '../../../l10n/l10n.dart';
 
@@ -186,6 +190,233 @@ class _BattleTestSessionView extends HookConsumerWidget {
       }
     }
 
+    final size = MediaQuery.sizeOf(context);
+    final isLandscape = AppBreakpoints.isLandscapeTablet(size);
+    final gridOpen = useState(false);
+    useEffect(() {
+      if (!isLandscape && gridOpen.value) {
+        gridOpen.value = false;
+      }
+      return null;
+    }, [isLandscape]);
+    void hideGrid() {
+      if (gridOpen.value) gridOpen.value = false;
+    }
+
+    final submitLocked = state.isSubmitting || state.waitingForGuestToJoin;
+
+    final flagToggle = InkWell(
+      onTap: submitLocked ? null : notifier.toggleFlag,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              q.flagged ? Icons.flag : Icons.outlined_flag,
+              size: 18,
+              color: q.flagged ? AppColors.warning : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              context.l10n.btRevisit,
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final timerLabel = Text(
+      _mmss(remain),
+      textAlign: TextAlign.center,
+      style: AppTextStyles.label().copyWith(
+        color: remain <= 300 ? AppColors.wrong : scheme.onSurface,
+      ),
+    );
+    final submitButton = TextButton(
+      onPressed: submitLocked
+          ? null
+          : () => _submitBattle(context, ref, sessionId),
+      child: Text(context.l10n.testSubmit),
+    );
+
+    final errorText = state.errorMessage == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Text(
+              state.errorMessage!,
+              style: AppTextStyles.caption().copyWith(color: AppColors.wrong),
+            ),
+          );
+
+    final navBar = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        isLandscape
+            ? math.max(AppSpacing.sm, MediaQuery.paddingOf(context).bottom / 2)
+            : AppSpacing.lg,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.buttonRowMaxWidth,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: idx > 0 ? notifier.movePrev : null,
+                  icon: const Icon(Icons.chevron_left, size: 18),
+                  label: Text(context.l10n.testPrev),
+                ),
+              ),
+              IconButton(
+                onPressed: state.isSubmitting
+                    ? null
+                    : () async {
+                        final marked = await notifier.toggleBookmark();
+                        if (!context.mounted) return;
+                        showTopSnackBar(
+                          context,
+                          content: Text(
+                            marked
+                                ? context.l10n.testBookmarked
+                                : context.l10n.testBookmarkRemoved,
+                            style: AppTextStyles.bodyMd().copyWith(
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        );
+                      },
+                icon: Icon(
+                  (state.bookmarkedByUuid[q.uuid] ?? false)
+                      ? Icons.bookmark
+                      : Icons.bookmark_border,
+                  size: 22,
+                ),
+              ),
+              Expanded(
+                child: isLast
+                    ? ElevatedButton(
+                        onPressed: state.isSubmitting
+                            ? null
+                            : () => _submitBattle(context, ref, sessionId),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                        ),
+                        child: Text(context.l10n.testSubmit),
+                      )
+                    : OutlinedButton.icon(
+                        onPressed: notifier.moveNext,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.chevron_right, size: 18),
+                        label: Text(context.l10n.testNext),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            0,
+          ),
+          child: BattleLiveScoreboard(sessionId: sessionId),
+        ),
+        if (state.waitingForGuestToJoin)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              0,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.hourglass_top, size: 20, color: scheme.primary),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        context.l10n.btWaitJoin,
+                        style: AppTextStyles.bodyMd().copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (!isLandscape)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                flagToggle,
+                Expanded(child: timerLabel),
+                submitButton,
+              ],
+            ),
+          ),
+        Expanded(
+          child: _BattleQuestionArea(
+            question: q,
+            uiLanguage: uiLanguage.value,
+            onLanguageChanged: (value) {
+              uiLanguage.value = value;
+              unawaited(switchAppLanguage(context, ref, value));
+            },
+            revealed: revealed,
+            selectedOption: selectedForCurrent,
+            optionsLocked: state.waitingForGuestToJoin,
+            onSelectOption: notifier.selectOption,
+            twoColumn: isLandscape,
+            optionsFooter: isLandscape
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [?errorText, navBar],
+                  )
+                : null,
+          ),
+        ),
+        if (!isLandscape) ...[?errorText, navBar],
+      ],
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -202,13 +433,22 @@ class _BattleTestSessionView extends HookConsumerWidget {
             '${idx + 1}/${session.questions.length}',
             style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
           ),
-          centerTitle: true,
+          centerTitle: !isLandscape,
           actions: [
-            IconButton(
-              tooltip: context.l10n.btGridTooltip,
-              icon: const Icon(Icons.grid_view_outlined),
-              onPressed: () => _showBattleQuestionGrid(context, ref, sessionId),
-            ),
+            if (isLandscape) ...[
+              flagToggle,
+              const SizedBox(width: AppSpacing.md),
+              timerLabel,
+              const SizedBox(width: AppSpacing.md),
+              submitButton,
+            ] else
+              IconButton(
+                tooltip: context.l10n.btGridTooltip,
+                icon: const Icon(Icons.grid_view_outlined),
+                onPressed: () =>
+                    _showBattleQuestionGrid(context, ref, sessionId),
+              ),
+            const ReadingFontResizeButton(),
             IconButton(
               tooltip: context.l10n.settingsDarkMode,
               icon: Icon(isDark ? Icons.dark_mode : Icons.light_mode, size: 20),
@@ -219,253 +459,56 @@ class _BattleTestSessionView extends HookConsumerWidget {
           ],
         ),
         body: SafeArea(
-          child: Padding(
-            padding: AppBreakpoints.fullScreenHPadding(
-              MediaQuery.sizeOf(context).width,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.lg,
-                    0,
-                  ),
-                  child: BattleLiveScoreboard(sessionId: sessionId),
-                ),
-                if (state.waitingForGuestToJoin)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.xs,
-                      AppSpacing.lg,
-                      0,
-                    ),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.hourglass_top,
-                              size: 20,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                context.l10n.btWaitJoin,
-                                style: AppTextStyles.bodyMd().copyWith(
-                                  color: scheme.onSurface,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.lg,
-                    AppSpacing.xs,
-                  ),
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: state.isSubmitting || state.waitingForGuestToJoin
-                            ? null
-                            : notifier.toggleFlag,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.xs,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                q.flagged ? Icons.flag : Icons.outlined_flag,
-                                size: 18,
-                                color: q.flagged
-                                    ? AppColors.warning
-                                    : scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                context.l10n.btRevisit,
-                                style: AppTextStyles.caption().copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _mmss(remain),
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.label().copyWith(
-                            color: remain <= 300
-                                ? AppColors.wrong
-                                : scheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed:
-                            state.isSubmitting || state.waitingForGuestToJoin
-                            ? null
-                            : () async {
-                                try {
-                                  await submitBattleWithOptionalSpectate(
-                                    context,
-                                    ref,
-                                    sessionId,
-                                  );
-                                } catch (_) {
-                                  if (!context.mounted) return;
-                                  showTopSnackBar(
-                                    context,
-                                    content: Text(
-                                      context.l10n.btSubmitFailed,
-                                      style: AppTextStyles.bodyMd().copyWith(
-                                        color: scheme.onSurface,
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                        child: Text(context.l10n.testSubmit),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: _BattleQuestionArea(
-                    question: q,
-                    uiLanguage: uiLanguage.value,
-                    onLanguageChanged: (value) {
-                      uiLanguage.value = value;
-                      unawaited(switchAppLanguage(context, ref, value));
+          bottom: !isLandscape,
+          child: !isLandscape
+              ? Padding(
+                  padding: AppBreakpoints.fullScreenHPadding(size.width),
+                  child: body,
+                )
+              : SideDrawerHost(
+                  open: gridOpen.value,
+                  width: AppBreakpoints.dockedPaletteWidth,
+                  extendTop: false,
+                  panel: _BattleGridPanel(
+                    sessionId: sessionId,
+                    onCloseOverlay: hideGrid,
+                    onSubmit: () async {
+                      hideGrid();
+                      await _submitBattle(context, ref, sessionId);
                     },
-                    revealed: revealed,
-                    selectedOption: selectedForCurrent,
-                    optionsLocked: state.waitingForGuestToJoin,
-                    onSelectOption: notifier.selectOption,
+                  ),
+                  railWidth: AppBreakpoints.paletteStripWidth,
+                  rail: _BattleGridStrip(
+                    sessionId: sessionId,
+                    onExpand: () => gridOpen.value = true,
+                  ),
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (_) => hideGrid(),
+                    child: body,
                   ),
                 ),
-                if (state.errorMessage != null) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    child: Text(
-                      state.errorMessage!,
-                      style: AppTextStyles.caption().copyWith(
-                        color: AppColors.wrong,
-                      ),
-                    ),
-                  ),
-                ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: idx > 0 ? notifier.movePrev : null,
-                          icon: const Icon(Icons.chevron_left, size: 18),
-                          label: Text(context.l10n.testPrev),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: state.isSubmitting
-                            ? null
-                            : () async {
-                                final marked = await notifier.toggleBookmark();
-                                if (!context.mounted) return;
-                                showTopSnackBar(
-                                  context,
-                                  content: Text(
-                                    marked
-                                        ? context.l10n.testBookmarked
-                                        : context.l10n.testBookmarkRemoved,
-                                    style: AppTextStyles.bodyMd().copyWith(
-                                      color: scheme.onSurface,
-                                    ),
-                                  ),
-                                );
-                              },
-                        icon: Icon(
-                          (state.bookmarkedByUuid[q.uuid] ?? false)
-                              ? Icons.bookmark
-                              : Icons.bookmark_border,
-                          size: 22,
-                        ),
-                      ),
-                      Expanded(
-                        child: isLast
-                            ? ElevatedButton(
-                                onPressed: state.isSubmitting
-                                    ? null
-                                    : () async {
-                                        try {
-                                          await submitBattleWithOptionalSpectate(
-                                            context,
-                                            ref,
-                                            sessionId,
-                                          );
-                                        } catch (_) {
-                                          if (!context.mounted) return;
-                                          showTopSnackBar(
-                                            context,
-                                            content: Text(
-                                              context.l10n.btSubmitFailed,
-                                              style: AppTextStyles.bodyMd()
-                                                  .copyWith(
-                                                    color: scheme.onSurface,
-                                                  ),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                ),
-                                child: Text(context.l10n.testSubmit),
-                              )
-                            : OutlinedButton.icon(
-                                onPressed: notifier.moveNext,
-                                iconAlignment: IconAlignment.end,
-                                icon: const Icon(Icons.chevron_right, size: 18),
-                                label: Text(context.l10n.testNext),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _submitBattle(
+  BuildContext context,
+  WidgetRef ref,
+  String sessionId,
+) async {
+  try {
+    await submitBattleWithOptionalSpectate(context, ref, sessionId);
+  } catch (_) {
+    if (!context.mounted) return;
+    showTopSnackBar(
+      context,
+      content: Text(
+        context.l10n.btSubmitFailed,
+        style: AppTextStyles.bodyMd().copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
     );
@@ -477,10 +520,7 @@ Future<void> _showBattleQuestionGrid(
   WidgetRef ref,
   String sessionId,
 ) async {
-  final asyncState = ref.read(battleSessionProvider(sessionId));
-  final battle = asyncState.battleSession;
-  if (battle == null) return;
-  final notifier = ref.read(battleSessionProvider(sessionId).notifier);
+  if (ref.read(battleSessionProvider(sessionId)).battleSession == null) return;
   final isDark = context.isDarkMode;
   final scheme = Theme.of(context).colorScheme;
 
@@ -488,225 +528,342 @@ Future<void> _showBattleQuestionGrid(
     context: context,
     backgroundColor: AppColors.transparent,
     builder: (ctx) {
-      return Consumer(
-        builder: (context, ref2, _) {
-          final state = ref2.watch(battleSessionProvider(sessionId));
-          final b = state.battleSession;
-          if (b == null) {
-            return const SizedBox.shrink();
-          }
-          final session = b.baseSession;
-          final questions = session.questions;
-          final responses = b.playerResponsesByQuestion;
-          final attempted = questions.where((q) {
-            return responses.containsKey(q.uuid) || q.status != 'unattempted';
-          }).length;
-          final skipped = questions.where((q) {
-            return !responses.containsKey(q.uuid) && q.status == 'unattempted';
-          }).length;
-          final flagged = questions.where((q) => q.flagged).length;
-
-          return Container(
-            decoration: BoxDecoration(
-              color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
-              border: Border.all(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                width: 0.8,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.gray900.withValues(
-                    alpha: isDark ? 0.45 : 0.14,
-                  ),
-                  blurRadius: 16,
-                  offset: const Offset(0, -4),
-                ),
-              ],
+      return Container(
+        decoration: BoxDecoration(
+          color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border.all(
+            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            width: 0.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.gray900.withValues(alpha: isDark ? 0.45 : 0.14),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
             ),
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.lg,
-              paddedBottomInset(ctx, AppSpacing.lg),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    context.l10n.btGridTitle,
-                    style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    context.l10n.testGridHint,
-                    style: AppTextStyles.caption().copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.md,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    _BattleGridLegendItem(
-                      label: context.l10n.testGridCurrent,
-                      bg: AppColors.primary,
-                      fg: AppColors.onPrimary,
-                    ),
-                    _BattleGridLegendItem(
-                      label: context.l10n.testGridAttempted,
-                      bg: isDark
-                          ? AppColors.correctBgDark
-                          : AppColors.correctBg,
-                      fg: isDark
-                          ? AppColors.correctTextDark
-                          : AppColors.correctText,
-                    ),
-                    _BattleGridLegendItem(
-                      label: context.l10n.testGridFlagged,
-                      bg: isDark
-                          ? AppColors.warningBgDark
-                          : AppColors.warningBg,
-                      fg: isDark
-                          ? AppColors.warningTextDark
-                          : AppColors.warningText,
-                    ),
-                    _BattleGridLegendItem(
-                      label: context.l10n.testGridNotVisited,
-                      bg: scheme.surfaceContainerLow,
-                      fg: scheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    for (var i = 0; i < questions.length; i++)
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.of(ctx).pop();
-                          notifier.jumpToIndex(i);
-                        },
-                        child: _BattlePaletteCell(
-                          index: i,
-                          currentIndex: state.currentIndex,
-                          question: questions[i],
-                          answered: responses.containsKey(questions[i].uuid),
-                          flagged: questions[i].flagged,
-                          isDark: isDark,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.borderDark
-                          : AppColors.borderLight,
-                      width: 0.6,
-                    ),
-                  ),
-                  child: Table(
-                    border: TableBorder.symmetric(
-                      inside: BorderSide(
-                        color: isDark
-                            ? AppColors.borderDark
-                            : AppColors.borderLight,
-                        width: 0.6,
-                      ),
-                    ),
-                    children: [
-                      TableRow(
-                        children: [
-                          _BattleGridCountCell(
-                            label: context.l10n.testGridAttempted,
-                            value: '$attempted',
-                          ),
-                          _BattleGridCountCell(
-                            label: context.l10n.testGridSkipped,
-                            value: '$skipped',
-                          ),
-                          _BattleGridCountCell(
-                            label: context.l10n.testGridFlagged,
-                            value: '$flagged',
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: Text(context.l10n.testGoBack),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: state.isSubmitting
-                            ? null
-                            : () async {
-                                try {
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  await submitBattleWithOptionalSpectate(
-                                    context,
-                                    ref,
-                                    sessionId,
-                                  );
-                                } catch (_) {
-                                  if (!context.mounted) return;
-                                  showTopSnackBar(
-                                    context,
-                                    content: Text(
-                                      context.l10n.btSubmitFailed,
-                                      style: AppTextStyles.bodyMd().copyWith(
-                                        color: scheme.onSurface,
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isDark
-                              ? scheme.errorContainer
-                              : AppColors.wrong,
-                          foregroundColor: isDark
-                              ? scheme.onErrorContainer
-                              : null,
-                        ),
-                        child: Text(context.l10n.testSubmitTest),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+          ],
+        ),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          paddedBottomInset(ctx, AppSpacing.lg),
+        ),
+        child: _BattleGridPanel(
+          sessionId: sessionId,
+          onCloseSheet: () => Navigator.of(ctx).pop(),
+          onSubmit: () async {
+            if (ctx.mounted) Navigator.pop(ctx);
+            await _submitBattle(context, ref, sessionId);
+          },
+        ),
       );
     },
   );
+}
+
+/// Landscape tablet: collapsed left strip showing the current question number
+/// and a scrollable column of question numbers; tapping the grid icon opens
+/// the full battle grid overlay.
+class _BattleGridStrip extends ConsumerWidget {
+  const _BattleGridStrip({required this.sessionId, required this.onExpand});
+
+  final String sessionId;
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = context.isDarkMode;
+    final scheme = Theme.of(context).colorScheme;
+    final state = ref.watch(battleSessionProvider(sessionId));
+    final b = state.battleSession;
+    if (b == null) return const SizedBox.shrink();
+    final notifier = ref.read(battleSessionProvider(sessionId).notifier);
+    final questions = b.baseSession.questions;
+    final responses = b.playerResponsesByQuestion;
+
+    return Material(
+      color: AppColors.transparent,
+      child: Column(
+        children: [
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '${state.currentIndex + 1}/${questions.length}',
+            style: AppTextStyles.caption().copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.sm,
+                horizontal: AppSpacing.sm,
+              ),
+              itemCount: questions.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+              itemBuilder: (context, i) => GestureDetector(
+                onTap: () => notifier.jumpToIndex(i),
+                child: _BattlePaletteCell(
+                  index: i,
+                  currentIndex: state.currentIndex,
+                  question: questions[i],
+                  answered: responses.containsKey(questions[i].uuid),
+                  flagged: questions[i].flagged,
+                  isDark: isDark,
+                ),
+              ),
+            ),
+          ),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          SideDrawerFooter(
+            icon: Icons.chevron_right,
+            tooltip: context.l10n.btGridTooltip,
+            onPressed: onExpand,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Question grid, counts and submit. Shown in a bottom sheet, or as an
+/// expandable overlay panel on landscape tablets.
+class _BattleGridPanel extends ConsumerWidget {
+  const _BattleGridPanel({
+    required this.sessionId,
+    this.onCloseSheet,
+    this.onCloseOverlay,
+    this.onSubmit,
+  });
+
+  final String sessionId;
+
+  /// Set when shown in a bottom sheet: closes it on Go back or a cell tap.
+  final VoidCallback? onCloseSheet;
+
+  /// Set when shown as a landscape overlay: collapses it on close or cell tap.
+  final VoidCallback? onCloseOverlay;
+
+  /// Defaults to submitting from this panel's own context.
+  final Future<void> Function()? onSubmit;
+
+  bool get _inSheet => onCloseSheet != null;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = context.isDarkMode;
+    final scheme = Theme.of(context).colorScheme;
+    final state = ref.watch(battleSessionProvider(sessionId));
+    final b = state.battleSession;
+    if (b == null) return const SizedBox.shrink();
+    final notifier = ref.read(battleSessionProvider(sessionId).notifier);
+    final questions = b.baseSession.questions;
+    final responses = b.playerResponsesByQuestion;
+    bool isAttempted(TestQuestion q) =>
+        responses.containsKey(q.uuid) || q.status != 'unattempted';
+    final attempted = questions.where(isAttempted).length;
+    final skipped = questions.length - attempted;
+    final flagged = questions.where((q) => q.flagged).length;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    final grid = Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        for (var i = 0; i < questions.length; i++)
+          GestureDetector(
+            onTap: () {
+              onCloseSheet?.call();
+              onCloseOverlay?.call();
+              notifier.jumpToIndex(i);
+            },
+            child: _BattlePaletteCell(
+              index: i,
+              currentIndex: state.currentIndex,
+              question: questions[i],
+              answered: responses.containsKey(questions[i].uuid),
+              flagged: questions[i].flagged,
+              isDark: isDark,
+            ),
+          ),
+      ],
+    );
+
+    final submit = ElevatedButton(
+      onPressed: state.isSubmitting
+          ? null
+          : (onSubmit ?? () => _submitBattle(context, ref, sessionId)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isDark ? scheme.errorContainer : AppColors.wrong,
+        foregroundColor: isDark ? scheme.onErrorContainer : null,
+      ),
+      child: Text(context.l10n.testSubmitTest),
+    );
+
+    final legend = Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
+      children: [
+        _BattleGridLegendItem(
+          label: context.l10n.testGridCurrent,
+          bg: AppColors.primary,
+          fg: AppColors.onPrimary,
+        ),
+        _BattleGridLegendItem(
+          label: context.l10n.testGridAttempted,
+          bg: isDark ? AppColors.correctBgDark : AppColors.correctBg,
+          fg: isDark ? AppColors.correctTextDark : AppColors.correctText,
+        ),
+        _BattleGridLegendItem(
+          label: context.l10n.testGridFlagged,
+          bg: isDark ? AppColors.warningBgDark : AppColors.warningBg,
+          fg: isDark ? AppColors.warningTextDark : AppColors.warningText,
+        ),
+        _BattleGridLegendItem(
+          label: context.l10n.testGridNotVisited,
+          bg: scheme.surfaceContainerLow,
+          fg: scheme.onSurfaceVariant,
+        ),
+      ],
+    );
+
+    final countsTable = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor, width: 0.6),
+      ),
+      child: Table(
+        border: TableBorder.symmetric(
+          inside: BorderSide(color: borderColor, width: 0.6),
+        ),
+        children: [
+          TableRow(
+            children: [
+              _BattleGridCountCell(
+                label: context.l10n.testGridAttempted,
+                value: '$attempted',
+              ),
+              _BattleGridCountCell(
+                label: context.l10n.testGridSkipped,
+                value: '$skipped',
+              ),
+              _BattleGridCountCell(
+                label: context.l10n.testGridFlagged,
+                value: '$flagged',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    if (_inSheet) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.l10n.btGridTitle,
+            style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            context.l10n.testGridHint,
+            style: AppTextStyles.caption().copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          legend,
+          const SizedBox(height: AppSpacing.md),
+          grid,
+          const SizedBox(height: AppSpacing.lg),
+          countsTable,
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onCloseSheet,
+                  child: Text(context.l10n.testGoBack),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: submit),
+            ],
+          ),
+        ],
+      );
+    }
+
+    // Landscape drawer: navigation only; Submit lives in the app bar.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.l10n.btGridTitle,
+                style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              countsTable,
+              const SizedBox(height: AppSpacing.md),
+              legend,
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: grid,
+          ),
+        ),
+        Divider(
+          height: 1,
+          thickness: 0.5,
+          color: scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+        SideDrawerFooter(
+          icon: Icons.chevron_left,
+          tooltip: context.l10n.testGoBack,
+          onPressed: onCloseOverlay ?? () {},
+          submit: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: submit,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _BattleGridLegendItem extends StatelessWidget {
@@ -839,8 +996,8 @@ class _BattlePaletteCell extends StatelessWidget {
   }
 }
 
-/// Responsive question area: single-column on phone/tablet, two-column on
-/// large tablet (≥900px). Mirrors the test_engine two-column split pattern.
+/// Responsive question area: single column, or question and options side by
+/// side on landscape tablets. Mirrors the test_engine two-column split.
 class _BattleQuestionArea extends StatelessWidget {
   const _BattleQuestionArea({
     required this.question,
@@ -850,6 +1007,8 @@ class _BattleQuestionArea extends StatelessWidget {
     required this.selectedOption,
     required this.onSelectOption,
     this.optionsLocked = false,
+    this.twoColumn = false,
+    this.optionsFooter,
   });
 
   final TestQuestion question;
@@ -859,6 +1018,10 @@ class _BattleQuestionArea extends StatelessWidget {
   final String? selectedOption;
   final bool optionsLocked;
   final Future<void> Function(String option) onSelectOption;
+  final bool twoColumn;
+
+  /// Pinned under the options column in [twoColumn] mode.
+  final Widget? optionsFooter;
 
   @override
   Widget build(BuildContext context) {
@@ -901,7 +1064,7 @@ class _BattleQuestionArea extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (trimmed.isNotEmpty && !question.hasTable)
-          SelectableCopySearchText(
+          QuestionStemText(
             trimmed,
             style: context.readingFont(
               AppTextStyles.question().copyWith(color: scheme.onSurface),
@@ -938,59 +1101,73 @@ class _BattleQuestionArea extends StatelessWidget {
       ],
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isTwoColumn = constraints.maxWidth >= AppBreakpoints.largeTablet;
-        if (isTwoColumn) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 55,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      headerRow,
-                      const SizedBox(height: AppSpacing.sm),
-                      questionContent,
-                    ],
+    if (twoColumn) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 55,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  headerRow,
+                  const SizedBox(height: AppSpacing.sm),
+                  questionContent,
+                ],
+              ),
+            ),
+          ),
+          VerticalDivider(
+            width: 1,
+            thickness: 0.5,
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          Expanded(
+            flex: 45,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: optionsContent,
                   ),
                 ),
-              ),
-              VerticalDivider(
-                width: 1,
-                thickness: 0.5,
-                color: scheme.outlineVariant.withValues(alpha: 0.4),
-              ),
-              Expanded(
-                flex: 45,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: optionsContent,
-                ),
-              ),
-            ],
-          );
-        }
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              headerRow,
-              const SizedBox(height: AppSpacing.sm),
-              questionContent,
-              const SizedBox(height: AppSpacing.lg),
-              optionsContent,
-            ],
+                ?optionsFooter,
+              ],
+            ),
           ),
-        );
-      },
+        ],
+      );
+    }
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.readingMaxWidth,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                headerRow,
+                const SizedBox(height: AppSpacing.sm),
+                questionContent,
+                const SizedBox(height: AppSpacing.lg),
+                optionsContent,
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1085,7 +1262,9 @@ class _BattleOptionRow extends StatelessWidget {
     }
 
     final outerRadius = BorderRadius.circular(AppRadius.md);
-    final optionStyle = AppTextStyles.option().copyWith(color: text);
+    final optionStyle = context.readingFont(
+      AppTextStyles.option().copyWith(color: text),
+    );
 
     return ClipRRect(
       borderRadius: outerRadius,

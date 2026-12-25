@@ -1495,7 +1495,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get resultsCaseDSubtitle =>
-      'गलत जवाब pure guess थे। फिर भी marks गए, इसलिए review करना ठीक रहेगा।';
+      'कोई confident या educated-guess गलती नहीं। फिर भी marks गए, इसलिए review करना ठीक रहेगा।';
 
   @override
   String get resultsNoConfidentMistakes => 'कोई confident mistake नहीं';
@@ -1649,7 +1649,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get resultsNoDangerBody =>
-      'जिन गलत जवाबों में confidence नहीं चुना गया, या जहाँ आपने \"Pure guess\" चुना, वे यहाँ नहीं दिखते।';
+      'जिन गलत जवाबों में confidence नहीं चुना गया, वे यहाँ नहीं दिखते।';
 
   @override
   String get resultsInvalidFilter => 'Confidence filter सही नहीं है।';
@@ -1714,7 +1714,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get resultsCoverageHint =>
-      'वे सवाल जिनमें जवाब देने के बाद आपने Sure, Educated guess या Pure guess चुना।';
+      'वे सवाल जिनमें जवाब देने के बाद आपने Sure या Educated guess चुना।';
 
   @override
   String get resultsCoachMistakesTitle => 'सिर्फ़ अपनी गलतियाँ review करें';
@@ -6558,6 +6558,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get practiceLensTabGuess => 'Guess mistakes';
 
   @override
+  String get practiceLensTabAccurateGuess => 'Accurate guesses';
+
+  @override
+  String get practiceLensTabConfidentlyAccurate => 'Confidently accurate';
+
+  @override
   String get practiceLensGuess => 'Educated guess';
 
   @override
@@ -6590,6 +6596,45 @@ class AppLocalizationsHi extends AppLocalizations {
   String practiceTopicWrongPct(int percent) {
     return '$percent% गलत';
   }
+
+  @override
+  String practiceTopicRightPct(int percent) {
+    return '$percent% सही';
+  }
+
+  @override
+  String practiceAccurateGuessTopicsLead(String subject) {
+    return '$subject में आपके educated guesses इन topics में सही जा रहे हैं।';
+  }
+
+  @override
+  String get practiceAccurateGuessSubjectsLead =>
+      'वे subjects जहाँ आपके educated guesses सही जा रहे हैं (70%+ सही)।';
+
+  @override
+  String get practiceAccurateGuessTopicsEmpty =>
+      'अभी किसी topic में 70%+ सही educated guesses नहीं हैं।';
+
+  @override
+  String get practiceAccurateGuessSubjectsEmpty =>
+      'अभी किसी subject में 70%+ सही educated guesses नहीं हैं।';
+
+  @override
+  String practiceConfidentlyAccurateTopicsLead(String subject) {
+    return '$subject में आपके Sure जवाब इन topics में मज़बूत हैं।';
+  }
+
+  @override
+  String get practiceConfidentlyAccurateSubjectsLead =>
+      'वे subjects जहाँ आपके Sure जवाब मज़बूत हैं (80% से ज़्यादा सही)।';
+
+  @override
+  String get practiceConfidentlyAccurateTopicsEmpty =>
+      'अभी किसी topic में 80% से ज़्यादा सही Sure जवाब नहीं हैं।';
+
+  @override
+  String get practiceConfidentlyAccurateSubjectsEmpty =>
+      'अभी किसी subject में 80% से ज़्यादा सही Sure जवाब नहीं हैं।';
 
   @override
   String get practiceNoTests => 'इस पूल में अभी कोई test नहीं है।';

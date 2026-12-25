@@ -25,9 +25,17 @@ import '../providers/home_practice_providers.dart';
 
 /// "Continue where you left off" — the newest unfinished test, one tap away.
 class HomeContinueCard extends ConsumerWidget {
-  const HomeContinueCard({super.key, required this.borderColor});
+  const HomeContinueCard({
+    super.key,
+    required this.borderColor,
+    this.prominent = false,
+  });
 
   final Color borderColor;
+
+  /// Tall card with a Resume button that fills its parent's height (tablet
+  /// landscape, beside the Daily CA hero). Default is the slim list row.
+  final bool prominent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,6 +47,116 @@ class HomeContinueCard extends ConsumerWidget {
     final fraction = hit.total <= 0
         ? 0.0
         : (hit.done / hit.total).clamp(0.0, 1.0);
+
+    Future<void> open() async {
+      await context.push('/test/${s.id}');
+      ref.invalidate(homeContinueSessionProvider);
+      ref.invalidate(practiceCatalogProvider);
+    }
+
+    final label = continueSessionLabel(s.subject, s.topic, s.practiceTestId);
+
+    if (prominent) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(color: borderColor, width: 0.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.l10n.homeContinueTitle.toUpperCase(),
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.h3().copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              context.l10n.homeContinueProgress(hit.done, hit.total),
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: LinearProgressIndicator(
+                value: fraction,
+                minHeight: 6,
+                backgroundColor: scheme.surfaceContainerLow,
+                color: AppColors.primary,
+              ),
+            ),
+            const Spacer(),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 44,
+              child: OutlinedButton(
+                onPressed: () => unawaited(open()),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: borderColor),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.play_arrow_rounded, size: 20),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      context.l10n.commonResume,
+                      style: AppTextStyles.label().copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    const Icon(Icons.arrow_forward_rounded, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),

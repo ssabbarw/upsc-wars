@@ -30,7 +30,7 @@ import 'package:upsc_wars/core/deep_link/shared_test_intro_sheet.dart';
 import 'package:upsc_wars/shared/extensions/context_extensions.dart';
 import 'package:upsc_wars/shared/widgets/question_table_view.dart';
 import 'package:upsc_wars/core/constants/app_constants.dart';
-import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
+import 'package:upsc_wars/shared/widgets/question_stem_text.dart';
 import 'package:upsc_wars/shared/widgets/app_toast.dart';
 
 class WebPlayerRoot extends StatefulWidget {
@@ -916,14 +916,6 @@ class _WebPlayerShellState extends State<WebPlayerShell>
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pop(ctx, AnswerConfidence.guessing),
-                  child: Text(
-                    AnswerConfidence.examShortLabel(AnswerConfidence.guessing),
-                  ),
-                ),
               ],
             ),
           ),
@@ -1205,7 +1197,7 @@ class _WebPlayerShellState extends State<WebPlayerShell>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (stemTrimmed.isNotEmpty)
-                      SelectableCopySearchText(
+                      QuestionStemText(
                         stemTrimmed,
                         style: context.readingFont(
                           AppTextStyles.question().copyWith(

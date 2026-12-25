@@ -79,6 +79,7 @@ import '../../features/internal/screens/broadcast_announcement_screen.dart';
 import '../../features/internal/screens/notice_board_admin_screen.dart';
 import '../../features/internal/screens/test_series_promos_admin_screen.dart';
 import '../../features/internal/screens/feature_health_screen.dart';
+import '../../features/internal/screens/practice_seed_admin_screen.dart';
 import '../../features/internal/screens/push_debug_screen.dart';
 import '../../features/internal/play_store_demo/play_store_demo_screen.dart';
 import '../../features/question_editor/screens/question_editor_form_screen.dart';
@@ -87,6 +88,7 @@ import '../../features/question_editor/screens/question_editor_search_screen.dar
 import '../../features/question_editor/widgets/question_editor_access.dart';
 import '../../features/push_spot_test/screens/spot_test_composer_screen.dart';
 import '../../features/home/providers/auth_providers.dart';
+import '../../shared/widgets/nav_rail_chrome.dart';
 import '../../features/results/screens/confidence_tier_review_screen.dart';
 import '../../features/results/screens/mistake_review_intro_screen.dart';
 import '../../features/results/screens/mistake_review_screen.dart';
@@ -629,6 +631,17 @@ GoRouter appRouter(Ref ref) {
         path: '/internal/feature-health',
         name: 'feature_health',
         builder: (context, state) => const FeatureHealthScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/internal/practice-seed',
+        name: 'practice_seed',
+        builder: (context, state) {
+          if (!kDebugMode && !isSuperUser) {
+            return const Scaffold(body: Center(child: Text('Not available')));
+          }
+          return const PracticeSeedAdminScreen();
+        },
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -1846,6 +1859,9 @@ class _AppShell extends HookConsumerWidget {
               selectedIndex: currentNavIndex,
               onDestinationSelected: handleTab,
               extended: isLargeTablet,
+              leading: NavRailBrand(extended: isLargeTablet),
+              trailing: isLargeTablet ? const NavRailProfileCard() : null,
+              trailingAtBottom: true,
               selectedIconTheme: IconThemeData(color: AppColors.primary),
               unselectedIconTheme: IconThemeData(
                 color: scheme.onSurfaceVariant,

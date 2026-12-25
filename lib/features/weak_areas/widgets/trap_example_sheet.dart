@@ -10,6 +10,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/reading_font_scale.dart';
 import '../../../shared/widgets/dismissible_modal_sheet.dart';
+import '../../../shared/widgets/question_stem_text.dart';
 import '../domain/trap_example.dart';
 import '../providers/trap_example_provider.dart';
 import 'trap_pattern_visual.dart';
@@ -191,7 +192,7 @@ class TrapExampleMcq extends HookWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        QuestionStemText(
           content.stem,
           style: context.readingFont(
             AppTextStyles.question().copyWith(color: scheme.onSurface),

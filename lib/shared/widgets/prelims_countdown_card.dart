@@ -47,7 +47,11 @@ class PrelimsDaysInfo extends ConsumerWidget {
 }
 
 class PrelimsCountdownCard extends HookWidget {
-  const PrelimsCountdownCard({super.key});
+  const PrelimsCountdownCard({super.key, this.compact = false});
+
+  /// Intrinsic-width pill for a header row (tablet landscape Home). The
+  /// default fills the width for the single-column list.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -65,50 +69,69 @@ class PrelimsCountdownCard extends HookWidget {
     final timerLabel = PrelimsCountdown.timerLabel(now: now.value);
     final cardColor = isDark ? AppColors.infoBgDark : AppColors.infoBg;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + 2,
+    final title = Text(
+      context.l10n.pcTitle,
+      textAlign: TextAlign.center,
+      style: AppTextStyles.caption().copyWith(
+        color: scheme.onSurface,
+        fontSize: compact ? 10 : null,
+        letterSpacing: 0.4,
       ),
+    );
+    final units = Text(
+      context.l10n.pcUnits,
+      textAlign: TextAlign.center,
+      style: AppTextStyles.caption().copyWith(
+        color: scheme.onSurfaceVariant,
+        fontSize: compact ? 10 : 11,
+        letterSpacing: 0.3,
+      ),
+    );
+    final timer = Text(
+      timerLabel,
+      textAlign: TextAlign.center,
+      style: AppTextStyles.h1().copyWith(
+        color: scheme.onSurface,
+        fontSize: compact ? 18 : 22,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.5,
+        height: 1.1,
+      ),
+    );
+
+    return Container(
+      width: compact ? null : double.infinity,
+      padding: compact
+          ? const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            )
+          : const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            context.l10n.pcTitle,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurface,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            context.l10n.pcUnits,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurfaceVariant,
-              fontSize: 11,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            timerLabel,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.h1().copyWith(
-              color: scheme.onSurface,
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-              height: 1.1,
-            ),
-          ),
-        ],
+        children: compact
+            ? [
+                title,
+                const SizedBox(height: 2),
+                timer,
+                const SizedBox(height: 2),
+                units,
+              ]
+            : [
+                title,
+                const SizedBox(height: 2),
+                units,
+                const SizedBox(height: AppSpacing.xs),
+                timer,
+              ],
       ),
     );
   }

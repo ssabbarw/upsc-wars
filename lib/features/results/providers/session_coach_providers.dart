@@ -85,28 +85,3 @@ class SessionCoachHistory {
   final double? vsImmediatePrevious;
   final double? firstVsLastInWindow;
 }
-
-/// Per-question times for the completed session (seconds).
-final sessionCoachTimeStatsProvider = FutureProvider.autoDispose
-    .family<({int avgSecs, int minSecs, int maxSecs}), String>((
-      ref,
-      sessionId,
-    ) async {
-      final load = await ref.watch(loadSessionUseCaseProvider.future);
-      final session = await load.execute(sessionId);
-      final times = session.questions
-          .map((q) => q.timeSpentSecs)
-          .whereType<int>()
-          .where((t) => t > 0)
-          .toList();
-      if (times.isEmpty) {
-        return (avgSecs: 0, minSecs: 0, maxSecs: 0);
-      }
-      times.sort();
-      final sum = times.fold<int>(0, (a, b) => a + b);
-      return (
-        avgSecs: (sum / times.length).round(),
-        minSecs: times.first,
-        maxSecs: times.last,
-      );
-    });

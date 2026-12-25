@@ -653,8 +653,29 @@ class TestSessionNotifier extends _$TestSessionNotifier {
     if (current == null || s == null) return;
     if (index < 0 || index >= s.questions.length) return;
     await _persistCurrentQuestionTime();
+
+    final latest = state.asData?.value ?? current;
+    final latestSession = latest.session ?? s;
+    final target = latestSession.questions[index];
+    final isLearning = latestSession.mode == 'learning';
+    final targetAnswered =
+        target.selectedOption != null || target.status == 'timed_out';
+    final targetVerdict = _learningVerdictFromStatus(target.status);
     state = AsyncData(
-      current.copyWith(currentIndex: index, currentQuestionElapsedSecs: 0),
+      latest.copyWith(
+        currentIndex: index,
+        currentQuestionElapsedSecs: 0,
+        explanationVisible: isLearning ? targetAnswered : false,
+        learningVerdict: isLearning ? targetVerdict : null,
+        clearLearningVerdict: !isLearning || targetVerdict == null,
+        learningRemainingSecs: isLearning
+            ? (targetAnswered
+                  ? latest.learningRemainingSecs
+                  : (!latestSession.isTimed
+                        ? -1
+                        : (latestSession.timeLimitSecs ?? 60)))
+            : latest.learningRemainingSecs,
+      ),
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/constants/question_source_constants.dart';
@@ -10,7 +11,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../l10n/l10n.dart';
 import '../providers/test_session_provider.dart';
 
 /// Optional confidence toggles under the selected option after the attempt is
@@ -144,22 +144,6 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
                     onTap: () => toggle(AnswerConfidence.somewhatSure),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _TierToggle(
-                    label: 'Pure guess',
-                    maxLines: 2,
-                    selected: question.confidence == AnswerConfidence.guessing,
-                    accent: AppColors.info,
-                    onSurface: AppColors.onPrimary,
-                    labelUnselected: isDark
-                        ? AppColors.infoTextDark
-                        : AppColors.infoText,
-                    isDark: isDark,
-                    enabled: !interactionLocked,
-                    onTap: () => toggle(AnswerConfidence.guessing),
-                  ),
-                ),
               ],
             ),
           ),
@@ -171,7 +155,7 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
 
 /// Learning: confidence asked under the picked option before the answer is
 /// shown. A tier saves the pick with that confidence and reveals the answer.
-class PendingConfidenceStrip extends ConsumerWidget {
+class PendingConfidenceStrip extends HookConsumerWidget {
   const PendingConfidenceStrip({super.key, required this.sessionId});
 
   final String sessionId;
@@ -180,7 +164,19 @@ class PendingConfidenceStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final l10n = context.l10n;
+    final blinkController = useAnimationController(
+      duration: const Duration(milliseconds: 420),
+    );
+    useEffect(() {
+      blinkController.repeat(reverse: true);
+      return null;
+    }, [blinkController]);
+    final blinkOpacity = useMemoized(
+      () => Tween<double>(begin: 0.2, end: 1.0).animate(
+        CurvedAnimation(parent: blinkController, curve: Curves.easeInOut),
+      ),
+      [blinkController],
+    );
 
     void pick(String tier) {
       ref
@@ -222,18 +218,10 @@ class PendingConfidenceStrip extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l10n.testHowSure,
+            'To see explanation, choose how sure you are:',
             style: AppTextStyles.caption().copyWith(
               color: scheme.onSurface,
               fontWeight: FontWeight.w700,
-              height: 1.25,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            l10n.testHowSureInlineBody,
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurfaceVariant,
               height: 1.25,
             ),
           ),
@@ -259,16 +247,24 @@ class PendingConfidenceStrip extends ConsumerWidget {
                   AppColors.warningText,
                   AppColors.warningTextDark,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                tier(
-                  AnswerConfidence.guessing,
-                  'Pure guess',
-                  AppColors.info,
-                  AppColors.onPrimary,
-                  AppColors.infoText,
-                  AppColors.infoTextDark,
-                ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          FadeTransition(
+            opacity: blinkOpacity,
+            child: SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => ref
+                    .read(testSessionProvider(sessionId).notifier)
+                    .commitPendingOption(),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: scheme.onSurfaceVariant,
+                ),
+                child: const Text('Skip & show explanation'),
+              ),
             ),
           ),
         ],

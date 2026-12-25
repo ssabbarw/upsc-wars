@@ -211,6 +211,7 @@ class _CalibrationMatrix extends StatelessWidget {
     final intW = result.confidenceIntelligentTotal - intC;
     final pureC = result.confidencePureCorrect;
     final pureW = result.confidencePureTotal - pureC;
+    final showPure = result.confidencePureTotal > 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,9 +231,10 @@ class _CalibrationMatrix extends StatelessWidget {
             Expanded(
               child: _MatrixColHeader(scheme: scheme, label: 'Likely'),
             ),
-            Expanded(
-              child: _MatrixColHeader(scheme: scheme, label: 'Guess'),
-            ),
+            if (showPure)
+              Expanded(
+                child: _MatrixColHeader(scheme: scheme, label: 'Guess'),
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -263,16 +265,17 @@ class _CalibrationMatrix extends StatelessWidget {
                 onTap: onCellTap,
               ),
             ),
-            Expanded(
-              child: _MatrixCell(
-                scheme: scheme,
-                count: pureC,
-                tier: AnswerConfidence.guessing,
-                outcome: 'correct',
-                emphasizeLuck: pureC > 0,
-                onTap: onCellTap,
+            if (showPure)
+              Expanded(
+                child: _MatrixCell(
+                  scheme: scheme,
+                  count: pureC,
+                  tier: AnswerConfidence.guessing,
+                  outcome: 'correct',
+                  emphasizeLuck: pureC > 0,
+                  onTap: onCellTap,
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -303,16 +306,17 @@ class _CalibrationMatrix extends StatelessWidget {
                 onTap: onCellTap,
               ),
             ),
-            Expanded(
-              child: _MatrixCell(
-                scheme: scheme,
-                count: pureW,
-                tier: AnswerConfidence.guessing,
-                outcome: 'wrong',
-                danger: false,
-                onTap: onCellTap,
+            if (showPure)
+              Expanded(
+                child: _MatrixCell(
+                  scheme: scheme,
+                  count: pureW,
+                  tier: AnswerConfidence.guessing,
+                  outcome: 'wrong',
+                  danger: false,
+                  onTap: onCellTap,
+                ),
               ),
-            ),
           ],
         ),
       ],

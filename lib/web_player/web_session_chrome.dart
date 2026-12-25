@@ -517,22 +517,6 @@ class WebPlayerExamConfidenceStrip extends StatelessWidget {
                 onTap: () => onTierPressed(AnswerConfidence.somewhatSure),
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _WebPlayerExamTierToggle(
-                label: 'Pure guess',
-                maxLines: 2,
-                selected: confidence == AnswerConfidence.guessing,
-                accent: AppColors.info,
-                onSurface: AppColors.onPrimary,
-                labelUnselected: isDark
-                    ? AppColors.infoTextDark
-                    : AppColors.infoText,
-                isDark: isDark,
-                enabled: enabled,
-                onTap: () => onTierPressed(AnswerConfidence.guessing),
-              ),
-            ),
           ],
         ),
       ),

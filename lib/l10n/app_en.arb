@@ -958,7 +958,7 @@
   "resultsCaseASubtitle": "You were sure, but incorrect. These are rank killers.",
   "resultsCaseBSubtitle": "Your elimination strategy failed more often than it worked.",
   "resultsCaseCSubtitle": "You lost marks from both overconfidence and risky elimination.",
-  "resultsCaseDSubtitle": "Wrong answers were pure guesses. You still lost marks worth reviewing.",
+  "resultsCaseDSubtitle": "No confident or educated-guess mistakes. You still lost marks worth reviewing.",
   "resultsNoConfidentMistakes": "No confident mistakes",
   "resultsExcellentEyebrow": "EXCELLENT SESSION",
   "resultsCaseESubtitle": "When you were confident, you stayed accurate. Keep the momentum.",
@@ -1049,7 +1049,7 @@
   "resultsEduBullet3": "Areas where elimination logic needs strengthening",
   "resultsReviewLoadFailed": "Could not load review",
   "resultsNoDangerItems": "No Danger Zone items",
-  "resultsNoDangerBody": "Wrong answers without a confidence pick, or where you marked \"Pure guess\", do not appear here.",
+  "resultsNoDangerBody": "Wrong answers without a confidence pick do not appear here.",
   "resultsInvalidFilter": "Invalid confidence filter.",
   "resultsNoReviewable": "No reviewable mistakes in this session.",
   "resultsReviewLoadFailedDot": "Could not load review.",
@@ -1113,7 +1113,7 @@
   "resultsLogMore": "Log a bit more next round",
   "resultsMatrixCorrect": "Correct",
   "resultsMatrixWrong": "Wrong",
-  "resultsCoverageHint": "Questions where you tapped Sure, Educated guess, or Pure guess after answering.",
+  "resultsCoverageHint": "Questions where you tapped Sure or Educated guess after answering.",
   "resultsCoachMistakesTitle": "Review only your mistakes",
   "resultsCoachMistakesBody": "Just the questions you got wrong — the ones worth going back to.",
   "resultsCoachAllOr": "Or review all questions",
@@ -4534,6 +4534,8 @@
   "practiceLensSure": "Sure",
   "practiceLensTabSure": "Confident mistakes",
   "practiceLensTabGuess": "Guess mistakes",
+  "practiceLensTabAccurateGuess": "Accurate guesses",
+  "practiceLensTabConfidentlyAccurate": "Confidently accurate",
   "practiceLensGuess": "Educated guess",
   "practiceLensWrong": "Wrong",
   "practiceLensSplit": "{correct} right · {wrong} wrong",
@@ -4557,6 +4559,24 @@
   "@practiceTopicWrongPct": {
     "placeholders": {"percent": {"type": "int"}}
   },
+  "practiceTopicRightPct": "{percent}% right",
+  "@practiceTopicRightPct": {
+    "placeholders": {"percent": {"type": "int"}}
+  },
+  "practiceAccurateGuessTopicsLead": "In {subject}, your educated guesses are paying off in these topics.",
+  "@practiceAccurateGuessTopicsLead": {
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "practiceAccurateGuessSubjectsLead": "Subjects where your educated guesses are paying off (70%+ right).",
+  "practiceAccurateGuessTopicsEmpty": "No topics have 70%+ accurate educated guesses yet.",
+  "practiceAccurateGuessSubjectsEmpty": "No subjects have 70%+ accurate educated guesses yet.",
+  "practiceConfidentlyAccurateTopicsLead": "In {subject}, your Sure answers are holding strong in these topics.",
+  "@practiceConfidentlyAccurateTopicsLead": {
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "practiceConfidentlyAccurateSubjectsLead": "Subjects where your Sure answers are holding strong (over 80% right).",
+  "practiceConfidentlyAccurateTopicsEmpty": "No topics have over 80% accurate Sure answers yet.",
+  "practiceConfidentlyAccurateSubjectsEmpty": "No subjects have over 80% accurate Sure answers yet.",
   "practiceNoTests": "No tests in this pool yet.",
   "statsTitle": "Stats",
   "statsAllSubjects": "All subjects",

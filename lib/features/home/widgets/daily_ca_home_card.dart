@@ -35,7 +35,10 @@ enum _CardState { live, done, preparing, closed }
 /// Sunday, or while the paper is late: when the next one opens, plus
 /// yesterday's paper so the card is never a dead end.
 class DailyCaHomeCard extends HookConsumerWidget {
-  const DailyCaHomeCard({super.key});
+  const DailyCaHomeCard({super.key, this.showStreak = true});
+
+  /// False when the streak is shown elsewhere (tablet landscape header).
+  final bool showStreak;
 
   static final Set<String> _shownThisRun = {};
 
@@ -296,7 +299,7 @@ class DailyCaHomeCard extends HookConsumerWidget {
           bg: bg,
           muted: muted,
           scoreTitle: title,
-          streak: data.streak,
+          streak: showStreak ? data.streak : 0,
           caShotsEnabled: data.caShotsEnabled,
           onOpenResults: () => unawaited(openResults(paperIso!)),
           onOpenHub: openHub,
@@ -333,7 +336,7 @@ class DailyCaHomeCard extends HookConsumerWidget {
             title: title,
             subtitle: body,
             seeRankLabel: cta,
-            streak: data.streak,
+            streak: showStreak ? data.streak : 0,
             caShotsEnabled: data.caShotsEnabled,
             onOpenResults: () => unawaited(openResults(paperIso!)),
             onOpenHub: openHub,
@@ -365,7 +368,7 @@ class DailyCaHomeCard extends HookConsumerWidget {
                   ),
                 ),
               ),
-              if (data.streak > 0) _StreakChip(days: data.streak),
+              if (showStreak && data.streak > 0) _StreakChip(days: data.streak),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

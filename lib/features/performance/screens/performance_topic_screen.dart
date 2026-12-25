@@ -207,15 +207,17 @@ class PerformanceTopicScreen extends ConsumerWidget {
                     borderColor: borderColor,
                     accent: AppColors.primaryDark,
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _ZoneTile(
-                    title: 'Pure guess',
-                    count: z.pureGuessCorrect + z.pureGuessWrong,
-                    hint:
-                        'Correct: ${z.pureGuessCorrect} · wrong: ${z.pureGuessWrong}',
-                    borderColor: borderColor,
-                    accent: scheme.onSurfaceVariant,
-                  ),
+                  if (z.pureGuessCorrect + z.pureGuessWrong > 0) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _ZoneTile(
+                      title: 'Pure guess',
+                      count: z.pureGuessCorrect + z.pureGuessWrong,
+                      hint:
+                          'Correct: ${z.pureGuessCorrect} · wrong: ${z.pureGuessWrong}',
+                      borderColor: borderColor,
+                      accent: scheme.onSurfaceVariant,
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.xl),
                   Text(
                     'Recommended action',

@@ -25,7 +25,7 @@ import 'package:upsc_wars/web_player/web_player_welcome_sheet.dart';
 import 'package:upsc_wars/shared/extensions/context_extensions.dart';
 import 'package:upsc_wars/shared/widgets/question_table_view.dart';
 import 'package:upsc_wars/core/constants/app_constants.dart';
-import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
+import 'package:upsc_wars/shared/widgets/question_stem_text.dart';
 import 'package:upsc_wars/shared/widgets/app_toast.dart';
 
 class ShareWebRoot extends StatefulWidget {
@@ -723,17 +723,6 @@ class _ShareWebShellState extends State<ShareWebShell>
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                TextButton(
-                  onPressed: () {
-                    att.confidence = AnswerConfidence.guessing;
-                    Navigator.pop(ctx);
-                    _reveal();
-                  },
-                  child: Text(
-                    AnswerConfidence.examShortLabel(AnswerConfidence.guessing),
-                  ),
-                ),
               ],
             ),
           ),
@@ -902,7 +891,7 @@ class _ShareWebShellState extends State<ShareWebShell>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (stemTrimmed.isNotEmpty)
-                      SelectableCopySearchText(
+                      QuestionStemText(
                         stemTrimmed,
                         style: context.readingFont(
                           AppTextStyles.question().copyWith(

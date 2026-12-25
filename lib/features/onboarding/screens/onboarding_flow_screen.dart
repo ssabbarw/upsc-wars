@@ -12,6 +12,7 @@ import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/providers/app_language_helpers.dart';
 import '../../../core/providers/home_page_video_provider.dart';
 import '../../../core/providers/prefs_provider.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../shared/utils/explainer_video_cache.dart';
 import '../../home/domain/demo_session_warmup.dart';
 import '../../mini_games/shared/revision_games_theme.dart';
@@ -149,14 +150,19 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
       child: Scaffold(
         backgroundColor: RgColors.pageBg,
         body: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              hPad,
-              onb(context, 10),
-              hPad,
-              bottom + onb(context, 10),
-            ),
-            child: Column(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: context.isTablet ? 560 : double.infinity,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  onb(context, 10),
+                  hPad,
+                  bottom + onb(context, 10),
+                ),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _TopChrome(
@@ -218,6 +224,8 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           ),
         ),

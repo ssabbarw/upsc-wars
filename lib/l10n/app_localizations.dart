@@ -2603,7 +2603,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsCaseDSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Wrong answers were pure guesses. You still lost marks worth reviewing.'**
+  /// **'No confident or educated-guess mistakes. You still lost marks worth reviewing.'**
   String get resultsCaseDSubtitle;
 
   /// No description provided for @resultsNoConfidentMistakes.
@@ -2861,7 +2861,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsNoDangerBody.
   ///
   /// In en, this message translates to:
-  /// **'Wrong answers without a confidence pick, or where you marked \"Pure guess\", do not appear here.'**
+  /// **'Wrong answers without a confidence pick do not appear here.'**
   String get resultsNoDangerBody;
 
   /// No description provided for @resultsInvalidFilter.
@@ -2969,7 +2969,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsCoverageHint.
   ///
   /// In en, this message translates to:
-  /// **'Questions where you tapped Sure, Educated guess, or Pure guess after answering.'**
+  /// **'Questions where you tapped Sure or Educated guess after answering.'**
   String get resultsCoverageHint;
 
   /// No description provided for @resultsCoachMistakesTitle.
@@ -10928,6 +10928,18 @@ abstract class AppLocalizations {
   /// **'Guess mistakes'**
   String get practiceLensTabGuess;
 
+  /// No description provided for @practiceLensTabAccurateGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Accurate guesses'**
+  String get practiceLensTabAccurateGuess;
+
+  /// No description provided for @practiceLensTabConfidentlyAccurate.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidently accurate'**
+  String get practiceLensTabConfidentlyAccurate;
+
   /// No description provided for @practiceLensGuess.
   ///
   /// In en, this message translates to:
@@ -10975,6 +10987,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{percent}% wrong'**
   String practiceTopicWrongPct(int percent);
+
+  /// No description provided for @practiceTopicRightPct.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% right'**
+  String practiceTopicRightPct(int percent);
+
+  /// No description provided for @practiceAccurateGuessTopicsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'In {subject}, your educated guesses are paying off in these topics.'**
+  String practiceAccurateGuessTopicsLead(String subject);
+
+  /// No description provided for @practiceAccurateGuessSubjectsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Subjects where your educated guesses are paying off (70%+ right).'**
+  String get practiceAccurateGuessSubjectsLead;
+
+  /// No description provided for @practiceAccurateGuessTopicsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No topics have 70%+ accurate educated guesses yet.'**
+  String get practiceAccurateGuessTopicsEmpty;
+
+  /// No description provided for @practiceAccurateGuessSubjectsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No subjects have 70%+ accurate educated guesses yet.'**
+  String get practiceAccurateGuessSubjectsEmpty;
+
+  /// No description provided for @practiceConfidentlyAccurateTopicsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'In {subject}, your Sure answers are holding strong in these topics.'**
+  String practiceConfidentlyAccurateTopicsLead(String subject);
+
+  /// No description provided for @practiceConfidentlyAccurateSubjectsLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Subjects where your Sure answers are holding strong (over 80% right).'**
+  String get practiceConfidentlyAccurateSubjectsLead;
+
+  /// No description provided for @practiceConfidentlyAccurateTopicsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No topics have over 80% accurate Sure answers yet.'**
+  String get practiceConfidentlyAccurateTopicsEmpty;
+
+  /// No description provided for @practiceConfidentlyAccurateSubjectsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No subjects have over 80% accurate Sure answers yet.'**
+  String get practiceConfidentlyAccurateSubjectsEmpty;
 
   /// No description provided for @practiceNoTests.
   ///

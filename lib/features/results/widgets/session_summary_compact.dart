@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -11,10 +12,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/analytics_global_dispatch.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
-import '../../../core/domain/entities/revision_queue_item.dart';
 import '../../../core/domain/entities/session_result.dart';
 import '../../../core/domain/entities/test_question.dart';
-import '../../../core/presentation/topic_label.dart';
 import '../../../core/providers/catalog_providers.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -58,8 +57,9 @@ void _openSessionHistoryReview(
 class _SummaryLayoutMetrics {
   const _SummaryLayoutMetrics(this.factor);
 
-  factory _SummaryLayoutMetrics.fromViewportHeight(double height) {
-    final factor = (height / 740).clamp(0.72, 1.0);
+  factory _SummaryLayoutMetrics.fromViewport(Size size) {
+    final maxFactor = size.shortestSide >= 600 ? 1.15 : 1.0;
+    final factor = (size.height / 740).clamp(0.72, maxFactor);
     return _SummaryLayoutMetrics(factor);
   }
 
@@ -80,20 +80,34 @@ class _SummaryLayoutMetrics {
   int get defaultTopicCount => factor < 0.82 ? 2 : 3;
 }
 
-/// Compact one-screen session summary (score, insight hero, stats, topics).
+/// Width at which the summary switches to a side-by-side layout.
+const _kWideLayoutMinWidth = 720.0;
+
+/// Max content width for the single-column layout on tablets.
+const _kNarrowMaxWidth = 560.0;
+
+/// Max content width for the side-by-side layout.
+const _kWideMaxWidth = 1040.0;
+
+/// One-screen session summary: score, insight hero, and pinned actions.
+///
+/// Must be given a bounded height. Content shrinks to fit that height and only
+/// scrolls when extra cards ([leading]) would make it unreadably small.
 class SessionSummaryCompactView extends HookConsumerWidget {
   const SessionSummaryCompactView({
     super.key,
     required this.sessionId,
     required this.result,
     required this.displaySubjectName,
-    required this.maxHeight,
+    this.leading = const [],
   });
 
   final String sessionId;
   final SessionResult result;
   final String displaySubjectName;
-  final double maxHeight;
+
+  /// Feature-specific cards shown above the score (battle, shared leaderboard).
+  final List<Widget> leading;
 
   bool get _canSubjectScope =>
       result.subject.isNotEmpty && result.subject != 'revision_quick';
@@ -102,10 +116,6 @@ class SessionSummaryCompactView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final metrics = _SummaryLayoutMetrics.fromViewportHeight(maxHeight);
-    final bestTopicsExpanded = useState(maxHeight >= 700);
-    final worstTopicsExpanded = useState(maxHeight >= 700);
-    final moreExpanded = useState(false);
     final insightCaseAsync = ref.watch(_insightCaseProvider(result));
     final topicRowsAsync = ref.watch(sessionTopicAccuracyProvider(sessionId));
     final questionsAsync = ref.watch(_sessionQuestionsProvider(sessionId));
@@ -119,11 +129,8 @@ class SessionSummaryCompactView extends HookConsumerWidget {
         : const AsyncValue<SessionCoachHistory>.data(
             SessionCoachHistory(chartPoints: []),
           );
-    final timeAsync = ref.watch(sessionCoachTimeStatsProvider(sessionId));
-    final revisionAsync = ref.watch(revisionQueueItemsProvider);
     final mistakesCtaKey = useMemoized(GlobalKey.new);
     final reviewAllKey = useMemoized(GlobalKey.new);
-    final topicsKey = useMemoized(GlobalKey.new);
     final reviewCoachRequested = useRef(false);
     final isDemo =
         result.analyticsFeatureKey ==
@@ -133,12 +140,9 @@ class SessionSummaryCompactView extends HookConsumerWidget {
         insightCase != null &&
         (usesMistakeReviewFlow(insightCase) ||
             insightCase == SessionInsightCase.d);
-    final topicRows = topicRowsAsync.asData?.value;
-    final hasTopicLists = topicRows != null && topicRows.isNotEmpty;
 
     useEffect(() {
       if (!isDemo || insightCase == null) return null;
-      if (topicRowsAsync.isLoading) return null;
       if (reviewCoachRequested.value) return null;
       reviewCoachRequested.value = true;
       var cancelled = false;
@@ -158,7 +162,7 @@ class SessionSummaryCompactView extends HookConsumerWidget {
             builder: (ctx) => DemoResultsReviewCoachOverlay(
               mistakesKey: highlightMistakes ? mistakesCtaKey : null,
               reviewAllKey: reviewAllKey,
-              topicsKey: hasTopicLists ? topicsKey : null,
+              topicsKey: null,
               onDismiss: dismiss,
             ),
           );
@@ -170,7 +174,7 @@ class SessionSummaryCompactView extends HookConsumerWidget {
         final current = entry;
         if (current != null && current.mounted) current.remove();
       };
-    }, [insightCase, topicRowsAsync.isLoading, hasTopicLists]);
+    }, [insightCase]);
 
     final marksRows = questionsAsync.maybeWhen(
       data: computeTopicMarksLost,
@@ -193,36 +197,12 @@ class SessionSummaryCompactView extends HookConsumerWidget {
       return null;
     }, [insightCaseAsync]);
 
-    final accuracyRows = topicRowsAsync.asData?.value ?? const [];
-    final bestTopics = topicsSortedByAccuracyDesc(accuracyRows);
-    final worstTopics = topicsSortedByWorstAccuracy(accuracyRows);
-    final attempted = result.correct + result.wrong;
-    final showRevisionQueue = result.wrong > 0;
-    final showMoreInsights = attempted > 0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final metrics = _SummaryLayoutMetrics.fromViewport(size);
 
-    final bottomSection = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showMoreInsights) ...[
-          _MoreInsightsTile(
-            expanded: moreExpanded.value,
-            onToggle: () => moreExpanded.value = !moreExpanded.value,
-            scheme: scheme,
-          ),
-          if (moreExpanded.value) ...[
-            SizedBox(height: metrics.sectionGap),
-            _TimeInline(timeAsync: timeAsync, scheme: scheme),
-          ],
-        ],
-      ],
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _CompactScoreRow(
+        final scoreCard = _CompactScoreRow(
           result: result,
           displaySubjectName: displaySubjectName,
           scheme: scheme,
@@ -230,9 +210,8 @@ class SessionSummaryCompactView extends HookConsumerWidget {
           historyAsync: historyAsync,
           canScope: _canSubjectScope,
           metrics: metrics,
-        ),
-        SizedBox(height: metrics.sectionGap),
-        insightCaseAsync.when(
+        );
+        final heroCard = insightCaseAsync.when(
           loading: () => SizedBox(
             height: 120 * metrics.factor,
             child: const Center(
@@ -250,48 +229,327 @@ class SessionSummaryCompactView extends HookConsumerWidget {
             compact: metrics.compact,
             reviewCtaKey: highlightMistakes ? mistakesCtaKey : null,
           ),
-        ),
-        SizedBox(height: metrics.sectionGap),
-        _ReviewAllButton(
+        );
+        final reviewAll = _ReviewAllButton(
           sessionId: sessionId,
           questionCount: result.questionCount,
           metrics: metrics,
           highlightKey: reviewAllKey,
           analyticsFeatureKey: result.analyticsFeatureKey,
-        ),
-        _BackToHomeButton(
+        );
+        final done = _BackToHomeButton(
           sessionId: sessionId,
           scheme: scheme,
+          metrics: metrics,
           analyticsFeatureKey: result.analyticsFeatureKey,
-        ),
-        if (showRevisionQueue) ...[
-          SizedBox(height: metrics.sectionGap),
-          _RevisionQueueCard(
-            wrongInSession: result.wrong,
-            revisionAsync: revisionAsync,
-            scheme: scheme,
-            isDark: isDark,
-            metrics: metrics,
-          ),
-        ],
-        SizedBox(height: metrics.sectionGap),
-        _TopTopicsSection(
-          key: hasTopicLists ? topicsKey : null,
-          bestTopics: bestTopics,
-          worstTopics: worstTopics,
-          bestExpanded: bestTopicsExpanded.value,
-          worstExpanded: worstTopicsExpanded.value,
-          onToggleBest: () =>
-              bestTopicsExpanded.value = !bestTopicsExpanded.value,
-          onToggleWorst: () =>
-              worstTopicsExpanded.value = !worstTopicsExpanded.value,
-          scheme: scheme,
-          defaultVisibleCount: metrics.defaultTopicCount,
-        ),
-        SizedBox(height: metrics.sectionGap),
-        bottomSection,
-      ],
+        );
+        final gap = metrics.sectionGap;
+
+        final wide =
+            size.width >= _kWideLayoutMinWidth &&
+            size.width > size.height * 1.05;
+        if (wide) {
+          return _WideSummaryLayout(
+            leading: leading,
+            scoreCard: scoreCard,
+            heroCard: heroCard,
+            reviewAll: reviewAll,
+            done: done,
+            gap: gap,
+          );
+        }
+        return _NarrowSummaryLayout(
+          leading: leading,
+          scoreCard: scoreCard,
+          heroCard: heroCard,
+          reviewAll: reviewAll,
+          done: done,
+          gap: gap,
+          centerVertically: size.shortestSide >= 600,
+        );
+      },
     );
+  }
+}
+
+/// Phones and portrait tablets: stacked cards that shrink to fit the space
+/// above the pinned action buttons.
+class _NarrowSummaryLayout extends StatelessWidget {
+  const _NarrowSummaryLayout({
+    required this.leading,
+    required this.scoreCard,
+    required this.heroCard,
+    required this.reviewAll,
+    required this.done,
+    required this.gap,
+    required this.centerVertically,
+  });
+
+  final List<Widget> leading;
+  final Widget scoreCard;
+  final Widget heroCard;
+  final Widget reviewAll;
+  final Widget done;
+  final double gap;
+  final bool centerVertically;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kNarrowMaxWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _FitToHeight(
+                alignment: centerVertically
+                    ? Alignment.center
+                    : Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final w in leading) w,
+                    scoreCard,
+                    SizedBox(height: gap),
+                    heroCard,
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(height: gap),
+            reviewAll,
+            const SizedBox(height: AppSpacing.sm),
+            done,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Landscape tablets and desktop: score and insight side by side, actions in
+/// one row underneath.
+class _WideSummaryLayout extends StatelessWidget {
+  const _WideSummaryLayout({
+    required this.leading,
+    required this.scoreCard,
+    required this.heroCard,
+    required this.reviewAll,
+    required this.done,
+    required this.gap,
+  });
+
+  final List<Widget> leading;
+  final Widget scoreCard;
+  final Widget heroCard;
+  final Widget reviewAll;
+  final Widget done;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kWideMaxWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _FitToHeight(
+                alignment: Alignment.center,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final w in leading) w,
+                          scoreCard,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(child: heroCard),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(height: gap),
+            Row(
+              children: [
+                Expanded(child: done),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: reviewAll),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shrinks [child] uniformly so it fits the available height without
+/// scrolling. Below 78% text gets too small to read, so the child keeps that
+/// scale and scrolls instead.
+class _FitToHeight extends StatelessWidget {
+  const _FitToHeight({
+    required this.child,
+    this.alignment = Alignment.topCenter,
+  });
+
+  static const minScale = 0.78;
+
+  final Widget child;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Align(
+              alignment: alignment,
+              child: _ScaleDownToHeight(
+                availableHeight: constraints.maxHeight,
+                minScale: minScale,
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ScaleDownToHeight extends SingleChildRenderObjectWidget {
+  const _ScaleDownToHeight({
+    required this.availableHeight,
+    required this.minScale,
+    required Widget super.child,
+  });
+
+  final double availableHeight;
+  final double minScale;
+
+  @override
+  _RenderScaleDownToHeight createRenderObject(BuildContext context) =>
+      _RenderScaleDownToHeight(
+        availableHeight: availableHeight,
+        minScale: minScale,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderScaleDownToHeight renderObject,
+  ) {
+    renderObject
+      ..availableHeight = availableHeight
+      ..minScale = minScale;
+  }
+}
+
+/// Lays the child out wider than the slot by `1 / scale` and paints it scaled
+/// down, so the shrunk result still spans the full width.
+class _RenderScaleDownToHeight extends RenderProxyBox {
+  _RenderScaleDownToHeight({
+    required double availableHeight,
+    required double minScale,
+  }) : _availableHeight = availableHeight,
+       _minScale = minScale;
+
+  double _availableHeight;
+  set availableHeight(double value) {
+    if (value == _availableHeight) return;
+    _availableHeight = value;
+    markNeedsLayout();
+  }
+
+  double _minScale;
+  set minScale(double value) {
+    if (value == _minScale) return;
+    _minScale = value;
+    markNeedsLayout();
+  }
+
+  double _scale = 1;
+
+  Matrix4 get _transform => Matrix4.diagonal3Values(_scale, _scale, 1);
+
+  double _childHeightAt(double width) {
+    child!.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+    return child!.size.height;
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    if (child == null || !width.isFinite) {
+      size = constraints.smallest;
+      return;
+    }
+    var scale = 1.0;
+    var height = _childHeightAt(width);
+    // Text reflows at the wider layout width, so refine the scale a few times.
+    for (var i = 0; i < 3 && height * scale > _availableHeight + 0.5; i++) {
+      final next = (_availableHeight / height).clamp(_minScale, 1.0);
+      if ((next - scale).abs() < 0.005) break;
+      scale = next;
+      height = _childHeightAt(width / scale);
+    }
+    _scale = scale;
+    size = constraints.constrain(Size(width, height * scale));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final childSize = child?.getDryLayout(
+      BoxConstraints.tightFor(width: constraints.maxWidth),
+    );
+    if (childSize == null) return constraints.smallest;
+    return constraints.constrain(childSize);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (_scale == 1) {
+      layer = null;
+      context.paintChild(child!, offset);
+      return;
+    }
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _transform,
+      (context, offset) => context.paintChild(child!, offset),
+      oldLayer: layer is TransformLayer ? layer! as TransformLayer : null,
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (child == null) return false;
+    return result.addWithPaintTransform(
+      transform: _transform,
+      position: position,
+      hitTest: (result, position) =>
+          child!.hitTest(result, position: position),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    transform.multiply(_transform);
   }
 }
 
@@ -754,116 +1012,6 @@ class _SemiArcPainter extends CustomPainter {
       oldDelegate.trackColor != trackColor;
 }
 
-class _RevisionQueueCard extends StatelessWidget {
-  const _RevisionQueueCard({
-    required this.wrongInSession,
-    required this.revisionAsync,
-    required this.scheme,
-    required this.isDark,
-    required this.metrics,
-  });
-
-  final int wrongInSession;
-  final AsyncValue<List<RevisionQueueItem>> revisionAsync;
-  final ColorScheme scheme;
-  final bool isDark;
-  final _SummaryLayoutMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    final due = revisionAsync.maybeWhen(data: (l) => l.length, orElse: () => 0);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.warningBgDark.withValues(alpha: 0.25)
-            : AppColors.warningBg.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-        ),
-      ),
-      padding: EdgeInsets.all(metrics.cardPadding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.library_books_outlined,
-            size: metrics.revisionIconSize,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (wrongInSession > 0)
-                  Text(
-                    context.l10n.resultsAddedToQueue(wrongInSession),
-                    style: AppTextStyles.labelSm().copyWith(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                else
-                  Text(
-                    context.l10n.resultsNoneAddedToQueue,
-                    style: AppTextStyles.caption().copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                if (due > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    context.l10n.resultsTotalInQueue(due),
-                    style: AppTextStyles.caption().copyWith(
-                      color: AppColors.coachTrendEmerald,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.summaryCtaBlue,
-              side: const BorderSide(color: AppColors.summaryCtaBlue),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              logGlobalAnalytics(
-                const UspSessionCoachCtaTappedEvent(
-                  action: 'results_revision_queue_nudge_tap',
-                ),
-              );
-              logGlobalAnalytics(
-                const RevisionRecommendationClickedEvent(
-                  source: 'results_revision_queue_nudge',
-                ),
-              );
-              context.push('/revision-queue');
-            },
-            child: Text(
-              context.l10n.resultsGoToQueue,
-              style: AppTextStyles.caption().copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SummarySurfaceCard extends StatelessWidget {
   const _SummarySurfaceCard({
     required this.scheme,
@@ -886,174 +1034,6 @@ class _SummarySurfaceCard extends StatelessWidget {
         ),
       ),
       child: child,
-    );
-  }
-}
-
-class _TopTopicsSection extends StatelessWidget {
-  const _TopTopicsSection({
-    super.key,
-    required this.bestTopics,
-    required this.worstTopics,
-    required this.bestExpanded,
-    required this.worstExpanded,
-    required this.onToggleBest,
-    required this.onToggleWorst,
-    required this.scheme,
-    this.defaultVisibleCount = 3,
-  });
-
-  final List<({String topic, int correct, int attempted})> bestTopics;
-  final List<({String topic, int correct, int attempted})> worstTopics;
-  final bool bestExpanded;
-  final bool worstExpanded;
-  final VoidCallback onToggleBest;
-  final VoidCallback onToggleWorst;
-  final ColorScheme scheme;
-  final int defaultVisibleCount;
-
-  @override
-  Widget build(BuildContext context) {
-    if (bestTopics.isEmpty && worstTopics.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (worstTopics.isNotEmpty) ...[
-          _TopicAccuracyList(
-            title: context.l10n.resultsWorstTopics,
-            topics: worstTopics,
-            expanded: worstExpanded,
-            onToggle: onToggleWorst,
-            scheme: scheme,
-            defaultVisibleCount: defaultVisibleCount,
-            showInaccuracy: true,
-          ),
-          if (bestTopics.isNotEmpty) const SizedBox(height: AppSpacing.md),
-        ],
-        if (bestTopics.isNotEmpty)
-          _TopicAccuracyList(
-            title: context.l10n.resultsBestTopics,
-            topics: bestTopics,
-            expanded: bestExpanded,
-            onToggle: onToggleBest,
-            scheme: scheme,
-            defaultVisibleCount: defaultVisibleCount,
-          ),
-      ],
-    );
-  }
-}
-
-class _TopicAccuracyList extends StatelessWidget {
-  const _TopicAccuracyList({
-    required this.title,
-    required this.topics,
-    required this.expanded,
-    required this.onToggle,
-    required this.scheme,
-    required this.defaultVisibleCount,
-    this.showInaccuracy = false,
-  });
-
-  final String title;
-  final List<({String topic, int correct, int attempted})> topics;
-  final bool expanded;
-  final VoidCallback onToggle;
-  final ColorScheme scheme;
-  final int defaultVisibleCount;
-  final bool showInaccuracy;
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = expanded
-        ? topics
-        : topics.take(defaultVisibleCount).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text(
-              title,
-              style: AppTextStyles.labelSm().copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const Spacer(),
-            if (topics.length > defaultVisibleCount)
-              TextButton(
-                onPressed: onToggle,
-                child: Text(
-                  expanded
-                      ? context.l10n.commonShowLess
-                      : context.l10n.commonViewAll,
-                ),
-              ),
-          ],
-        ),
-        ...visible.map((row) {
-          final accuracyPct = topicRowAccuracyPercent(row);
-          final wrongCount = row.attempted - row.correct;
-          final barFill = showInaccuracy
-              ? (wrongCount / row.attempted).clamp(0.0, 1.0)
-              : (accuracyPct / 100).clamp(0.0, 1.0);
-          final barColor = showInaccuracy
-              ? AppColors.wrong
-              : (accuracyPct >= 50 ? AppColors.correct : AppColors.wrong);
-          final statLabel = showInaccuracy
-              ? context.l10n.resultsPctWrong(
-                  (100 - accuracyPct).round(),
-                  wrongCount,
-                  row.attempted,
-                )
-              : '${accuracyPct.round()}% (${row.correct}/${row.attempted})';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  localizedTopicName(
-                    row.topic,
-                    language: Localizations.localeOf(context).languageCode,
-                  ),
-                  style: AppTextStyles.caption(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: LinearProgressIndicator(
-                          value: barFill,
-                          minHeight: 6,
-                          color: barColor,
-                          backgroundColor: scheme.surfaceContainerHighest,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      statLabel,
-                      style: AppTextStyles.caption().copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        }),
-      ],
     );
   }
 }
@@ -1099,43 +1079,57 @@ class _BackToHomeButton extends ConsumerWidget {
   const _BackToHomeButton({
     required this.sessionId,
     required this.scheme,
+    required this.metrics,
     this.analyticsFeatureKey,
   });
 
   final String sessionId;
   final ColorScheme scheme;
+  final _SummaryLayoutMetrics metrics;
   final String? analyticsFeatureKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final returnToCaller =
         isInsightImproveFeature(analyticsFeatureKey) && context.canPop();
-    return TextButton(
-      onPressed: () {
-        HapticFeedback.lightImpact();
-        logGlobalAnalytics(
-          const UspSessionCoachCtaTappedEvent(action: 'back_to_home'),
-        );
-        if (returnToCaller) {
-          ScreenFlow.logAction(
-            ref,
-            screenName: ScreenFlow.sessionResults,
-            actionId: 'back_to_caller_cta',
-            actionKind: 'back',
+    return SizedBox(
+      height: metrics.buttonHeight,
+      width: double.infinity,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outline),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          logGlobalAnalytics(
+            const UspSessionCoachCtaTappedEvent(action: 'back_to_home'),
           );
-          clearDemoDiagnosticEphemeral(sessionId);
-          context.pop();
-          return;
-        }
-        unawaited(_confirmBackToHome(context, ref, sessionId: sessionId));
-      },
-      child: Text(
-        returnToCaller
-            ? context.l10n.commonDone
-            : context.l10n.resultsBackToHome,
-        style: AppTextStyles.label().copyWith(
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurfaceVariant,
+          if (returnToCaller) {
+            ScreenFlow.logAction(
+              ref,
+              screenName: ScreenFlow.sessionResults,
+              actionId: 'back_to_caller_cta',
+              actionKind: 'back',
+            );
+            clearDemoDiagnosticEphemeral(sessionId);
+            context.pop();
+            return;
+          }
+          unawaited(_confirmBackToHome(context, ref, sessionId: sessionId));
+        },
+        child: Text(
+          returnToCaller
+              ? context.l10n.commonDone
+              : context.l10n.resultsBackToHome,
+          style: AppTextStyles.label().copyWith(
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
+            fontSize: (14 * metrics.factor).clamp(12.0, 14.0),
+          ),
         ),
       ),
     );
@@ -1163,10 +1157,10 @@ class _ReviewAllButton extends StatelessWidget {
       key: highlightKey,
       height: metrics.buttonHeight,
       width: double.infinity,
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.summaryCtaBlue,
-          side: const BorderSide(color: AppColors.summaryCtaBlue),
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.summaryCtaBlue,
+          foregroundColor: AppColors.onPrimary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
@@ -1187,67 +1181,10 @@ class _ReviewAllButton extends StatelessWidget {
           context.l10n.resultsReviewAll(questionCount),
           style: AppTextStyles.label().copyWith(
             fontWeight: FontWeight.w700,
+            color: AppColors.onPrimary,
             fontSize: (14 * metrics.factor).clamp(12.0, 14.0),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MoreInsightsTile extends StatelessWidget {
-  const _MoreInsightsTile({
-    required this.expanded,
-    required this.onToggle,
-    required this.scheme,
-  });
-
-  final bool expanded;
-  final VoidCallback onToggle;
-  final ColorScheme scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onToggle,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Row(
-          children: [
-            Text(
-              context.l10n.resultsMoreInsights,
-              style: AppTextStyles.labelSm().copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const Spacer(),
-            Icon(
-              expanded ? Icons.expand_less : Icons.expand_more,
-              color: scheme.onSurfaceVariant,
-              size: 20,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TimeInline extends StatelessWidget {
-  const _TimeInline({required this.timeAsync, required this.scheme});
-
-  final AsyncValue<({int avgSecs, int minSecs, int maxSecs})> timeAsync;
-  final ColorScheme scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    return timeAsync.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (t) => Text(
-        context.l10n.resultsTimingLine(t.avgSecs, t.minSecs, t.maxSecs),
-        style: AppTextStyles.caption().copyWith(color: scheme.onSurfaceVariant),
       ),
     );
   }

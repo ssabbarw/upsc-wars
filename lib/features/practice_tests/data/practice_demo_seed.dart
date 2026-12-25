@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -5,211 +7,201 @@ import '../../../core/constants/subject_constants.dart';
 import '../../../core/database/user_db.dart';
 import '../domain/practice_scope.dart';
 import '../domain/practice_season.dart';
-import '../domain/practice_subject_insights.dart';
 import '../providers/practice_catalog_provider.dart';
 
 const _uuid = Uuid();
+const _options = ['a', 'b', 'c', 'd'];
 
-/// Fills a few numbered tests with submitted answers so Stats has something
-/// to draw. Runs once per season; real submits are left alone.
-Future<bool> seedPracticeDemoAttempts(
+const kPracticeSeedMinPerSubject = 200;
+const kPracticeSeedMaxPerSubject = 250;
+
+/// Confidence + outcome buckets the seeder spreads answers across evenly.
+enum PracticeSeedOutcome {
+  confidentCorrect('very_sure', true),
+  confidentWrong('very_sure', false),
+  guessWrong('somewhat_sure', false),
+  guessCorrect('somewhat_sure', true);
+
+  const PracticeSeedOutcome(this.confidence, this.isCorrect);
+
+  final String confidence;
+  final bool isCorrect;
+}
+
+class PracticeSeedSubjectResult {
+  const PracticeSeedSubjectResult({
+    required this.subject,
+    required this.answered,
+    required this.sessions,
+  });
+
+  final String subject;
+  final int answered;
+  final int sessions;
+}
+
+/// Submits 200–250 random practice-test answers per subject, split evenly
+/// between confident-correct, confident-wrong, guess-wrong and guess-correct.
+///
+/// Rows are tagged `practice_demo_seed` and marked as already backed up, so
+/// they never reach the cloud backup.
+Future<List<PracticeSeedSubjectResult>> seedPracticeConfidenceMix(
   UserDatabase db, {
   required DateTime prelimsDate,
+  Random? random,
 }) async {
+  final rng = random ?? Random();
   final season = practiceSeasonAt(prelimsDate, DateTime.now());
-  final already = await db.sessionsDao.hasCompletedPracticeTestsForSeason(
-    season.year,
-  );
-  if (already) return false;
   final catalog = await loadPracticeCatalog(db, season: season, language: 'en');
   final now = DateTime.now();
+  final results = <PracticeSeedSubjectResult>[];
 
-  await db.transaction(() async {
-    for (var s = 0; s < SubjectConstants.ordered.length; s++) {
-      final slug = SubjectConstants.ordered[s].slug;
-      final subjectRate = _subjectRate(s);
-      final subjectTests = catalog.subjectTests[slug] ?? const <PracticeTest>[];
-      final take = 3 + (s % 3);
-      for (final test in subjectTests.take(take)) {
-        await _submit(
-          db,
-          subject: slug,
-          topic: null,
-          test: test,
-          accuracy: subjectRate,
-          now: now,
-        );
-      }
-
-      final topics = (catalog.topicTests[slug] ?? const {}).entries
-          .where((e) => e.value.isNotEmpty && e.value.first.questionCount >= 4)
-          .take(3)
-          .toList();
-      const topicRates = [0.38, 0.7, 0.91];
-      for (var i = 0; i < topics.length; i++) {
-        await _submit(
-          db,
-          subject: slug,
-          topic: topics[i].key,
-          test: topics[i].value.first,
-          accuracy: topicRates[i],
-          now: now,
-          plantGuessCorrect: topicRates[i] >= 0.7,
-        );
-      }
-    }
-  });
-  return true;
-}
-
-/// Turns a few existing Sure-correct answers into Educated-guess correct so
-/// every subject has an "attempt more" topic. Skips subjects that already
-/// qualify. Real new submits are left alone.
-Future<bool> backfillEducatedGuessCorrect(UserDatabase db) async {
-  var changed = false;
   await db.transaction(() async {
     for (final def in SubjectConstants.ordered) {
-      final topicRows = await db
-          .customSelect(
-            '''
-            SELECT
-              q.topic AS topic,
-              COALESCE(SUM(CASE WHEN a.confidence = 'somewhat_sure' AND a.is_correct != 0 THEN 1 ELSE 0 END), 0) AS guess_c,
-              COALESCE(SUM(CASE WHEN a.confidence = 'somewhat_sure' AND a.is_correct = 0 THEN 1 ELSE 0 END), 0) AS guess_w,
-              COALESCE(SUM(CASE WHEN a.confidence = 'very_sure' AND a.is_correct != 0 THEN 1 ELSE 0 END), 0) AS sure_c
-            FROM attempts a
-            INNER JOIN questions q ON q.uuid = a.question_uuid
-            INNER JOIN sessions s ON s.id = a.session_id
-            WHERE q.subject = ?
-              AND s.status = 'completed'
-              AND a.status IN ('correct', 'wrong')
-            GROUP BY q.topic
-            ''',
-            variables: [Variable.withString(def.slug)],
-            readsFrom: {db.sessionQuestions, db.questions, db.sessions},
-          )
-          .get();
+      final tests = [
+        ...?catalog.subjectTests[def.slug],
+      ].where((t) => t.uuids.isNotEmpty).toList()..shuffle(rng);
+      if (tests.isEmpty) continue;
 
-      final alreadyQualifies = topicRows.any((row) {
-        final guessCorrect = row.read<int>('guess_c');
-        final guessWrong = row.read<int>('guess_w');
-        final total = guessCorrect + guessWrong;
-        return total >= PracticeInsightRules.attemptMoreMinGuesses &&
-            guessCorrect * 100 >=
-                total * PracticeInsightRules.attemptMoreMinPercent;
-      });
-      if (alreadyQualifies) continue;
-
-      final picks = <({String topic, int need, int guessWrong})>[];
-      for (final row in topicRows) {
-        final topic = (row.read<String?>('topic') ?? '').trim();
-        if (topic.isEmpty) continue;
-        final guessWrong = row.read<int>('guess_w');
-        final sureCorrect = row.read<int>('sure_c');
-        final need = guessCorrectNeeded(guessWrong);
-        if (sureCorrect < need) continue;
-        picks.add((topic: topic, need: need, guessWrong: guessWrong));
+      final target =
+          kPracticeSeedMinPerSubject +
+          rng.nextInt(
+            kPracticeSeedMaxPerSubject - kPracticeSeedMinPerSubject + 1,
+          );
+      final picks = <({PracticeTest test, List<String> uuids})>[];
+      var picked = 0;
+      for (final test in tests) {
+        if (picked >= target) break;
+        final take = min(test.uuids.length, target - picked);
+        picks.add((test: test, uuids: test.uuids.take(take).toList()));
+        picked += take;
       }
-      picks.sort((a, b) => a.guessWrong.compareTo(b.guessWrong));
 
-      var planted = 0;
-      for (final pick in picks.take(2)) {
-        final updated = await db.customUpdate(
-          '''
-          UPDATE attempts
-          SET confidence = 'somewhat_sure'
-          WHERE id IN (
-            SELECT a.id
-            FROM attempts a
-            INNER JOIN questions q ON q.uuid = a.question_uuid
-            WHERE q.subject = ?
-              AND q.topic = ?
-              AND a.status = 'correct'
-              AND a.confidence = 'very_sure'
-            LIMIT ${pick.need}
-          )
-          ''',
-          variables: [
-            Variable.withString(def.slug),
-            Variable.withString(pick.topic),
-          ],
-          updates: {db.sessionQuestions},
-          updateKind: UpdateKind.update,
+      final outcomes = _evenOutcomes(picked, rng);
+      final answers = await _correctOptions(db, [
+        for (final p in picks) ...p.uuids,
+      ]);
+
+      var cursor = 0;
+      for (var i = 0; i < picks.length; i++) {
+        final pick = picks[i];
+        await _submit(
+          db,
+          subject: def.slug,
+          test: pick.test,
+          uuids: pick.uuids,
+          outcomes: outcomes.sublist(cursor, cursor + pick.uuids.length),
+          correctOptions: answers,
+          completedAt: now.subtract(Duration(minutes: 30 * (picks.length - i))),
         );
-        if (updated > 0) planted++;
+        cursor += pick.uuids.length;
       }
-      if (planted > 0) changed = true;
+      results.add(
+        PracticeSeedSubjectResult(
+          subject: def.slug,
+          answered: picked,
+          sessions: picks.length,
+        ),
+      );
     }
   });
-  return changed;
+  return results;
 }
 
-double _subjectRate(int index) {
-  const rates = [0.44, 0.66, 0.88, 0.52, 0.74, 0.41, 0.83, 0.61];
-  return rates[index % rates.length];
+/// Deletes every local session, answer, topic / trap stat and revision-queue
+/// entry. Bookmarks, highlights and the question bank stay.
+Future<void> clearPracticeData(UserDatabase db) async {
+  await db.transaction(() async {
+    await db.delete(db.questionAttemptRecords).go();
+    await db.delete(db.sessionQuestions).go();
+    await db.delete(db.sessions).go();
+    await db.delete(db.userTopicStats).go();
+    await db.delete(db.userTrapStats).go();
+    await db.delete(db.revisionQueue).go();
+  });
+}
+
+List<PracticeSeedOutcome> _evenOutcomes(int count, Random rng) {
+  const buckets = PracticeSeedOutcome.values;
+  final extra = [...buckets]..shuffle(rng);
+  final list = [
+    for (var i = 0; i < count - count % buckets.length; i++)
+      buckets[i % buckets.length],
+    ...extra.take(count % buckets.length),
+  ]..shuffle(rng);
+  return list;
+}
+
+Future<Map<String, String>> _correctOptions(
+  UserDatabase db,
+  List<String> uuids,
+) async {
+  final out = <String, String>{};
+  const chunk = 500;
+  for (var i = 0; i < uuids.length; i += chunk) {
+    final ids = uuids.sublist(i, min(i + chunk, uuids.length));
+    final rows =
+        await (db.selectOnly(db.questions)
+              ..addColumns([db.questions.uuid, db.questions.correctOption])
+              ..where(db.questions.uuid.isIn(ids)))
+            .get();
+    for (final row in rows) {
+      out[row.read(db.questions.uuid)!] = row
+          .read(db.questions.correctOption)!
+          .toLowerCase();
+    }
+  }
+  return out;
 }
 
 Future<void> _submit(
   UserDatabase db, {
   required String subject,
-  required String? topic,
   required PracticeTest test,
-  required double accuracy,
-  required DateTime now,
-  bool plantGuessCorrect = false,
+  required List<String> uuids,
+  required List<PracticeSeedOutcome> outcomes,
+  required Map<String, String> correctOptions,
+  required DateTime completedAt,
 }) async {
-  if (test.uuids.isEmpty) return;
   final sessionId = _uuid.v4();
-  var correct = 0;
-  final rows = <SessionQuestionsCompanion>[];
-  for (var i = 0; i < test.uuids.length; i++) {
-    final isCorrect = ((i * 17) % 100) < (accuracy * 100).round();
-    if (isCorrect) correct++;
-    final String confidence;
-    if (isCorrect) {
-      confidence = plantGuessCorrect && correct <= 4
-          ? 'somewhat_sure'
-          : 'very_sure';
-    } else if (plantGuessCorrect) {
-      // Keep this topic clean so Educated-guess hits stay above 70%.
-      confidence = 'very_sure';
-    } else {
-      confidence = i % 2 == 0 ? 'very_sure' : 'somewhat_sure';
-    }
-    rows.add(
-      SessionQuestionsCompanion.insert(
-        id: _uuid.v4(),
-        sessionId: sessionId,
-        questionUuid: test.uuids[i],
-        position: i + 1,
-        selectedOption: Value(isCorrect ? 'a' : 'c'),
-        isCorrect: Value(isCorrect),
-        status: Value(isCorrect ? 'correct' : 'wrong'),
-        attemptedAt: Value(now),
-        confidence: Value(confidence),
-      ),
-    );
-  }
+  final score = outcomes.where((o) => o.isCorrect).length;
   await db.sessionsDao.insertSession(
     SessionsCompanion.insert(
       id: sessionId,
-      createdAt: now,
-      completedAt: Value(now),
+      createdAt: completedAt.subtract(Duration(minutes: uuids.length)),
+      completedAt: Value(completedAt),
       subject: subject,
-      topic: Value(topic),
       mode: 'learning',
       status: 'completed',
-      questionCount: test.uuids.length,
-      score: Value(correct),
+      questionCount: uuids.length,
+      score: Value(score),
       isTimed: false,
       language: const Value('en'),
       analyticsFeatureKey: const Value('practice_demo_seed'),
       practiceTestId: Value(test.testId),
       synced: const Value(true),
-      backedUpAt: Value(now),
+      backedUpAt: Value(completedAt),
     ),
   );
-  for (final row in rows) {
-    await db.sessionQuestionsDao.insertSessionQuestion(row);
+  for (var i = 0; i < uuids.length; i++) {
+    final outcome = outcomes[i];
+    final correct = correctOptions[uuids[i]] ?? 'a';
+    final selected = outcome.isCorrect
+        ? correct
+        : _options.firstWhere((o) => o != correct);
+    await db.sessionQuestionsDao.insertSessionQuestion(
+      SessionQuestionsCompanion.insert(
+        id: _uuid.v4(),
+        sessionId: sessionId,
+        questionUuid: uuids[i],
+        position: i + 1,
+        selectedOption: Value(selected),
+        isCorrect: Value(outcome.isCorrect),
+        status: Value(outcome.isCorrect ? 'correct' : 'wrong'),
+        timeSpentSecs: const Value(45),
+        attemptedAt: Value(completedAt),
+        confidence: Value(outcome.confidence),
+      ),
+    );
   }
 }

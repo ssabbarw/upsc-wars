@@ -50,11 +50,10 @@ String _sessionResultPhase(AsyncValue<SessionResult>? v) {
   );
 }
 
-List<Widget> _resultsScrollChildren({
+/// Feature-specific cards shown above the score in the session summary.
+List<Widget> _resultsLeadingCards({
   required String sessionId,
   required SessionResult result,
-  required String displaySubject,
-  required double contentHeight,
   String? sharedTestShareId,
 }) {
   return [
@@ -78,12 +77,6 @@ List<Widget> _resultsScrollChildren({
       ),
       const SizedBox(height: AppSpacing.lg),
     ],
-    SessionSummaryCoachContent(
-      sessionId: sessionId,
-      result: result,
-      displaySubjectName: displaySubject,
-      maxHeight: contentHeight,
-    ),
   ];
 }
 
@@ -364,37 +357,23 @@ class ResultsScreen extends ConsumerWidget {
                     ),
                   ),
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final w = constraints.maxWidth <= 700
-                            ? constraints.maxWidth
-                            : 700.0;
-                        final h = constraints.maxHeight;
-                        final horizontalPad = EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          0,
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                        );
-
-                        return Align(
-                          alignment: Alignment.topCenter,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: w),
-                            child: ListView(
-                              physics: const ClampingScrollPhysics(),
-                              padding: horizontalPad,
-                              children: _resultsScrollChildren(
-                                sessionId: sessionId,
-                                result: r,
-                                displaySubject: displaySubject,
-                                contentHeight: h,
-                                sharedTestShareId: shareFirestoreId,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        0,
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                      ),
+                      child: SessionSummaryCoachContent(
+                        sessionId: sessionId,
+                        result: r,
+                        displaySubjectName: displaySubject,
+                        leading: _resultsLeadingCards(
+                          sessionId: sessionId,
+                          result: r,
+                          sharedTestShareId: shareFirestoreId,
+                        ),
+                      ),
                     ),
                   ),
                 ],

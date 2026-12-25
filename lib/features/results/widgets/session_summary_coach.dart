@@ -5,19 +5,21 @@ import '../../../core/domain/entities/session_result.dart';
 import 'session_summary_compact.dart';
 
 /// Post-test session summary (compact layout for all sessions).
+///
+/// Must be given a bounded height; the summary fits itself to it.
 class SessionSummaryCoachContent extends ConsumerWidget {
   const SessionSummaryCoachContent({
     super.key,
     required this.sessionId,
     required this.result,
     required this.displaySubjectName,
-    this.maxHeight = 600,
+    this.leading = const [],
   });
 
   final String sessionId;
   final SessionResult result;
   final String displaySubjectName;
-  final double maxHeight;
+  final List<Widget> leading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,7 +27,7 @@ class SessionSummaryCoachContent extends ConsumerWidget {
       sessionId: sessionId,
       result: result,
       displaySubjectName: displaySubjectName,
-      maxHeight: maxHeight,
+      leading: leading,
     );
   }
 }
