@@ -9,13 +9,14 @@ import '../../core/analytics/screen_flow_analytics.dart';
 import '../../core/layout/system_insets.dart';
 import '../../core/notifications/notification_prompt_policy.dart';
 import '../../core/providers/analytics_provider.dart';
+import '../../core/providers/kill_switch_provider.dart';
 import '../../core/providers/prefs_provider.dart';
 import '../../core/debug/upsc_wars_trace.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
-import 'dismissible_modal_sheet.dart';
+import '../../l10n/l10n.dart';
 
 /// Returns `true` if the user chose to open the system permission flow.
 Future<bool?> showDeferredPushPermissionSheet(
@@ -32,8 +33,8 @@ Future<bool?> showDeferredPushPermissionSheet(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      isDismissible: true,
-      enableDrag: true,
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return _DeferredPushPermissionPanel(
@@ -94,7 +95,14 @@ class _DeferredPushPermissionPanel extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final copy = NotificationPromptCopy.forSurface(surface);
+    final l10n = context.l10n;
+    final dailyWarEnabled =
+        ref.watch(dailyWarRemoteEnabledProvider).asData?.value ?? false;
+    final copy = NotificationPromptCopy.forSurface(
+      surface,
+      l10n,
+      dailyWarEnabled,
+    );
     final started = useRef(DateTime.now());
     final recorded = useRef(false);
     final analytics = ref.read(analyticsServiceProvider);
@@ -141,84 +149,71 @@ class _DeferredPushPermissionPanel extends HookConsumerWidget {
         ? AppColors.primaryDeep.withValues(alpha: 0.55)
         : AppColors.primaryLight;
 
-    return DismissOnScrimTap(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.sm,
-          0,
-          AppSpacing.sm,
-          sheetBottomPadding(context),
-        ),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Material(
-            color: sheetFill,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            clipBehavior: Clip.antiAlias,
-            child: PopScope(
-              onPopInvokedWithResult: (didPop, result) {
-                if (!didPop) return;
-                unawaited(finish(tappedEnable: result == true));
-              },
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.82,
-                ),
-                child: SingleChildScrollView(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      AppSpacing.sm,
-                      AppSpacing.xl,
-                      AppSpacing.lg,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.28,
-                              ),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                            ),
-                          ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.sm,
+        0,
+        AppSpacing.sm,
+        sheetBottomPadding(context),
+      ),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: sheetFill,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) return;
+              unawaited(finish(tappedEnable: result == true));
+            },
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+              ),
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                    AppSpacing.lg,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppSpacing.sm),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: iconWell,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
-                        const SizedBox(height: AppSpacing.xl),
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: iconWell,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            copy.bullets.isNotEmpty
-                                ? Icons.auto_awesome_rounded
-                                : Icons.notifications_rounded,
-                            size: 22,
-                            color: isDark
-                                ? AppColors.correctTextDark
-                                : AppColors.warning,
-                          ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          copy.bullets.isNotEmpty
+                              ? Icons.auto_awesome_rounded
+                              : Icons.notifications_rounded,
+                          size: 22,
+                          color: isDark
+                              ? AppColors.correctTextDark
+                              : AppColors.warning,
                         ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Text(
-                          copy.title,
-                          style: AppTextStyles.h1().copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                            letterSpacing: -0.3,
-                          ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        copy.title,
+                        style: AppTextStyles.h1().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          letterSpacing: -0.3,
                         ),
+                      ),
+                      if (copy.body.isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Text(
                           copy.body,
@@ -227,42 +222,53 @@ class _DeferredPushPermissionPanel extends HookConsumerWidget {
                             height: 1.45,
                           ),
                         ),
-                        if (copy.bullets.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          for (final item in copy.bullets)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.sm,
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 7),
-                                    child: Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Text(
-                                      item,
-                                      style: AppTextStyles.bodySm().copyWith(
-                                        color: scheme.onSurface,
-                                        height: 1.35,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      ],
+                      if (copy.bullets.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        if (copy.alsoLine.isNotEmpty) ...[
+                          Text(
+                            copy.alsoLine,
+                            style: AppTextStyles.label().copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
                             ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
                         ],
+                        for (final item in copy.bullets)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.sm,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 7),
+                                  child: Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    item,
+                                    style: AppTextStyles.body().copyWith(
+                                      color: scheme.onSurface,
+                                      height: 1.35,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ] else if (copy.alsoLine.isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Text(
                           copy.alsoLine,
@@ -271,80 +277,80 @@ class _DeferredPushPermissionPanel extends HookConsumerWidget {
                             height: 1.4,
                           ),
                         ),
-                        SizedBox(
-                          height: copy.bullets.isNotEmpty
-                              ? AppSpacing.xl
-                              : AppSpacing.xxl,
-                        ),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton(
-                            onPressed: () {
-                              upscWarsTrace(
-                                'showDeferredPushPermissionSheet: tap_enable',
-                              );
-                              ScreenFlow.logAction(
-                                ref,
-                                screenName: ScreenFlow.deferredPushPrePrompt,
-                                actionId: 'turn_on_notifications',
-                              );
-                              unawaited(close(tappedEnable: true));
-                            },
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.pill,
-                                ),
-                              ),
-                            ),
-                            child: Text(
-                              copy.cta,
-                              style: AppTextStyles.label().copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Center(
-                          child: TextButton(
-                            onPressed: () {
-                              upscWarsTrace(
-                                'showDeferredPushPermissionSheet: tap_not_now',
-                              );
-                              ScreenFlow.logAction(
-                                ref,
-                                screenName: ScreenFlow.deferredPushPrePrompt,
-                                actionId: 'not_now',
-                                actionKind: 'dismiss',
-                              );
-                              unawaited(close(tappedEnable: false));
-                            },
-                            child: Text(
-                              NotificationPromptCopy.notNow,
-                              style: AppTextStyles.label().copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Center(
-                          child: Text(
-                            NotificationPromptCopy.footer,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.caption().copyWith(
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.8,
-                              ),
-                            ),
-                          ),
-                        ),
                       ],
-                    ),
+                      SizedBox(
+                        height: copy.bullets.isNotEmpty
+                            ? AppSpacing.xl
+                            : AppSpacing.xxl,
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: () {
+                            upscWarsTrace(
+                              'showDeferredPushPermissionSheet: tap_enable',
+                            );
+                            ScreenFlow.logAction(
+                              ref,
+                              screenName: ScreenFlow.deferredPushPrePrompt,
+                              actionId: 'turn_on_notifications',
+                            );
+                            unawaited(close(tappedEnable: true));
+                          },
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            copy.cta,
+                            style: AppTextStyles.label().copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Center(
+                        child: TextButton(
+                          onPressed: () {
+                            upscWarsTrace(
+                              'showDeferredPushPermissionSheet: tap_not_now',
+                            );
+                            ScreenFlow.logAction(
+                              ref,
+                              screenName: ScreenFlow.deferredPushPrePrompt,
+                              actionId: 'not_now',
+                              actionKind: 'dismiss',
+                            );
+                            unawaited(close(tappedEnable: false));
+                          },
+                          child: Text(
+                            l10n.commonNotNow,
+                            style: AppTextStyles.label().copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Center(
+                        child: Text(
+                          l10n.pushAskFooter,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.caption().copyWith(
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

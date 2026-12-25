@@ -49,6 +49,7 @@ import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
 import 'explained_videos_screen.dart';
 import '../../../shared/widgets/prelims_countdown_card.dart';
+import '../../../shared/widgets/push_denied_banner.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../../../shared/widgets/subject_icon.dart';
 import '../widgets/activation_journey_card.dart';
@@ -444,6 +445,7 @@ class HomeScreen extends HookConsumerWidget {
                   if (isTabletLandscape) ...[
                     const SoftUpdateBanner(),
                     const DataRestoreBanner(),
+                    const PushDeniedBanner(compact: true),
                     _TabletTopRow(borderColor: borderColor),
                     const SizedBox(height: AppSpacing.lg),
                     _RightNowSection(borderColor: borderColor),
@@ -452,6 +454,7 @@ class HomeScreen extends HookConsumerWidget {
                     const SizedBox(height: AppSpacing.md),
                     const SoftUpdateBanner(),
                     const DataRestoreBanner(),
+                    const PushDeniedBanner(compact: true),
                     const DailyCaHomeCard(),
                     HomeContinueCard(borderColor: borderColor),
                     const SizedBox(height: AppSpacing.md),

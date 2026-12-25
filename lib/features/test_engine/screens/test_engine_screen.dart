@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/debug/upsc_wars_trace.dart';
+import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/analytics/analytics.dart';
@@ -1926,6 +1927,16 @@ class _QuestionArea extends HookConsumerWidget {
       final was = explanationWasVisible.value;
       explanationWasVisible.value = explanationVisible;
       if (mode != 'learning' || !explanationVisible) return null;
+      // Daily CA keeps the explanation behind Show explanation. Count it
+      // only after that tap, not when the question is merely attempted.
+      if (!isCurrentAffairs) {
+        unawaited(
+          BattleMessagingService.noteExplanationSeen(
+            questionUuid: question.uuid,
+            source: 'learning_explanation',
+          ),
+        );
+      }
       if (isCurrentAffairs) return null;
       final isInitialObservation = was == null;
       final justRevealed = was == false;
@@ -2009,6 +2020,12 @@ class _QuestionArea extends HookConsumerWidget {
                     child: FilledButton.icon(
                       onPressed: () {
                         caExplanationExpanded.value = true;
+                        unawaited(
+                          BattleMessagingService.noteExplanationSeen(
+                            questionUuid: question.uuid,
+                            source: 'learning_explanation',
+                          ),
+                        );
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           _scrollToExplanation(explanationKey);
                         });

@@ -11550,6 +11550,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All tests done'**
   String get homeTopicAllDone;
+
+  /// No description provided for @pushAskCaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t miss tomorrow\'s Current Affairs test'**
+  String get pushAskCaTitle;
+
+  /// No description provided for @pushAskAlso.
+  ///
+  /// In en, this message translates to:
+  /// **'Also don\'t miss'**
+  String get pushAskAlso;
+
+  /// No description provided for @pushAskBattleChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Battle and chat invites'**
+  String get pushAskBattleChat;
+
+  /// No description provided for @pushAskOpenChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Challenge updates'**
+  String get pushAskOpenChallenge;
+
+  /// No description provided for @pushAskDailyBattle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Battle at 9 PM'**
+  String get pushAskDailyBattle;
+
+  /// No description provided for @pushAskDailyDrill.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Drill reminder'**
+  String get pushAskDailyDrill;
+
+  /// No description provided for @pushAskCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get pushAskCta;
+
+  /// No description provided for @pushAskFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this anytime in Settings.'**
+  String get pushAskFooter;
 }
 
 class _AppLocalizationsDelegate

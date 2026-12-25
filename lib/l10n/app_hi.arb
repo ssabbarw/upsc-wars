@@ -1908,5 +1908,13 @@
   "homeSubjectAllTests": "सभी {subject} tests",
   "homeTopicNextTest": "Test {n} शुरू करें",
   "homeTopicResume": "Test {n} जारी रखें",
-  "homeTopicAllDone": "सभी tests हो गए"
+  "homeTopicAllDone": "सभी tests हो गए",
+  "pushAskCaTitle": "कल का Current Affairs test miss न करें",
+  "pushAskAlso": "ये भी miss न करें",
+  "pushAskBattleChat": "Battle और chat invites",
+  "pushAskOpenChallenge": "Open Challenge updates",
+  "pushAskDailyBattle": "रात 9 बजे Daily Battle",
+  "pushAskDailyDrill": "Daily Drill reminder",
+  "pushAskCta": "Notifications allow करें",
+  "pushAskFooter": "Settings में कभी भी बदल सकते हैं।"
 }

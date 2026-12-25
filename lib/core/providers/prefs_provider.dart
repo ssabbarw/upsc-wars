@@ -81,6 +81,15 @@ abstract final class PrefKeys {
   static const postFirstTestPushAskShownV1 =
       'post_first_test_push_ask_shown_v1';
 
+  /// How many times the Daily CA permission sheet was shown (max 2).
+  static const pushAskSheetShownCountV1 = 'push_ask_sheet_shown_count_v1';
+
+  /// Local calendar day (yyyy-MM-dd) of the last Daily CA permission sheet.
+  static const pushAskLastShownDayV1 = 'push_ask_last_shown_day_v1';
+
+  /// Unique question ids whose explanation was seen before the permission ask.
+  static const pushAskExplanationUuidsV1 = 'push_ask_explanation_uuids_v1';
+
   /// User submitted the 7-question Get Started demo (widget or intro sheet).
   static const getStartedDiagnosticAttemptedV1 =
       'get_started_diagnostic_attempted_v1';
@@ -444,6 +453,26 @@ class PrefsService {
       _p.getBool(PrefKeys.postFirstTestPushAskShownV1) ?? false;
   set postFirstTestPushAskShown(bool v) =>
       _p.setBool(PrefKeys.postFirstTestPushAskShownV1, v);
+
+  List<String> get pushAskExplanationUuids =>
+      _p.getStringList(PrefKeys.pushAskExplanationUuidsV1) ?? const [];
+  set pushAskExplanationUuids(List<String> v) =>
+      _p.setStringList(PrefKeys.pushAskExplanationUuidsV1, v);
+
+  int get pushAskSheetShownCount =>
+      _p.getInt(PrefKeys.pushAskSheetShownCountV1) ?? 0;
+  set pushAskSheetShownCount(int v) =>
+      _p.setInt(PrefKeys.pushAskSheetShownCountV1, v);
+
+  String? get pushAskLastShownDay =>
+      _p.getString(PrefKeys.pushAskLastShownDayV1);
+  set pushAskLastShownDay(String? v) {
+    if (v == null) {
+      _p.remove(PrefKeys.pushAskLastShownDayV1);
+    } else {
+      _p.setString(PrefKeys.pushAskLastShownDayV1, v);
+    }
+  }
 
   bool get getStartedDiagnosticAttempted =>
       _p.getBool(PrefKeys.getStartedDiagnosticAttemptedV1) ?? false;

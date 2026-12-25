@@ -4736,5 +4736,13 @@
   "@homeTopicResume": {
     "placeholders": {"n": {"type": "int"}}
   },
-  "homeTopicAllDone": "All tests done"
+  "homeTopicAllDone": "All tests done",
+  "pushAskCaTitle": "Don't miss tomorrow's Current Affairs test",
+  "pushAskAlso": "Also don't miss",
+  "pushAskBattleChat": "Battle and chat invites",
+  "pushAskOpenChallenge": "Open Challenge updates",
+  "pushAskDailyBattle": "Daily Battle at 9 PM",
+  "pushAskDailyDrill": "Daily Drill reminder",
+  "pushAskCta": "Allow notifications",
+  "pushAskFooter": "You can change this anytime in Settings."
 }

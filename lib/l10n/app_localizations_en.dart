@@ -7049,4 +7049,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeTopicAllDone => 'All tests done';
+
+  @override
+  String get pushAskCaTitle => 'Don\'t miss tomorrow\'s Current Affairs test';
+
+  @override
+  String get pushAskAlso => 'Also don\'t miss';
+
+  @override
+  String get pushAskBattleChat => 'Battle and chat invites';
+
+  @override
+  String get pushAskOpenChallenge => 'Open Challenge updates';
+
+  @override
+  String get pushAskDailyBattle => 'Daily Battle at 9 PM';
+
+  @override
+  String get pushAskDailyDrill => 'Daily Drill reminder';
+
+  @override
+  String get pushAskCta => 'Allow notifications';
+
+  @override
+  String get pushAskFooter => 'You can change this anytime in Settings.';
 }

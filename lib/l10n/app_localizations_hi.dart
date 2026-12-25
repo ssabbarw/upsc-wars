@@ -6949,4 +6949,28 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get homeTopicAllDone => 'सभी tests हो गए';
+
+  @override
+  String get pushAskCaTitle => 'कल का Current Affairs test miss न करें';
+
+  @override
+  String get pushAskAlso => 'ये भी miss न करें';
+
+  @override
+  String get pushAskBattleChat => 'Battle और chat invites';
+
+  @override
+  String get pushAskOpenChallenge => 'Open Challenge updates';
+
+  @override
+  String get pushAskDailyBattle => 'रात 9 बजे Daily Battle';
+
+  @override
+  String get pushAskDailyDrill => 'Daily Drill reminder';
+
+  @override
+  String get pushAskCta => 'Notifications allow करें';
+
+  @override
+  String get pushAskFooter => 'Settings में कभी भी बदल सकते हैं।';
 }

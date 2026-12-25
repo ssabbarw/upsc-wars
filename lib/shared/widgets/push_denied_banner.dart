@@ -36,7 +36,7 @@ final pushDeniedBannerVisibleProvider = FutureProvider.autoDispose<bool>((
   return BattleMessagingService.shouldShowPushDeniedBanner();
 });
 
-/// Home / community nudge when OS push permission was denied.
+/// Home / community nudge after an OS deny, or after both sheet tries.
 ///
 /// [compact] is the one-line home strip. The default is the original card.
 ///

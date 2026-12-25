@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:upsc_wars/core/analytics/activation_milestones.dart';
+import 'package:upsc_wars/core/services/battle_messaging_service.dart';
 import 'package:upsc_wars/core/constants/question_source_constants.dart';
 import 'package:upsc_wars/core/domain/entities/answer_confidence.dart';
 import 'package:upsc_wars/core/domain/entities/test_question.dart';
@@ -417,6 +418,16 @@ class SessionReviewScreen extends HookConsumerWidget {
                 .length;
             final isBookmarked = bookmarks.value[q.uuid] ?? false;
             final isQueued = queue.value[q.uuid] ?? false;
+
+            useEffect(() {
+              unawaited(
+                BattleMessagingService.noteExplanationSeen(
+                  questionUuid: q.uuid,
+                  source: 'session_review_explanation',
+                ),
+              );
+              return null;
+            }, [q.uuid]);
 
             useEffect(() {
               if (shareCoachRequested.value) return null;

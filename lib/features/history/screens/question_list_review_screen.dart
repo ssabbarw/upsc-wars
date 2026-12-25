@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:upsc_wars/core/domain/entities/test_question.dart';
+import 'package:upsc_wars/core/services/battle_messaging_service.dart';
 import 'package:upsc_wars/core/providers/app_language_helpers.dart';
 import 'package:upsc_wars/core/providers/catalog_providers.dart';
 import 'package:upsc_wars/core/providers/user_database_provider.dart';
@@ -75,6 +76,15 @@ class QuestionListReviewScreen extends HookConsumerWidget {
     }, [questions]);
 
     final q = questions[index.value.clamp(0, questions.length - 1)];
+    useEffect(() {
+      unawaited(
+        BattleMessagingService.noteExplanationSeen(
+          questionUuid: q.uuid,
+          source: 'question_list_review_explanation',
+        ),
+      );
+      return null;
+    }, [q.uuid]);
     final total = questions.length;
     final current = index.value.clamp(0, questions.length - 1) + 1;
     final isBookmarked = bookmarks.value[q.uuid] ?? false;

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 /// Where the notification-permission sheet is being considered.
 enum NotificationPromptSurface { dailyWar, dailyCa, community, generic }
 
@@ -21,10 +23,12 @@ class NotificationPromptCopy {
   final String cta;
   final List<String> bullets;
 
-  static const notNow = 'Not now';
-  static const footer = 'You can change this anytime in Settings.';
-
-  static NotificationPromptCopy forSurface(NotificationPromptSurface surface) {
+  static NotificationPromptCopy forSurface(
+    NotificationPromptSurface surface, [
+    AppLocalizations? l10n,
+    bool dailyWarEnabled = false,
+  ]) {
+    final strings = l10n ?? appL10n;
     return switch (surface) {
       NotificationPromptSurface.dailyWar => const NotificationPromptCopy(
         title: 'Get pinged before tonight’s Daily Battle',
@@ -34,13 +38,19 @@ class NotificationPromptCopy {
             'You’ll also get Daily CA, Daily Drill, and community invites.',
         cta: 'Turn on reminders',
       ),
-      NotificationPromptSurface.dailyCa => const NotificationPromptCopy(
-        title: 'Get pinged when today’s CA is live',
-        body:
-            'A morning nudge when the Daily Current Affairs paper is ready — so you don’t miss yesterday’s news.',
-        alsoLine:
-            'You’ll also get Daily Drill reminders, CA Shots, and community invites.',
-        cta: 'Turn on reminders',
+      NotificationPromptSurface.dailyCa => NotificationPromptCopy(
+        title: strings.pushAskCaTitle,
+        body: '',
+        alsoLine: strings.pushAskAlso,
+        bullets: [
+          strings.pushAskBattleChat,
+          strings.pushAskOpenChallenge,
+          if (dailyWarEnabled)
+            strings.pushAskDailyBattle
+          else
+            strings.pushAskDailyDrill,
+        ],
+        cta: strings.pushAskCta,
       ),
       NotificationPromptSurface.community => const NotificationPromptCopy(
         title: 'Get pinged for battles and replies',
@@ -66,6 +76,12 @@ abstract final class NotificationPromptPolicy {
   static const automaticCooldown = Duration(hours: 24);
   static const screenSettleDelay = Duration(milliseconds: 800);
 
+  /// Ask after the user has opened this many distinct explanations.
+  static const explanationsBeforeAsk = 3;
+
+  /// Let the explanation land before the permission sheet.
+  static const explanationSettleDelay = Duration(milliseconds: 900);
+
   /// Frequency gate for automatic education-sheet shows.
   static bool shouldShowAutomatic({
     required int automaticShownCount,
@@ -78,5 +94,43 @@ abstract final class NotificationPromptPolicy {
       return false;
     }
     return true;
+  }
+
+  /// Sheet shows already offered on this install, including older one-shot flags.
+  static int campaignShownCount({
+    required int storedCount,
+    required bool explanationAskShown,
+    required bool returnVisitAskShown,
+  }) {
+    if (storedCount > 0) return storedCount;
+    if (explanationAskShown || returnVisitAskShown) return 1;
+    return 0;
+  }
+
+  /// First sheet is the third explanation, or a later-day Home fallback.
+  /// The second sheet waits until a later calendar day after **Not now**.
+  static bool shouldOfferHomeCampaignSheet({
+    required int shownCount,
+    required String? lastShownDay,
+    required String today,
+    required String? firstHomeDay,
+  }) {
+    if (shownCount >= maxAutomaticShows) return false;
+    if (shownCount <= 0) {
+      return firstHomeDay != null && firstHomeDay != today;
+    }
+    if (lastShownDay == null || lastShownDay == today) return false;
+    return true;
+  }
+
+  /// Quiet reminder after a real OS deny, or after both sheet tries.
+  static bool shouldShowPermissionReminder({
+    required bool notificationsEnabled,
+    required bool osDenied,
+    required int campaignShownCount,
+  }) {
+    if (notificationsEnabled) return false;
+    if (osDenied) return true;
+    return campaignShownCount >= maxAutomaticShows;
   }
 }
