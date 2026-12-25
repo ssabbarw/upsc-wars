@@ -674,6 +674,54 @@ AnalyticsEventMapping mapAnalyticsEvent(AnalyticsEvent event) {
           ),
         ],
       );
+    case CaExplanationPromptShownEvent(
+      :final featureKey,
+      :final questionIndex,
+      :final questionCount,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('ca_explanation_prompt_shown', {
+            'feature_key': featureKey,
+            'question_index': questionIndex,
+            'question_count': questionCount,
+          }),
+        ],
+        userProperties: const {'ca_explanation_prompt_seen': 'yes'},
+      );
+    case CaExplanationOpenedEvent(
+      :final featureKey,
+      :final questionIndex,
+      :final questionCount,
+      :final dwellMs,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('ca_explanation_opened', {
+            'feature_key': featureKey,
+            'question_index': questionIndex,
+            'question_count': questionCount,
+            'dwell_ms': dwellMs,
+          }),
+        ],
+        userProperties: const {'ca_explanation_opened': 'yes'},
+      );
+    case CaExplanationSkippedEvent(
+      :final featureKey,
+      :final questionIndex,
+      :final questionCount,
+      :final dwellMs,
+    ):
+      return AnalyticsEventMapping(
+        events: [
+          AnalyticsMappedEvent('ca_explanation_skipped', {
+            'feature_key': featureKey,
+            'question_index': questionIndex,
+            'question_count': questionCount,
+            'dwell_ms': dwellMs,
+          }),
+        ],
+      );
     case CaShotHubOpenedEvent(:final shotCount, :final doneCount):
       return AnalyticsEventMapping(
         events: [

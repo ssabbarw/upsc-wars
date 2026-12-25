@@ -12,6 +12,7 @@ import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
+import '../../../core/providers/analytics_provider.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
 import '../../../core/analytics/session_analytics_derive.dart';
 import '../../../core/constants/pyq_constants.dart';
@@ -47,6 +48,7 @@ import '../../push_spot_test/push_spot_test_constants.dart';
 import '../providers/test_session_provider.dart';
 import '../providers/test_session_state.dart';
 import '../widgets/exam_option_confidence_strip.dart';
+import '../widgets/explanation_blink_button.dart';
 import '../widgets/test_engine_question_shimmer.dart';
 import '../../../l10n/l10n.dart';
 
@@ -1893,6 +1895,8 @@ class _QuestionArea extends HookConsumerWidget {
           s.analyticsFeatureKey,
           v.pendingSelectedOption,
           v.confidencePromptVisible,
+          v.currentIndex,
+          s.questions.length,
         );
       }),
     );
@@ -1907,6 +1911,8 @@ class _QuestionArea extends HookConsumerWidget {
       featureKey,
       pendingOption,
       askingConfidence,
+      currentIndex,
+      questionCount,
     ) = snap;
     final isDemoDiagnostic =
         featureKey == CreateGetStartedSessionUseCase.analyticsKey;
@@ -1921,6 +1927,10 @@ class _QuestionArea extends HookConsumerWidget {
       caExplanationExpanded.value = false;
       return null;
     }, [question.uuid]);
+    final caPromptShownUuids = useRef(<String>{});
+    final caExplanationOpenedUuids = useRef(<String>{});
+    final caSkipLoggedUuids = useRef(<String>{});
+    final caPromptShownAtByUuid = useRef(<String, DateTime>{});
     final explanationKey = useMemoized(GlobalKey.new);
     final caExplanationPromptKey = useMemoized(GlobalKey.new);
     final explanationWasVisible = useRef<bool?>(null);
@@ -2034,6 +2044,29 @@ class _QuestionArea extends HookConsumerWidget {
 
     void revealCaExplanation() {
       caExplanationExpanded.value = true;
+      if (caExplanationOpenedUuids.value.add(question.uuid)) {
+        final shownAt = caPromptShownAtByUuid.value[question.uuid];
+        final dwellMs = shownAt == null
+            ? 0
+            : DateTime.now().difference(shownAt).inMilliseconds;
+        unawaited(
+          Analytics.track(
+            ref,
+            CaExplanationOpenedEvent(
+              featureKey: featureKey ?? 'current_affairs',
+              questionIndex: currentIndex + 1,
+              questionCount: questionCount,
+              dwellMs: dwellMs,
+            ),
+          ),
+        );
+        unawaited(
+          logActivationMilestoneOnce(
+            ref,
+            ActivationMilestones.firstCaExplanationOpened,
+          ),
+        );
+      }
       unawaited(
         BattleMessagingService.noteExplanationSeen(
           questionUuid: question.uuid,
@@ -2044,6 +2077,49 @@ class _QuestionArea extends HookConsumerWidget {
         _scrollToExplanation(explanationKey);
       });
     }
+
+    useEffect(() {
+      if (!showCaExplanationCta) return null;
+      if (!caPromptShownUuids.value.add(question.uuid)) return null;
+      caPromptShownAtByUuid.value[question.uuid] = DateTime.now();
+      unawaited(
+        Analytics.track(
+          ref,
+          CaExplanationPromptShownEvent(
+            featureKey: featureKey ?? 'current_affairs',
+            questionIndex: currentIndex + 1,
+            questionCount: questionCount,
+          ),
+        ),
+      );
+      return null;
+    }, [showCaExplanationCta, question.uuid]);
+
+    useEffect(() {
+      if (mode != 'learning' || !isCurrentAffairs) return null;
+      final uuid = question.uuid;
+      final index = currentIndex;
+      final analytics = ref.read(analyticsServiceProvider);
+      return () {
+        if (!caPromptShownUuids.value.contains(uuid)) return;
+        if (caExplanationOpenedUuids.value.contains(uuid)) return;
+        if (!caSkipLoggedUuids.value.add(uuid)) return;
+        final shownAt = caPromptShownAtByUuid.value[uuid];
+        final dwellMs = shownAt == null
+            ? 0
+            : DateTime.now().difference(shownAt).inMilliseconds;
+        unawaited(
+          analytics.track(
+            CaExplanationSkippedEvent(
+              featureKey: featureKey ?? 'current_affairs',
+              questionIndex: index + 1,
+              questionCount: questionCount,
+              dwellMs: dwellMs,
+            ),
+          ),
+        );
+      };
+    }, [question.uuid, mode, isCurrentAffairs]);
 
     final explanationBlock = mode == 'learning'
         ? AnimatedSwitcher(
@@ -2522,7 +2598,8 @@ class _ShortStemOptionPad extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xs),
           KeyedSubtree(
             key: caExplanationPromptKey,
-            child: _CaShowExplanationFlashButton(
+            child: ExplanationBlinkButton(
+              label: context.l10n.testShowExplanation,
               onPressed: onShowCaExplanation!,
             ),
           ),
@@ -2773,52 +2850,14 @@ class _OptionRow extends HookConsumerWidget {
                 ),
                 KeyedSubtree(
                   key: caExplanationPromptKey,
-                  child: _CaShowExplanationFlashButton(
+                  child: ExplanationBlinkButton(
+                    label: context.l10n.testShowExplanation,
                     onPressed: onShowCaExplanation!,
                   ),
                 ),
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CaShowExplanationFlashButton extends HookWidget {
-  const _CaShowExplanationFlashButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final blinkController = useAnimationController(
-      duration: const Duration(milliseconds: 420),
-    );
-    useEffect(() {
-      blinkController.repeat(reverse: true);
-      return null;
-    }, [blinkController]);
-    final blinkOpacity = useMemoized(
-      () => Tween<double>(begin: 0.2, end: 1.0).animate(
-        CurvedAnimation(parent: blinkController, curve: Curves.easeInOut),
-      ),
-      [blinkController],
-    );
-
-    return FadeTransition(
-      opacity: blinkOpacity,
-      child: SizedBox(
-        width: double.infinity,
-        child: TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            foregroundColor: scheme.onSurfaceVariant,
-          ),
-          child: Text(context.l10n.testShowExplanation),
         ),
       ),
     );

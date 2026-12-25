@@ -72,6 +72,9 @@ abstract final class ActivationMilestones {
 
   /// First time the app was opened or resumed after the demo was completed.
   static const firstReturnAfterDemo = 'first_return_after_demo';
+
+  /// First time the user opened a gated Current Affairs explanation.
+  static const firstCaExplanationOpened = 'first_ca_explanation_opened';
 }
 
 /// Sets [PrefsService.homeActivationComplete] when Sure/Educated is logged.

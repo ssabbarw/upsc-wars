@@ -973,6 +973,73 @@ final class DailyCaSubmittedEvent extends AnalyticsEvent {
   final double score;
 }
 
+/// **The flashing Show explanation control appeared** on a Current Affairs
+/// learning question after the user answered.
+///
+/// Pair with [CaExplanationOpenedEvent] for discovery: saw the control →
+/// tapped it. [featureKey] is the session analytics key
+/// (`daily_current_affairs`, `daily_current_affairs_revise`,
+/// `subject_current_affairs`, …).
+///
+/// **GA4:** `ca_explanation_prompt_shown` with `feature_key`,
+/// `question_index` (1-based), `question_count`.
+/// Also sets user property `ca_explanation_prompt_seen` = `yes`.
+final class CaExplanationPromptShownEvent extends AnalyticsEvent {
+  const CaExplanationPromptShownEvent({
+    required this.featureKey,
+    required this.questionIndex,
+    required this.questionCount,
+  });
+
+  final String featureKey;
+  final int questionIndex;
+  final int questionCount;
+}
+
+/// **User tapped Show explanation** on a Current Affairs learning question.
+///
+/// This is the discovery action for the gated CA explanation. [dwellMs] is
+/// time from the prompt appearing to the tap.
+///
+/// **GA4:** `ca_explanation_opened` with `feature_key`, `question_index`
+/// (1-based), `question_count`, `dwell_ms`.
+/// Also sets user property `ca_explanation_opened` = `yes`.
+final class CaExplanationOpenedEvent extends AnalyticsEvent {
+  const CaExplanationOpenedEvent({
+    required this.featureKey,
+    required this.questionIndex,
+    required this.questionCount,
+    required this.dwellMs,
+  });
+
+  final String featureKey;
+  final int questionIndex;
+  final int questionCount;
+  final int dwellMs;
+}
+
+/// **User left a Current Affairs question without opening the explanation**
+/// after the Show explanation prompt had appeared.
+///
+/// Pair with [CaExplanationPromptShownEvent] to measure missed discovery.
+/// [dwellMs] is time from the prompt appearing until they left the question.
+///
+/// **GA4:** `ca_explanation_skipped` with `feature_key`, `question_index`
+/// (1-based), `question_count`, `dwell_ms`.
+final class CaExplanationSkippedEvent extends AnalyticsEvent {
+  const CaExplanationSkippedEvent({
+    required this.featureKey,
+    required this.questionIndex,
+    required this.questionCount,
+    required this.dwellMs,
+  });
+
+  final String featureKey;
+  final int questionIndex;
+  final int questionCount;
+  final int dwellMs;
+}
+
 // ── CA Shots (FOMO Pulse) ────────────────────────────────────────────────────
 
 /// **User opened the CA Shots list** (`/ca-shot` history hub).

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/constants/question_source_constants.dart';
@@ -12,6 +11,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../providers/test_session_provider.dart';
+import 'explanation_blink_button.dart';
 
 /// Optional confidence toggles under the selected option after the attempt is
 /// scored (exam immediately, learning once the explanation is shown). Tap a tier
@@ -155,7 +155,7 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
 
 /// Learning: confidence asked under the picked option before the answer is
 /// shown. A tier saves the pick with that confidence and reveals the answer.
-class PendingConfidenceStrip extends HookConsumerWidget {
+class PendingConfidenceStrip extends ConsumerWidget {
   const PendingConfidenceStrip({super.key, required this.sessionId});
 
   final String sessionId;
@@ -164,19 +164,6 @@ class PendingConfidenceStrip extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final blinkController = useAnimationController(
-      duration: const Duration(milliseconds: 420),
-    );
-    useEffect(() {
-      blinkController.repeat(reverse: true);
-      return null;
-    }, [blinkController]);
-    final blinkOpacity = useMemoized(
-      () => Tween<double>(begin: 0.2, end: 1.0).animate(
-        CurvedAnimation(parent: blinkController, curve: Curves.easeInOut),
-      ),
-      [blinkController],
-    );
 
     void pick(String tier) {
       ref
@@ -251,21 +238,11 @@ class PendingConfidenceStrip extends HookConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          FadeTransition(
-            opacity: blinkOpacity,
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => ref
-                    .read(testSessionProvider(sessionId).notifier)
-                    .commitPendingOption(),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: scheme.onSurfaceVariant,
-                ),
-                child: const Text('Skip & show explanation'),
-              ),
-            ),
+          ExplanationBlinkButton(
+            label: 'Skip & show explanation',
+            onPressed: () => ref
+                .read(testSessionProvider(sessionId).notifier)
+                .commitPendingOption(),
           ),
         ],
       ),

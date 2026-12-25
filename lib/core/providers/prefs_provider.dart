@@ -103,6 +103,9 @@ abstract final class PrefKeys {
   /// Demo Q1 sheet: verdict + read the explanation (once).
   static const demoExplanationCoachSeenV1 = 'demo_explanation_coach_seen_v1';
 
+  /// User tapped the blinking Show explanation control at least once.
+  static const explanationBlinkLearnedV1 = 'explanation_blink_learned_v1';
+
   /// Demo results overlay: review mistakes vs review all.
   static const demoResultsReviewCoachSeenV1 =
       'demo_results_review_coach_seen_v1';
@@ -493,6 +496,11 @@ class PrefsService {
       _p.getBool(PrefKeys.demoExplanationCoachSeenV1) ?? false;
   set demoExplanationCoachSeen(bool v) =>
       _p.setBool(PrefKeys.demoExplanationCoachSeenV1, v);
+
+  bool get explanationBlinkLearned =>
+      _p.getBool(PrefKeys.explanationBlinkLearnedV1) ?? false;
+  set explanationBlinkLearned(bool v) =>
+      _p.setBool(PrefKeys.explanationBlinkLearnedV1, v);
 
   bool get demoResultsReviewCoachSeen =>
       _p.getBool(PrefKeys.demoResultsReviewCoachSeenV1) ?? false;
