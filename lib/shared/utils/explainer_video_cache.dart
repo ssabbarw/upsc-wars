@@ -78,6 +78,26 @@ abstract final class ExplainerVideoCache {
     });
   }
 
+  /// Starts [prewarm] if needed and waits until the player is initialized.
+  ///
+  /// Times out so a slow network cannot block onboarding or Home forever.
+  static Future<void> waitUntilWarm(
+    String? url, {
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    if (kIsWeb || url == null || url.isEmpty) return;
+    try {
+      await () async {
+        await prewarm(url);
+        final init = _warmInit;
+        if (_warmUrl != url || init == null) return;
+        await init;
+      }().timeout(timeout);
+    } on Object {
+      // The sheet can still initialize on open.
+    }
+  }
+
   /// Transfers ownership of a pre-warmed controller for [url] to the caller,
   /// along with its initialization future (already completed if warm).
   static ({VideoPlayerController controller, Future<void> init})? takePrewarmed(

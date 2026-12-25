@@ -165,6 +165,11 @@ class HomeScreen extends HookConsumerWidget {
             context.mounted) {
           final payload = await ref.read(homePageVideoVisibleProvider.future);
           if (payload != null && context.mounted) {
+            final url = payload.primaryVideo.effectiveStreamUrl(
+              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+            );
+            await ExplainerVideoCache.waitUntilWarm(url);
+            if (!context.mounted) return;
             _explainerSheetShownThisLaunch = true;
             final watched = await showUnderstandUpscWarsSheet(
               context,

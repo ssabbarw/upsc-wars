@@ -17,6 +17,7 @@ import '../../../shared/utils/explainer_video_cache.dart';
 import '../../home/domain/demo_session_warmup.dart';
 import '../../mini_games/shared/revision_games_theme.dart';
 import '../widgets/onboarding_language_gate.dart';
+import '../widgets/onboarding_load_screen.dart';
 import '../widgets/onboarding_question_depth_page.dart';
 import '../widgets/onboarding_scale.dart';
 import '../widgets/onboarding_thesis_page.dart';
@@ -38,36 +39,96 @@ class OnboardingFlowScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final languageReady = useState(false);
+    final loadingAfterLanguage = useState(false);
+    final isHindi = useState(false);
+
+    if (loadingAfterLanguage.value) {
+      return _OnboardingPostLanguageLoader(
+        isHindi: isHindi.value,
+        onVideoFlow: () async {
+          final prefs = await ref.read(prefsServiceProvider.future);
+          prefs.patternInterruptOnboardingSeen = true;
+          prefs.postOnboardingHomeStepPending = true;
+          ref.invalidate(prefsServiceProvider);
+          if (!context.mounted) return;
+          context.go('/');
+        },
+        onFullOnboarding: () {
+          if (context.mounted) {
+            loadingAfterLanguage.value = false;
+            languageReady.value = true;
+          }
+        },
+      );
+    }
+
     if (!languageReady.value) {
       return OnboardingLanguageGate(
         onChosen: () => unawaited(() async {
-          final videoPayload = await ref.read(
-            homePageVideoPayloadProvider.future,
-          );
-          if (videoPayload != null) {
-            unawaited(
-              logActivationMilestoneOnce(
-                ref,
-                ActivationMilestones.onboardingFlowCompleted,
-              ),
-            );
-            final prefs = await ref.read(prefsServiceProvider.future);
-            final url = videoPayload.primaryVideo.effectiveStreamUrl(
-              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-            );
-            unawaited(ExplainerVideoCache.prewarm(url));
-            prefs.patternInterruptOnboardingSeen = true;
-            prefs.postOnboardingHomeStepPending = true;
-            ref.invalidate(prefsServiceProvider);
-            if (!context.mounted) return;
-            context.go('/');
-            return;
-          }
-          if (context.mounted) languageReady.value = true;
+          final prefs = await ref.read(prefsServiceProvider.future);
+          isHindi.value = normalizeAppLanguage(prefs.language) == 'hi';
+          loadingAfterLanguage.value = true;
         }()),
       );
     }
     return const _OnboardingPagesScreen();
+  }
+}
+
+/// Shows the loader for 1.5s while the video and demo session start loading.
+class _OnboardingPostLanguageLoader extends HookConsumerWidget {
+  const _OnboardingPostLanguageLoader({
+    required this.isHindi,
+    required this.onVideoFlow,
+    required this.onFullOnboarding,
+  });
+
+  final bool isHindi;
+  final Future<void> Function() onVideoFlow;
+  final VoidCallback onFullOnboarding;
+
+  static const _minVisible = Duration(milliseconds: 1500);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    useEffect(() {
+      unawaited(() async {
+        final started = DateTime.now();
+        final container = ProviderScope.containerOf(context, listen: false);
+        DemoSessionWarmup.start(() => DemoSessionWarmup.loadSession(container));
+
+        final videoPayload = await ref.read(
+          homePageVideoPayloadProvider.future,
+        );
+        if (videoPayload != null) {
+          unawaited(
+            logActivationMilestoneOnce(
+              ref,
+              ActivationMilestones.onboardingFlowCompleted,
+            ),
+          );
+          final prefs = await ref.read(prefsServiceProvider.future);
+          final url = videoPayload.primaryVideo.effectiveStreamUrl(
+            isHindi: normalizeAppLanguage(prefs.language) == 'hi',
+          );
+          unawaited(ExplainerVideoCache.prewarm(url));
+        }
+
+        final elapsed = DateTime.now().difference(started);
+        if (elapsed < _minVisible) {
+          await Future<void>.delayed(_minVisible - elapsed);
+        }
+        if (!context.mounted) return;
+        if (videoPayload != null) {
+          await onVideoFlow();
+        } else {
+          onFullOnboarding();
+        }
+      }());
+      return null;
+    }, const []);
+
+    return OnboardingLoadScreen(isHindi: isHindi);
   }
 }
 
@@ -163,68 +224,68 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
                   bottom + onb(context, 10),
                 ),
                 child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TopChrome(
-                  index: page.value,
-                  count: _pageCount,
-                  showSkip: showSkip,
-                  onSkip: () {
-                    unawaited(completeFlow(actionId: 'onboarding_skipped'));
-                  },
-                ),
-                SizedBox(height: onb(context, 14)),
-                Expanded(
-                  child: PageView(
-                    controller: pageController,
-                    physics: const BouncingScrollPhysics(),
-                    onPageChanged: (i) {
-                      final from = page.value;
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopChrome(
+                      index: page.value,
+                      count: _pageCount,
+                      showSkip: showSkip,
+                      onSkip: () {
+                        unawaited(completeFlow(actionId: 'onboarding_skipped'));
+                      },
+                    ),
+                    SizedBox(height: onb(context, 14)),
+                    Expanded(
+                      child: PageView(
+                        controller: pageController,
+                        physics: const BouncingScrollPhysics(),
+                        onPageChanged: (i) {
+                          final from = page.value;
 
-                      final ms = DateTime.now()
-                          .difference(pageEnteredAt.value)
-                          .inMilliseconds;
-                      if (ms >= 0) {
-                        unawaited(
-                          Analytics.track(
-                            ref,
-                            OnboardingStepDurationEvent(
-                              step: _onboardingStepIdForIndex(from),
-                              durationMs: ms,
-                            ),
+                          final ms = DateTime.now()
+                              .difference(pageEnteredAt.value)
+                              .inMilliseconds;
+                          if (ms >= 0) {
+                            unawaited(
+                              Analytics.track(
+                                ref,
+                                OnboardingStepDurationEvent(
+                                  step: _onboardingStepIdForIndex(from),
+                                  durationMs: ms,
+                                ),
+                              ),
+                            );
+                          }
+                          pageEnteredAt.value = DateTime.now();
+                          page.value = i;
+                          lastPageIndex.value = i;
+                          if (i > highestPageIndex.value) {
+                            highestPageIndex.value = i;
+                          }
+                        },
+                        children: [
+                          OnboardingThesisPage(
+                            onContinue: () {
+                              ScreenFlow.logAction(
+                                ref,
+                                screenName: ScreenFlow.onboarding,
+                                actionId: 'thesis_continued',
+                              );
+                              goToPage(1);
+                            },
                           ),
-                        );
-                      }
-                      pageEnteredAt.value = DateTime.now();
-                      page.value = i;
-                      lastPageIndex.value = i;
-                      if (i > highestPageIndex.value) {
-                        highestPageIndex.value = i;
-                      }
-                    },
-                    children: [
-                      OnboardingThesisPage(
-                        onContinue: () {
-                          ScreenFlow.logAction(
-                            ref,
-                            screenName: ScreenFlow.onboarding,
-                            actionId: 'thesis_continued',
-                          );
-                          goToPage(1);
-                        },
+                          OnboardingQuestionDepthPage(
+                            onContinue: () {
+                              unawaited(
+                                completeFlow(actionId: 'depth_get_started'),
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                      OnboardingQuestionDepthPage(
-                        onContinue: () {
-                          unawaited(
-                            completeFlow(actionId: 'depth_get_started'),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
               ),
             ),
           ),
