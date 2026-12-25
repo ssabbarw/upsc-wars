@@ -2,7 +2,7 @@ name: upsc_wars
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 2053.0.0+2053
+version: 2054.0.0+2054
 
 environment:
   sdk: ^3.11.3
