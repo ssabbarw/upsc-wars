@@ -44,6 +44,24 @@ void main() {
       expect(NotificationPromptPolicy.explanationsBeforeAsk, 3);
     });
 
+    test('automatic asks wait until the demo test is submitted', () {
+      expect(
+        NotificationPromptPolicy.canOfferAutomaticAsk(demoSubmitted: false),
+        isFalse,
+      );
+      expect(
+        NotificationPromptPolicy.canOfferAutomaticAsk(demoSubmitted: true),
+        isTrue,
+      );
+      expect(
+        NotificationPromptPolicy.canOfferAutomaticAsk(
+          demoSubmitted: false,
+          firstTestDone: true,
+        ),
+        isTrue,
+      );
+    });
+
     test('allows a second show after cooldown', () {
       expect(
         NotificationPromptPolicy.shouldShowAutomatic(

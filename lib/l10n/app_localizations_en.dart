@@ -943,7 +943,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testNotThisTime => 'Not this time';
 
   @override
-  String get demoFeedbackCorrectTitle => 'Shabash — that\'s correct';
+  String get demoFeedbackCorrectTitle => 'Bravo! — that\'s correct';
 
   @override
   String get demoFeedbackWrongTitle => 'That was wrong';
@@ -960,20 +960,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testShowExplanation => 'Show explanation';
 
   @override
+  String get testConfidenceToSeeExplanation =>
+      'To see explanation, choose how sure you are.';
+
+  @override
+  String get testSkipAndShowExplanation => 'Skip & show explanation';
+
+  @override
+  String get testScrollBelowForExplanation =>
+      'Scroll below to see the explanation.';
+
+  @override
   String get testTimeOver => 'Time over';
 
   @override
   String get testViewExplanation => 'View explanation';
-
-  @override
-  String get testConfidenceIntroTitle =>
-      'From now on, let\'s also check how sure you are.';
-
-  @override
-  String get testConfidenceWhy => 'Why? ';
-
-  @override
-  String get testConfidenceWhyBody => 'To catch your confident mistakes.';
 
   @override
   String get testHowSure => 'How sure are you?';

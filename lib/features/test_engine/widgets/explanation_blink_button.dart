@@ -6,26 +6,54 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/providers/prefs_provider.dart';
 
-/// Text button that draws attention with a staged blink until the user taps it
-/// once and sees the explanation. After that, later appearances stay still.
-class ExplanationBlinkButton extends HookConsumerWidget {
-  const ExplanationBlinkButton({
+enum ExplanationBlinkTarget { showExplanation, confidenceHint }
+
+/// Shared staged blink used by Show explanation and the confidence hint.
+/// Each control blinks until the user has learned that control once.
+class ExplanationBlink extends HookConsumerWidget {
+  const ExplanationBlink({
     super.key,
-    required this.label,
-    required this.onPressed,
+    required this.child,
+    this.target = ExplanationBlinkTarget.showExplanation,
   });
 
-  final String label;
-  final VoidCallback onPressed;
+  final Widget child;
+  final ExplanationBlinkTarget target;
 
   static const _blinkDuration = Duration(milliseconds: 420);
   static const _pause = Duration(seconds: 2);
 
+  static void markLearned(
+    WidgetRef ref, {
+    ExplanationBlinkTarget target = ExplanationBlinkTarget.showExplanation,
+  }) {
+    final current = ref.read(prefsServiceProvider).value;
+    if (current == null) return;
+    switch (target) {
+      case ExplanationBlinkTarget.showExplanation:
+        if (!current.explanationBlinkLearned) {
+          current.explanationBlinkLearned = true;
+          ref.invalidate(prefsServiceProvider);
+        }
+      case ExplanationBlinkTarget.confidenceHint:
+        if (!current.confidenceHintBlinkLearned) {
+          current.confidenceHintBlinkLearned = true;
+          ref.invalidate(prefsServiceProvider);
+        }
+    }
+  }
+
+  bool _isLearned(PrefsService prefs) {
+    return switch (target) {
+      ExplanationBlinkTarget.showExplanation => prefs.explanationBlinkLearned,
+      ExplanationBlinkTarget.confidenceHint => prefs.confidenceHintBlinkLearned,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final prefs = ref.watch(prefsServiceProvider).value;
-    final shouldBlink = prefs != null && !prefs.explanationBlinkLearned;
+    final shouldBlink = prefs != null && !_isLearned(prefs);
     final blinkController = useAnimationController(
       duration: _blinkDuration,
       initialValue: 1,
@@ -76,28 +104,44 @@ class ExplanationBlinkButton extends HookConsumerWidget {
       };
     }, [shouldBlink, blinkController]);
 
+    if (!shouldBlink) return child;
+    return FadeTransition(opacity: blinkOpacity, child: child);
+  }
+}
+
+/// Text button that draws attention with a staged blink until the user taps it
+/// once and sees the explanation. After that, later appearances stay still.
+class ExplanationBlinkButton extends HookConsumerWidget {
+  const ExplanationBlinkButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+
     void handlePressed() {
-      final current = ref.read(prefsServiceProvider).value;
-      if (current != null && !current.explanationBlinkLearned) {
-        current.explanationBlinkLearned = true;
-        ref.invalidate(prefsServiceProvider);
-      }
+      ExplanationBlink.markLearned(ref);
       onPressed();
     }
 
-    final button = SizedBox(
-      width: double.infinity,
-      child: TextButton(
-        onPressed: handlePressed,
-        style: TextButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          foregroundColor: scheme.onSurfaceVariant,
+    return ExplanationBlink(
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          onPressed: handlePressed,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            foregroundColor: scheme.onSurfaceVariant,
+          ),
+          child: Text(label),
         ),
-        child: Text(label),
       ),
     );
-
-    if (!shouldBlink) return button;
-    return FadeTransition(opacity: blinkOpacity, child: button);
   }
 }

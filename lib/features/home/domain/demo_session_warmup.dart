@@ -19,7 +19,20 @@ abstract final class DemoSessionWarmup {
     _inFlight ??= _wrap(create);
   }
 
-  static Future<String> ensure(Future<String> Function() create) {
+  static Future<String> ensure(Future<String> Function() create) async {
+    final existing = _inFlight;
+    if (existing != null) {
+      try {
+        return await existing;
+      } on Object {
+        // A failed warmup must not stick around, or every later Let's go
+        // tap reuses the same error and never creates a session.
+        if (identical(_inFlight, existing)) {
+          _inFlight = null;
+          readyId = null;
+        }
+      }
+    }
     start(create);
     return _inFlight!;
   }

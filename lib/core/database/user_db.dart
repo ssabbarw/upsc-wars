@@ -640,12 +640,14 @@ class QuestionsDao extends DatabaseAccessor<UserDatabase>
   Future<List<Question>> getUnseenFirstRandomMixed({
     required int limit,
     required Set<String> attemptedQuestionUuids,
+    bool excludeCurrentAffairs = false,
   }) async {
     if (limit <= 0) return const [];
     final unseenUuids = await _randomQuestionUuidsMixed(
       limit: limit,
       attemptedQuestionUuids: attemptedQuestionUuids,
       preferUnseen: true,
+      excludeCurrentAffairs: excludeCurrentAffairs,
     );
     if (unseenUuids.length >= limit) {
       return getByUuidsInOrder(unseenUuids.take(limit).toList());
@@ -654,6 +656,7 @@ class QuestionsDao extends DatabaseAccessor<UserDatabase>
       limit: limit - unseenUuids.length,
       attemptedQuestionUuids: attemptedQuestionUuids,
       preferUnseen: false,
+      excludeCurrentAffairs: excludeCurrentAffairs,
     );
     return getByUuidsInOrder([...unseenUuids, ...seenUuids]);
   }
@@ -792,9 +795,13 @@ class QuestionsDao extends DatabaseAccessor<UserDatabase>
     required int limit,
     required Set<String> attemptedQuestionUuids,
     required bool preferUnseen,
+    bool excludeCurrentAffairs = false,
   }) async {
     final whereParts = <String>['1 = 1'];
     final variables = <Variable<Object>>[];
+    if (excludeCurrentAffairs) {
+      whereParts.add("source_kind != 'current_affairs'");
+    }
 
     if (preferUnseen) {
       final notInClause = _notInClause(attemptedQuestionUuids);

@@ -917,17 +917,10 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
                       showCloseButton: false,
                       onWatchedAndReturned: _startVideoCompletionCelebration,
                     )
-                  else if (demoVisible && journey != null)
+                  else if ((demoVisible || softDemoVisible) && journey != null)
                     ActivationJourneyCard(
                       state: journey,
                       showCloseButton: false,
-                    )
-                  else if (softDemoVisible)
-                    SoftDemoRow(
-                      borderColor: widget.borderColor,
-                      showCloseButton: false,
-                      onDismiss: () =>
-                          unawaited(showDemoDismissPitchSheet(context, ref)),
                     ),
                 ],
               ),

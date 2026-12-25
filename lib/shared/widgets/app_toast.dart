@@ -31,6 +31,7 @@ class AppToast {
     bool top = true,
     Color? backgroundColor,
     Color? foregroundColor,
+    double bottomMargin = 12,
   }) {
     show(
       context,
@@ -40,6 +41,7 @@ class AppToast {
       top: top,
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
+      bottomMargin: bottomMargin,
     );
   }
 
@@ -51,6 +53,7 @@ class AppToast {
     bool top = true,
     Color? backgroundColor,
     Color? foregroundColor,
+    double bottomMargin = 12,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -66,7 +69,7 @@ class AppToast {
         final topInset = media.viewPadding.top;
         final bottomInset = media.viewPadding.bottom;
         final y = top ? (topInset + 12) : null;
-        final bottom = top ? null : (bottomInset + 12);
+        final bottom = top ? null : (bottomInset + bottomMargin);
 
         return IgnorePointer(
           ignoring: false,

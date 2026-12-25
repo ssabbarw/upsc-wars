@@ -1631,7 +1631,7 @@ abstract class AppLocalizations {
   /// No description provided for @demoFeedbackCorrectTitle.
   ///
   /// In en, this message translates to:
-  /// **'Shabash — that\'s correct'**
+  /// **'Bravo! — that\'s correct'**
   String get demoFeedbackCorrectTitle;
 
   /// No description provided for @demoFeedbackWrongTitle.
@@ -1658,6 +1658,24 @@ abstract class AppLocalizations {
   /// **'Show explanation'**
   String get testShowExplanation;
 
+  /// No description provided for @testConfidenceToSeeExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'To see explanation, choose how sure you are.'**
+  String get testConfidenceToSeeExplanation;
+
+  /// No description provided for @testSkipAndShowExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip & show explanation'**
+  String get testSkipAndShowExplanation;
+
+  /// No description provided for @testScrollBelowForExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll below to see the explanation.'**
+  String get testScrollBelowForExplanation;
+
   /// No description provided for @testTimeOver.
   ///
   /// In en, this message translates to:
@@ -1669,24 +1687,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View explanation'**
   String get testViewExplanation;
-
-  /// No description provided for @testConfidenceIntroTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'From now on, let\'s also check how sure you are.'**
-  String get testConfidenceIntroTitle;
-
-  /// No description provided for @testConfidenceWhy.
-  ///
-  /// In en, this message translates to:
-  /// **'Why? '**
-  String get testConfidenceWhy;
-
-  /// No description provided for @testConfidenceWhyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'To catch your confident mistakes.'**
-  String get testConfidenceWhyBody;
 
   /// No description provided for @testHowSure.
   ///

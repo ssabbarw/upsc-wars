@@ -10,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../l10n/l10n.dart';
 import '../providers/test_session_provider.dart';
 import 'explanation_blink_button.dart';
 
@@ -27,6 +28,7 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
     this.reviewSessionId,
     this.onReviewConfidenceSaved,
     this.interactionLocked = false,
+    this.allowCurrentAffairs = false,
   }) : assert(
          (liveSessionId != null) != (reviewSessionId != null),
          'Provide exactly one of liveSessionId or reviewSessionId',
@@ -45,11 +47,15 @@ class ExamOptionConfidenceStrip extends ConsumerWidget {
   /// are disabled so the first rating stays final for that attempt.
   final bool interactionLocked;
 
+  /// Demo diagnostic still asks confidence on current-affairs questions.
+  final bool allowCurrentAffairs;
+
   final TestQuestion question;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (question.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
+    if (!allowCurrentAffairs &&
+        question.sourceKind == QuestionSourceConstants.kindCurrentAffairs) {
       return const SizedBox.shrink();
     }
     final prefs = ref.watch(prefsServiceProvider).value;
@@ -166,6 +172,10 @@ class PendingConfidenceStrip extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     void pick(String tier) {
+      ExplanationBlink.markLearned(
+        ref,
+        target: ExplanationBlinkTarget.confidenceHint,
+      );
       ref
           .read(testSessionProvider(sessionId).notifier)
           .submitConfidenceForPending(tier);
@@ -204,12 +214,15 @@ class PendingConfidenceStrip extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'To see explanation, choose how sure you are:',
-            style: AppTextStyles.caption().copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-              height: 1.25,
+          ExplanationBlink(
+            target: ExplanationBlinkTarget.confidenceHint,
+            child: Text(
+              context.l10n.testConfidenceToSeeExplanation,
+              style: AppTextStyles.caption().copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -238,11 +251,24 @@ class PendingConfidenceStrip extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          ExplanationBlinkButton(
-            label: 'Skip & show explanation',
-            onPressed: () => ref
-                .read(testSessionProvider(sessionId).notifier)
-                .commitPendingOption(),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () {
+                ExplanationBlink.markLearned(
+                  ref,
+                  target: ExplanationBlinkTarget.confidenceHint,
+                );
+                ref
+                    .read(testSessionProvider(sessionId).notifier)
+                    .skipConfidenceAndShowExplanation();
+              },
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: scheme.onSurfaceVariant,
+              ),
+              child: Text(context.l10n.testSkipAndShowExplanation),
+            ),
           ),
         ],
       ),

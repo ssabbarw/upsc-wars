@@ -79,6 +79,13 @@ abstract final class NotificationPromptPolicy {
   /// Ask after the user has opened this many distinct explanations.
   static const explanationsBeforeAsk = 3;
 
+  /// Automatic education sheets wait until the first-run demo is submitted.
+  /// [firstTestDone] keeps existing users who already finished a test eligible.
+  static bool canOfferAutomaticAsk({
+    required bool demoSubmitted,
+    bool firstTestDone = false,
+  }) => demoSubmitted || firstTestDone;
+
   /// Let the explanation land before the permission sheet.
   static const explanationSettleDelay = Duration(milliseconds: 900);
 

@@ -939,21 +939,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get testShowExplanation => 'Explanation देखें';
 
   @override
+  String get testConfidenceToSeeExplanation =>
+      'Explanation देखने के लिए, चुनिए आप कितने sure हैं।';
+
+  @override
+  String get testSkipAndShowExplanation => 'Skip करें और explanation देखें';
+
+  @override
+  String get testScrollBelowForExplanation =>
+      'Explanation देखने के लिए नीचे scroll करें।';
+
+  @override
   String get testTimeOver => 'समय समाप्त';
 
   @override
   String get testViewExplanation => 'Explanation देखें';
-
-  @override
-  String get testConfidenceIntroTitle =>
-      'अब से हम यह भी देखेंगे कि आप कितने sure हैं।';
-
-  @override
-  String get testConfidenceWhy => 'क्यों? ';
-
-  @override
-  String get testConfidenceWhyBody =>
-      'ताकि आपकी confident mistakes पकड़ी जा सकें।';
 
   @override
   String get testHowSure => 'आप कितने sure हैं?';

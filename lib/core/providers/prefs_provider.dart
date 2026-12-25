@@ -94,17 +94,22 @@ abstract final class PrefKeys {
   static const getStartedDiagnosticAttemptedV1 =
       'get_started_diagnostic_attempted_v1';
 
-  /// Demo Q3+ intro sheet before the first confidence ask.
-  static const demoConfidenceIntroSeenV1 = 'demo_confidence_intro_seen_v1';
-
   /// Demo overlay pointing at the EN | हि language toggle.
   static const demoLanguageCoachSeenV1 = 'demo_language_coach_seen_v1';
 
   /// Demo Q1 sheet: verdict + read the explanation (once).
   static const demoExplanationCoachSeenV1 = 'demo_explanation_coach_seen_v1';
 
+  /// How many times the demo test has auto-scrolled to the explanation.
+  static const demoExplanationAutoscrollCountV1 =
+      'demo_explanation_autoscroll_count_v1';
+
   /// User tapped the blinking Show explanation control at least once.
   static const explanationBlinkLearnedV1 = 'explanation_blink_learned_v1';
+
+  /// User used the blinking confidence hint at least once.
+  static const confidenceHintBlinkLearnedV1 =
+      'confidence_hint_blink_learned_v1';
 
   /// Demo results overlay: review mistakes vs review all.
   static const demoResultsReviewCoachSeenV1 =
@@ -486,11 +491,6 @@ class PrefsService {
   set getStartedDiagnosticAttempted(bool v) =>
       _p.setBool(PrefKeys.getStartedDiagnosticAttemptedV1, v);
 
-  bool get demoConfidenceIntroSeen =>
-      _p.getBool(PrefKeys.demoConfidenceIntroSeenV1) ?? false;
-  set demoConfidenceIntroSeen(bool v) =>
-      _p.setBool(PrefKeys.demoConfidenceIntroSeenV1, v);
-
   bool get demoLanguageCoachSeen =>
       _p.getBool(PrefKeys.demoLanguageCoachSeenV1) ?? false;
   set demoLanguageCoachSeen(bool v) =>
@@ -501,22 +501,32 @@ class PrefsService {
   set demoExplanationCoachSeen(bool v) =>
       _p.setBool(PrefKeys.demoExplanationCoachSeenV1, v);
 
+  int get demoExplanationAutoscrollCount =>
+      _p.getInt(PrefKeys.demoExplanationAutoscrollCountV1) ?? 0;
+  set demoExplanationAutoscrollCount(int v) =>
+      _p.setInt(PrefKeys.demoExplanationAutoscrollCountV1, v);
+
   bool get explanationBlinkLearned =>
       _p.getBool(PrefKeys.explanationBlinkLearnedV1) ?? false;
   set explanationBlinkLearned(bool v) =>
       _p.setBool(PrefKeys.explanationBlinkLearnedV1, v);
+
+  bool get confidenceHintBlinkLearned =>
+      _p.getBool(PrefKeys.confidenceHintBlinkLearnedV1) ?? false;
+  set confidenceHintBlinkLearned(bool v) =>
+      _p.setBool(PrefKeys.confidenceHintBlinkLearnedV1, v);
 
   bool get demoResultsReviewCoachSeen =>
       _p.getBool(PrefKeys.demoResultsReviewCoachSeenV1) ?? false;
   set demoResultsReviewCoachSeen(bool v) =>
       _p.setBool(PrefKeys.demoResultsReviewCoachSeenV1, v);
 
-  /// Language, explanation, confidence intro, and results coaches — once per
-  /// demo visit. Call when opening a demo (resume or a new attempt).
+  /// Language, explanation, and results coaches — once per demo visit.
+  /// Call when opening a demo (resume or a new attempt).
   void resetDemoCoachPrompts() {
     demoLanguageCoachSeen = false;
     demoExplanationCoachSeen = false;
-    demoConfidenceIntroSeen = false;
+    demoExplanationAutoscrollCount = 0;
     demoResultsReviewCoachSeen = false;
   }
 

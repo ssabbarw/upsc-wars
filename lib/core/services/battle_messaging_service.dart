@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:upsc_wars/core/admin_dashboard/admin_dashboard_service.dart';
 import 'package:upsc_wars/core/admin_dashboard/pending_notification_conversion.dart';
+import 'package:upsc_wars/core/analytics/activation_milestones.dart';
 import 'package:upsc_wars/core/analytics/analytics_events.dart';
 import 'package:upsc_wars/core/analytics/analytics_global_dispatch.dart';
 import 'package:upsc_wars/core/analytics/session_entry_source.dart';
@@ -841,6 +842,7 @@ class BattleMessagingService {
 
   /// Home visit: later-day fallback if the third-explanation sheet never
   /// appeared, or a second sheet on the next calendar day after **Not now**.
+  /// Automatic asks wait until the first-run demo test has been submitted.
   ///
   /// A real OS deny skips the sheet; the Home reminder sends those people
   /// to Settings.
@@ -859,6 +861,14 @@ class BattleMessagingService {
       final today = _localDayKey(DateTime.now());
       prefs.firstHomeVisitDay ??= today;
       _stampLegacyCampaignShownDay(prefs);
+      if (!NotificationPromptPolicy.canOfferAutomaticAsk(
+        demoSubmitted: prefs.getStartedDiagnosticAttempted,
+        firstTestDone: prefs.hasActivationMilestone(
+          ActivationMilestones.firstTestDone,
+        ),
+      )) {
+        return;
+      }
       if (await notificationsAreEnabled()) {
         prefs.returnVisitPushAskShown = true;
         return;
@@ -931,6 +941,7 @@ class BattleMessagingService {
   }
 
   /// First sheet, after the user has seen the third explanation.
+  /// Does not appear until the demo test has been submitted.
   ///
   /// People who never open three explanations are covered by
   /// [maybeAskPushOnReturnVisit]. After **Not now**, that same Home path
@@ -952,6 +963,15 @@ class BattleMessagingService {
     try {
       if (kIsWeb) return;
       final prefs = PrefsService(await SharedPreferences.getInstance());
+      if (!NotificationPromptPolicy.canOfferAutomaticAsk(
+        demoSubmitted: prefs.getStartedDiagnosticAttempted,
+        firstTestDone: prefs.hasActivationMilestone(
+          ActivationMilestones.firstTestDone,
+        ),
+      )) {
+        _postFirstTestAsk = null;
+        return;
+      }
       if (_campaignShownCount(prefs) > 0) return;
       await Future<void>.delayed(
         NotificationPromptPolicy.explanationSettleDelay,

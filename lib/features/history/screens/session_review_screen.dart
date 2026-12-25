@@ -1180,7 +1180,8 @@ class _Options extends ConsumerWidget {
     final prefs = ref.watch(prefsServiceProvider).value;
     final confidenceOn =
         (prefs?.confidenceTrackingEnabled ?? false) &&
-        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs;
+        (question.sourceKind != QuestionSourceConstants.kindCurrentAffairs ||
+            question.confidence != null);
     final scored = question.status == 'correct' || question.status == 'wrong';
     final selected = question.selectedOption?.toLowerCase();
 

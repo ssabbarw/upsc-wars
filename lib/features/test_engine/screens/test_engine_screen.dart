@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -38,6 +39,7 @@ import '../../../shared/widgets/dismissible_modal_sheet.dart';
 import '../../question_editor/widgets/question_editor_access.dart';
 import '../../../shared/widgets/selectable_copy_search_text.dart';
 import '../../../shared/widgets/side_drawer_host.dart';
+import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/top_snack_bar.dart';
 import '../../community/widgets/share_qotd_sheet.dart';
 import '../../history/widgets/explanation_card.dart';
@@ -51,26 +53,6 @@ import '../widgets/exam_option_confidence_strip.dart';
 import '../widgets/explanation_blink_button.dart';
 import '../widgets/test_engine_question_shimmer.dart';
 import '../../../l10n/l10n.dart';
-
-Future<void> _maybeShowDemoConfidenceIntro(
-  BuildContext context,
-  WidgetRef ref,
-  String sessionId,
-) async {
-  final session = ref
-      .read(testSessionProvider(sessionId))
-      .asData
-      ?.value
-      .session;
-  if (session?.analyticsFeatureKey !=
-      CreateGetStartedSessionUseCase.analyticsKey) {
-    return;
-  }
-  final prefs = await ref.read(prefsServiceProvider.future);
-  if (prefs.demoConfidenceIntroSeen || !context.mounted) return;
-  await _showDemoConfidenceIntroSheet(context);
-  prefs.demoConfidenceIntroSeen = true;
-}
 
 void _openSessionResults(
   BuildContext context, {
@@ -206,84 +188,57 @@ Future<void> _showDemoExplanationCoachSheet(
   );
 }
 
-void _scrollToExplanation(GlobalKey key) {
+void _scrollToExplanation(GlobalKey key, {double alignment = 0.04}) {
   final target = key.currentContext;
   if (target == null) return;
   Scrollable.ensureVisible(
     target,
-    alignment: 0.04,
+    alignment: alignment,
     duration: const Duration(milliseconds: 320),
     curve: Curves.easeOutCubic,
   );
 }
 
-Future<void> _showDemoConfidenceIntroSheet(BuildContext context) async {
-  final scheme = Theme.of(context).colorScheme;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    isDismissible: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.only(
-          left: AppSpacing.lg,
-          right: AppSpacing.lg,
-          bottom: MediaQuery.paddingOf(ctx).bottom + AppSpacing.lg,
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(
-              color: isDark ? AppColors.borderDark : AppColors.borderLight,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.l10n.testConfidenceIntroTitle,
-                style: AppTextStyles.h3().copyWith(color: scheme.onSurface),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text.rich(
-                TextSpan(
-                  style: AppTextStyles.bodySm().copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.35,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: context.l10n.testConfidenceWhy,
-                      style: AppTextStyles.bodySm().copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                        height: 1.35,
-                      ),
-                    ),
-                    TextSpan(text: context.l10n.testConfidenceWhyBody),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(context.l10n.commonGotIt),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
+bool _isKeyOnScreen(GlobalKey key) {
+  final ctx = key.currentContext;
+  if (ctx == null) return false;
+  final box = ctx.findRenderObject();
+  if (box is! RenderBox || !box.hasSize || !box.attached) return false;
+  final viewport = RenderAbstractViewport.maybeOf(box);
+  if (viewport is RenderBox) {
+    final viewBox = viewport as RenderBox;
+    final top = box.localToGlobal(Offset.zero, ancestor: viewBox).dy;
+    // Reached once the explanation start has entered or passed the viewport.
+    return top < viewBox.size.height;
+  }
+  final top = box.localToGlobal(Offset.zero).dy;
+  return top < MediaQuery.sizeOf(ctx).height;
 }
 
-/// Learning: shown once an option is picked and confidence is being asked.
-/// Saves the pick without a tier; the reveal then scrolls to the explanation.
+Future<void> _remindDemoScrollToExplanation({
+  required BuildContext context,
+  required GlobalKey key,
+  required bool Function() isCancelled,
+}) async {
+  const wait = Duration(seconds: 2);
+  while (!isCancelled() && context.mounted) {
+    await Future<void>.delayed(wait);
+    if (isCancelled() || !context.mounted) return;
+    if (_isKeyOnScreen(key)) return;
+    final landscape = AppBreakpoints.isLandscapeTablet(
+      MediaQuery.sizeOf(context),
+    );
+    AppToast.showText(
+      context,
+      context.l10n.testScrollBelowForExplanation,
+      duration: wait,
+      top: false,
+      // Portrait keeps Prev / Next under the question, so lift the toast.
+      bottomMargin: landscape ? 12 : 88,
+    );
+  }
+}
+
 class TestEngineScreen extends HookConsumerWidget {
   const TestEngineScreen({super.key, required this.sessionId});
 
@@ -662,17 +617,6 @@ class _TestEngineLoaded extends HookConsumerWidget {
       }
       return null;
     }, [sessionForFx]);
-
-    ref.listen<AsyncValue<TestSessionState>>(testSessionProvider(sessionId), (
-      prev,
-      next,
-    ) {
-      final was = prev?.asData?.value.confidencePromptVisible ?? false;
-      final now = next.asData?.value.confidencePromptVisible ?? false;
-      if (!was && now) {
-        unawaited(_maybeShowDemoConfidenceIntro(context, ref, sessionId));
-      }
-    });
 
     final sessionLanguage =
         ref.watch(
@@ -1932,6 +1876,7 @@ class _QuestionArea extends HookConsumerWidget {
     final caSkipLoggedUuids = useRef(<String>{});
     final caPromptShownAtByUuid = useRef(<String, DateTime>{});
     final explanationKey = useMemoized(GlobalKey.new);
+    final demoExplanationStartKey = useMemoized(GlobalKey.new);
     final caExplanationPromptKey = useMemoized(GlobalKey.new);
     final explanationWasVisible = useRef<bool?>(null);
     useEffect(() {
@@ -1948,13 +1893,35 @@ class _QuestionArea extends HookConsumerWidget {
           ),
         );
       }
-      if (isCurrentAffairs) return null;
+      // Daily CA keeps the explanation behind Show explanation, so that
+      // prompt owns the later scroll. Demo CA reveals with the answer.
+      if (isCurrentAffairs && !isDemoDiagnostic) return null;
       final isInitialObservation = was == null;
       final justRevealed = was == false;
       if (!isInitialObservation && !justRevealed) return null;
       var cancelled = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(() async {
+          Future<void> scrollDemoOrDefault() async {
+            if (!isDemoDiagnostic) {
+              _scrollToExplanation(explanationKey);
+              return;
+            }
+            final prefs = await ref.read(prefsServiceProvider.future);
+            if (cancelled || !context.mounted) return;
+            if (prefs.demoExplanationAutoscrollCount < 3) {
+              _scrollToExplanation(demoExplanationStartKey, alignment: 0.5);
+              prefs.demoExplanationAutoscrollCount =
+                  prefs.demoExplanationAutoscrollCount + 1;
+              return;
+            }
+            await _remindDemoScrollToExplanation(
+              context: context,
+              key: demoExplanationStartKey,
+              isCancelled: () => cancelled,
+            );
+          }
+
           final showCoach =
               justRevealed &&
               isDemoDiagnostic &&
@@ -1974,13 +1941,16 @@ class _QuestionArea extends HookConsumerWidget {
                 prefs.demoExplanationCoachSeen = true;
               }
               if (cancelled || !context.mounted) return;
-              _scrollToExplanation(explanationKey);
+              await scrollDemoOrDefault();
               return;
             }
           }
-          await Future<void>.delayed(const Duration(milliseconds: 80));
+          // Wait for the explanation switcher to finish laying out.
+          await Future<void>.delayed(
+            Duration(milliseconds: isDemoDiagnostic ? 220 : 80),
+          );
           if (cancelled) return;
-          _scrollToExplanation(explanationKey);
+          await scrollDemoOrDefault();
         }());
       });
       return () => cancelled = true;
@@ -1988,6 +1958,7 @@ class _QuestionArea extends HookConsumerWidget {
     useEffect(() {
       if (mode != 'learning' ||
           !isCurrentAffairs ||
+          isDemoDiagnostic ||
           !explanationVisible ||
           caExplanationExpanded.value) {
         return null;
@@ -2039,6 +2010,7 @@ class _QuestionArea extends HookConsumerWidget {
     final showCaExplanationCta =
         mode == 'learning' &&
         isCurrentAffairs &&
+        !isDemoDiagnostic &&
         explanationVisible &&
         !caExplanationExpanded.value;
 
@@ -2136,6 +2108,19 @@ class _QuestionArea extends HookConsumerWidget {
                   ),
           )
         : null;
+    final keyedExplanationBlock = explanationBlock == null
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isDemoDiagnostic)
+                KeyedSubtree(
+                  key: demoExplanationStartKey,
+                  child: const SizedBox(width: double.infinity, height: 1),
+                ),
+              explanationBlock,
+            ],
+          );
 
     final isShortStem = QuestionStemFormatter.isShortStem(
       trimmedDisplayText,
@@ -2277,9 +2262,9 @@ class _QuestionArea extends HookConsumerWidget {
                   const SizedBox(height: AppSpacing.sm),
                   DebugCorrectAnswerBanner(question: question),
                 ],
-                if (explanationBlock != null) ...[
+                if (keyedExplanationBlock != null) ...[
                   const SizedBox(height: AppSpacing.lg),
-                  explanationBlock,
+                  keyedExplanationBlock,
                 ],
               ],
             ),
@@ -2346,11 +2331,11 @@ class _QuestionArea extends HookConsumerWidget {
                           caExplanationPromptKey: caExplanationPromptKey,
                           onShowCaExplanation: revealCaExplanation,
                         ),
-                        if (explanationBlock != null) ...[
+                        if (keyedExplanationBlock != null) ...[
                           const SizedBox(height: AppSpacing.lg),
                           KeyedSubtree(
                             key: explanationKey,
-                            child: explanationBlock,
+                            child: keyedExplanationBlock,
                           ),
                         ],
                       ],
@@ -2494,8 +2479,19 @@ class _ShortStemOptionPad extends ConsumerWidget {
     final showLearningConfidence =
         mode == 'learning' && explanationVisible && scored && hasSelection;
     final showExamConfidence = mode == 'exam' && scored && hasSelection;
+    final allowCaConfidence =
+        ref.watch(
+          testSessionProvider(sessionId).select(
+            (a) =>
+                a.asData?.value.session?.analyticsFeatureKey ==
+                CreateGetStartedSessionUseCase.analyticsKey,
+          ),
+        ) ==
+        true;
     final showConfidenceStrip =
-        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs &&
+        (allowCaConfidence ||
+            question.sourceKind !=
+                QuestionSourceConstants.kindCurrentAffairs) &&
         (askConfidence ||
             ((prefs?.confidenceTrackingEnabled ?? false) &&
                 (showExamConfidence || showLearningConfidence)));
@@ -2591,6 +2587,7 @@ class _ShortStemOptionPad extends ConsumerWidget {
                     liveSessionId: sessionId,
                     question: question,
                     interactionLocked: learningConfidenceLocked,
+                    allowCurrentAffairs: allowCaConfidence,
                   ),
           ),
         ],
@@ -2698,9 +2695,20 @@ class _OptionRow extends HookConsumerWidget {
     final showLearningConfidenceStrip =
         mode == 'learning' && explanationVisible && scored && selectedHere;
     final showExamConfidenceStrip = mode == 'exam' && scored && selectedHere;
+    final allowCaConfidence =
+        ref.watch(
+          testSessionProvider(sessionId).select(
+            (a) =>
+                a.asData?.value.session?.analyticsFeatureKey ==
+                CreateGetStartedSessionUseCase.analyticsKey,
+          ),
+        ) ==
+        true;
     final showOptionConfidenceStrip =
         showConfidenceStrip &&
-        question.sourceKind != QuestionSourceConstants.kindCurrentAffairs &&
+        (allowCaConfidence ||
+            question.sourceKind !=
+                QuestionSourceConstants.kindCurrentAffairs) &&
         (askConfidence ||
             ((prefs?.confidenceTrackingEnabled ?? false) &&
                 (showExamConfidenceStrip || showLearningConfidenceStrip)));
@@ -2840,6 +2848,7 @@ class _OptionRow extends HookConsumerWidget {
                     liveSessionId: sessionId,
                     question: question,
                     interactionLocked: learningConfidenceInteractionLocked,
+                    allowCurrentAffairs: allowCaConfidence,
                   ),
               ],
               if (showCaExplanationPrompt && onShowCaExplanation != null) ...[
@@ -3037,7 +3046,8 @@ class _BottomBar extends HookConsumerWidget {
           v.furthestAnsweredIndex,
           v.bookmarkedByUuid[s.questions[v.currentIndex].uuid] ?? false,
           s.questions[v.currentIndex].selectedOption != null ||
-              s.questions[v.currentIndex].status == 'timed_out',
+              s.questions[v.currentIndex].status == 'timed_out' ||
+              (v.confidencePromptVisible && v.pendingSelectedOption != null),
           v.isSubmitting,
         );
       }),
