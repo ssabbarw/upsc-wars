@@ -9,15 +9,14 @@ import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/analytics/screen_flow_analytics.dart';
-import '../../../core/providers/app_language_helpers.dart';
-import '../../../core/providers/home_page_video_provider.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/responsive/app_breakpoints.dart';
-import '../../../shared/utils/explainer_video_cache.dart';
+import '../../daily_ca/providers/daily_ca_providers.dart';
 import '../../home/domain/demo_session_warmup.dart';
+import '../../home/domain/prefetch_demo_current_affairs.dart';
 import '../../mini_games/shared/revision_games_theme.dart';
 import '../widgets/onboarding_language_gate.dart';
-import '../widgets/onboarding_load_screen.dart';
+import '../widgets/onboarding_promises_page.dart';
 import '../widgets/onboarding_question_depth_page.dart';
 import '../widgets/onboarding_scale.dart';
 import '../widgets/onboarding_thesis_page.dart';
@@ -25,13 +24,14 @@ import '../widgets/onboarding_thesis_page.dart';
 /// Horizontal pager step id for [OnboardingStepDurationEvent].
 String _onboardingStepIdForIndex(int i) {
   return switch (i) {
-    0 => 'thesis',
-    1 => 'depth',
+    0 => 'promises',
+    1 => 'thesis',
+    2 => 'depth',
     _ => 'unknown',
   };
 }
 
-/// First-run onboarding: thesis → question depth.
+/// First-run onboarding: promises → thesis → question depth.
 /// Language first (bilingual), then the intro pages in that language.
 class OnboardingFlowScreen extends HookConsumerWidget {
   const OnboardingFlowScreen({super.key});
@@ -39,103 +39,31 @@ class OnboardingFlowScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final languageReady = useState(false);
-    final loadingAfterLanguage = useState(false);
-    final isHindi = useState(false);
-
-    if (loadingAfterLanguage.value) {
-      return _OnboardingPostLanguageLoader(
-        isHindi: isHindi.value,
-        onVideoFlow: () async {
-          final prefs = await ref.read(prefsServiceProvider.future);
-          prefs.patternInterruptOnboardingSeen = true;
-          prefs.postOnboardingHomeStepPending = true;
-          ref.invalidate(prefsServiceProvider);
-          if (!context.mounted) return;
-          context.go('/');
-        },
-        onFullOnboarding: () {
-          if (context.mounted) {
-            loadingAfterLanguage.value = false;
-            languageReady.value = true;
-          }
-        },
-      );
-    }
 
     if (!languageReady.value) {
       return OnboardingLanguageGate(
-        onChosen: () => unawaited(() async {
-          final prefs = await ref.read(prefsServiceProvider.future);
-          isHindi.value = normalizeAppLanguage(prefs.language) == 'hi';
-          loadingAfterLanguage.value = true;
-        }()),
+        onChosen: () {
+          final container = ProviderScope.containerOf(context, listen: false);
+          DemoSessionWarmup.start(
+            () => DemoSessionWarmup.loadSession(container),
+          );
+          unawaited(
+            prefetchLatestCurrentAffairs(
+              container.read(dailyCaRepositoryProvider),
+            ),
+          );
+          languageReady.value = true;
+        },
       );
     }
     return const _OnboardingPagesScreen();
   }
 }
 
-/// Shows the loader for 1.5s while the video and demo session start loading.
-class _OnboardingPostLanguageLoader extends HookConsumerWidget {
-  const _OnboardingPostLanguageLoader({
-    required this.isHindi,
-    required this.onVideoFlow,
-    required this.onFullOnboarding,
-  });
-
-  final bool isHindi;
-  final Future<void> Function() onVideoFlow;
-  final VoidCallback onFullOnboarding;
-
-  static const _minVisible = Duration(milliseconds: 1500);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    useEffect(() {
-      unawaited(() async {
-        final started = DateTime.now();
-        final container = ProviderScope.containerOf(context, listen: false);
-        DemoSessionWarmup.start(() => DemoSessionWarmup.loadSession(container));
-
-        final videoPayload = await ref.read(
-          homePageVideoPayloadProvider.future,
-        );
-        if (videoPayload != null) {
-          unawaited(
-            logActivationMilestoneOnce(
-              ref,
-              ActivationMilestones.onboardingFlowCompleted,
-            ),
-          );
-          final prefs = await ref.read(prefsServiceProvider.future);
-          final url = videoPayload.primaryVideo.effectiveStreamUrl(
-            isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-          );
-          unawaited(ExplainerVideoCache.prewarm(url));
-        }
-
-        final elapsed = DateTime.now().difference(started);
-        if (elapsed < _minVisible) {
-          await Future<void>.delayed(_minVisible - elapsed);
-        }
-        if (!context.mounted) return;
-        if (videoPayload != null) {
-          await onVideoFlow();
-        } else {
-          onFullOnboarding();
-        }
-      }());
-      return null;
-    }, const []);
-
-    return OnboardingLoadScreen(isHindi: isHindi);
-  }
-}
-
 class _OnboardingPagesScreen extends HookConsumerWidget {
   const _OnboardingPagesScreen();
 
-  static const int _pageCount = 2;
+  static const int _pageCount = 3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -182,6 +110,9 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
       unawaited(Analytics.track(ref, const OnboardingFlowOpenedEvent()));
       final container = ProviderScope.containerOf(context, listen: false);
       DemoSessionWarmup.start(() => DemoSessionWarmup.loadSession(container));
+      unawaited(
+        prefetchLatestCurrentAffairs(container.read(dailyCaRepositoryProvider)),
+      );
       return null;
     }, const []);
 
@@ -264,6 +195,16 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
                           }
                         },
                         children: [
+                          OnboardingPromisesPage(
+                            onContinue: () {
+                              ScreenFlow.logAction(
+                                ref,
+                                screenName: ScreenFlow.onboarding,
+                                actionId: 'promises_continued',
+                              );
+                              goToPage(1);
+                            },
+                          ),
                           OnboardingThesisPage(
                             onContinue: () {
                               ScreenFlow.logAction(
@@ -271,7 +212,7 @@ class _OnboardingPagesScreen extends HookConsumerWidget {
                                 screenName: ScreenFlow.onboarding,
                                 actionId: 'thesis_continued',
                               );
-                              goToPage(1);
+                              goToPage(2);
                             },
                           ),
                           OnboardingQuestionDepthPage(

@@ -53,7 +53,6 @@ import '../../../shared/widgets/push_denied_banner.dart';
 import '../../../shared/widgets/soft_update_banner.dart';
 import '../../../shared/widgets/subject_icon.dart';
 import '../widgets/activation_journey_card.dart';
-import '../widgets/understand_upsc_wars_sheet.dart';
 import '../widgets/daily_ca_home_card.dart';
 import '../widgets/home_practice_section.dart';
 import '../providers/home_practice_providers.dart';
@@ -61,12 +60,6 @@ import '../providers/notice_board_provider.dart';
 import '../widgets/data_restore_banner.dart';
 import '../widgets/notice_board_section.dart';
 import '../../../l10n/l10n.dart';
-
-bool _explainerSheetShownThisLaunch = false;
-
-/// Video version the auto-opened explainer sheet was watched to completion
-/// for; [_RightNowSection] consumes it to run the tick → demo handoff.
-final _autoSheetWatchedVersion = ValueNotifier<int?>(null);
 
 class HomeScreen extends HookConsumerWidget {
   const HomeScreen({super.key, this.heroSlot});
@@ -158,28 +151,6 @@ class HomeScreen extends HookConsumerWidget {
               barrierDismissible: false,
               confirmLabel: context.l10n.commonContinue,
             );
-          }
-        }
-        if (isPostOnboardingArrival &&
-            !_explainerSheetShownThisLaunch &&
-            context.mounted) {
-          final payload = await ref.read(homePageVideoVisibleProvider.future);
-          if (payload != null && context.mounted) {
-            final url = payload.primaryVideo.effectiveStreamUrl(
-              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-            );
-            await ExplainerVideoCache.waitUntilWarm(url);
-            if (!context.mounted) return;
-            _explainerSheetShownThisLaunch = true;
-            final watched = await showUnderstandUpscWarsSheet(
-              context,
-              video: payload.primaryVideo,
-              isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-              source: 'auto_onboarding',
-              videoVersion: payload.version,
-            );
-            if (watched) _autoSheetWatchedVersion.value = payload.version;
-            return;
           }
         }
         if (!context.mounted) return;
@@ -712,19 +683,10 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       parent: _collapseController,
       curve: Curves.easeInOutCubic,
     );
-    _autoSheetWatchedVersion.addListener(_onAutoSheetWatched);
-  }
-
-  void _onAutoSheetWatched() {
-    final version = _autoSheetWatchedVersion.value;
-    if (version == null) return;
-    _autoSheetWatchedVersion.value = null;
-    _startVideoCompletionCelebration(version, celebrate: true);
   }
 
   @override
   void dispose() {
-    _autoSheetWatchedVersion.removeListener(_onAutoSheetWatched);
     _retireDelayTimer?.cancel();
     _collapseController.dispose();
     super.dispose();

@@ -412,11 +412,11 @@ final class DeferredPushHomeNudgeDismissedEvent extends AnalyticsEvent {
   const DeferredPushHomeNudgeDismissedEvent();
 }
 
-// ── First-run onboarding (thesis → depth) ───────────────────────
+// ── First-run onboarding (promises → thesis → depth) ────────────
 
 /// **Time the user spent on one horizontal step** of the first-run flow before
 /// swiping to the next, or the last step before “Get started.” [step] is
-/// `thesis` or `depth`.
+/// `promises`, `thesis` or `depth`.
 ///
 /// **GA4:** `onboarding_step_duration` with `step`, `duration_ms` (int).
 final class OnboardingStepDurationEvent extends AnalyticsEvent {

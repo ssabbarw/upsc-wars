@@ -2000,6 +2000,84 @@ abstract class AppLocalizations {
   /// **'Strong distractor option'**
   String get onbFeatureDistractor;
 
+  /// No description provided for @onbPromiseEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'THE PROMISE'**
+  String get onbPromiseEyebrow;
+
+  /// No description provided for @onbPromiseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prep without\nthe usual catch.'**
+  String get onbPromiseTitle;
+
+  /// No description provided for @onbPromiseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'UPSC Wars is built so you can start, and keep going.'**
+  String get onbPromiseSubtitle;
+
+  /// No description provided for @onbPromiseFreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is free'**
+  String get onbPromiseFreeTitle;
+
+  /// No description provided for @onbPromiseFreeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every test, explanation and feature is open from day one.'**
+  String get onbPromiseFreeBody;
+
+  /// No description provided for @onbPromiseAdsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no ads'**
+  String get onbPromiseAdsTitle;
+
+  /// No description provided for @onbPromiseAdsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No banners, no interruptions, no paid unlocks in between.'**
+  String get onbPromiseAdsBody;
+
+  /// No description provided for @onbPromiseOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All tests are available offline'**
+  String get onbPromiseOfflineTitle;
+
+  /// No description provided for @onbPromiseOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Download once. Practice anywhere, even without internet.'**
+  String get onbPromiseOfflineBody;
+
+  /// No description provided for @onbPromiseSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No sign-in required'**
+  String get onbPromiseSignInTitle;
+
+  /// No description provided for @onbPromiseSignInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app and start practicing. No account needed.'**
+  String get onbPromiseSignInBody;
+
+  /// No description provided for @onbPromiseBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 20,000 high-quality questions'**
+  String get onbPromiseBankTitle;
+
+  /// No description provided for @onbPromiseBankBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A large bank built for Prelims practice, not filler.'**
+  String get onbPromiseBankBody;
+
   /// No description provided for @onbThesisEyebrow.
   ///
   /// In en, this message translates to:

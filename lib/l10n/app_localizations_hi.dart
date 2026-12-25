@@ -1120,6 +1120,51 @@ class AppLocalizationsHi extends AppLocalizations {
   String get onbFeatureDistractor => 'दमदार distractor option';
 
   @override
+  String get onbPromiseEyebrow => 'हमारा वादा';
+
+  @override
+  String get onbPromiseTitle => 'तैयारी बिना\nकिसी रुकावट के।';
+
+  @override
+  String get onbPromiseSubtitle =>
+      'UPSC Wars इसलिए बना है कि आप शुरू करें, और आगे बढ़ते रहें।';
+
+  @override
+  String get onbPromiseFreeTitle => 'सब कुछ Free है';
+
+  @override
+  String get onbPromiseFreeBody =>
+      'हर test, explanation और feature पहले दिन से खुला है।';
+
+  @override
+  String get onbPromiseAdsTitle => 'कोई Ads नहीं हैं';
+
+  @override
+  String get onbPromiseAdsBody =>
+      'कोई banner नहीं, कोई रुकावट नहीं, बीच में कोई paid unlock नहीं।';
+
+  @override
+  String get onbPromiseOfflineTitle => 'सारे tests Offline उपलब्ध हैं';
+
+  @override
+  String get onbPromiseOfflineBody =>
+      'एक बार download कीजिए। बिना internet के भी practice कीजिए।';
+
+  @override
+  String get onbPromiseSignInTitle => 'कोई sign-in ज़रूरी नहीं';
+
+  @override
+  String get onbPromiseSignInBody =>
+      'ऐप खोलिए और practice शुरू कीजिए। Account की ज़रूरत नहीं।';
+
+  @override
+  String get onbPromiseBankTitle => '20,000+ high-quality questions';
+
+  @override
+  String get onbPromiseBankBody =>
+      'Prelims practice के लिए बड़ा question bank, filler नहीं।';
+
+  @override
   String get onbThesisEyebrow => 'UPSC की सच्चाई';
 
   @override
