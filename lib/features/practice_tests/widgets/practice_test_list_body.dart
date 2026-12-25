@@ -28,8 +28,8 @@ int practiceNextTestIndex(List<PracticeTest> tests) {
 }
 
 /// Snapshot + numbered tests. Landscape tablets split into a left rail and a
-/// scrolling test grid; phones and portrait tablets stack the snapshot above
-/// a test-card grid.
+/// scrolling test grid; phones and portrait tablets scroll the snapshot with
+/// the test-card grid.
 class PracticeTestListBody extends ConsumerWidget {
   const PracticeTestListBody({
     super.key,
@@ -114,107 +114,113 @@ class _PortraitTestList extends ConsumerWidget {
         ? AppSpacing.xl
         : AppSpacing.lg;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            hPad,
-            AppSpacing.sm,
-            hPad,
-            AppSpacing.md,
-          ),
-          child: PracticeSnapshotCard(
-            progress: progress,
-            insights: insights,
-            ctaLabel: context.l10n.practiceSnapshotSee,
-            onCta: progress.answered == 0
-                ? null
-                : () => context.push(insightsPath),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.md),
-          child: Text(
-            context.l10n.practiceTopicStatsNote(title),
-            style: AppTextStyles.bodySm().copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              AppSpacing.sm,
+              hPad,
+              AppSpacing.md,
+            ),
+            child: PracticeSnapshotCard(
+              progress: progress,
+              insights: insights,
+              ctaLabel: context.l10n.practiceSnapshotSee,
+              onCta: progress.answered == 0
+                  ? null
+                  : () => context.push(insightsPath),
             ),
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            hPad,
-            AppSpacing.xs,
-            hPad,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Text(
-                context.l10n.practiceTabTests.toUpperCase(),
-                style: AppTextStyles.caption().copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.md),
+            child: Text(
+              context.l10n.practiceTopicStatsNote(title),
+              style: AppTextStyles.bodySm().copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
               ),
-              const Spacer(),
-              if (progress.testsTotal > 0)
-                Text(
-                  context.l10n.practiceTestsProgress(
-                    progress.testsDone,
-                    progress.testsTotal,
-                  ),
-                  style: AppTextStyles.labelSm().copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
-        Expanded(
-          child: tests.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.xxl),
-                  child: Text(
-                    context.l10n.practiceNoTests,
-                    style: AppTextStyles.bodySm().copyWith(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              AppSpacing.xs,
+              hPad,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Text(
+                  context.l10n.practiceTabTests.toUpperCase(),
+                  style: AppTextStyles.caption().copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const Spacer(),
+                if (progress.testsTotal > 0)
+                  Text(
+                    context.l10n.practiceTestsProgress(
+                      progress.testsDone,
+                      progress.testsTotal,
+                    ),
+                    style: AppTextStyles.labelSm().copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                )
-              : GridView.builder(
-                  primary: false,
-                  padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.xxl),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 200,
-                    mainAxisExtent: 128,
-                    crossAxisSpacing: AppSpacing.sm,
-                    mainAxisSpacing: AppSpacing.sm,
-                  ),
-                  itemCount: tests.length,
-                  itemBuilder: (context, i) {
-                    final test = tests[i];
-                    return PracticeTestCard(
-                      test: test,
-                      highlighted: i == nextIndex,
-                      borderColor: borderColor,
-                      accent: accent,
-                      onOpen: () => openPracticeTest(
-                        context,
-                        ref,
-                        subject: subject,
-                        topic: topic,
-                        title: title,
-                        test: test,
-                      ),
-                    );
-                  },
-                ),
+              ],
+            ),
+          ),
         ),
+        if (tests.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.xxl),
+              child: Text(
+                context.l10n.practiceNoTests,
+                style: AppTextStyles.bodySm().copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.xxl),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 200,
+                mainAxisExtent: 128,
+                crossAxisSpacing: AppSpacing.sm,
+                mainAxisSpacing: AppSpacing.sm,
+              ),
+              delegate: SliverChildBuilderDelegate((context, i) {
+                final test = tests[i];
+                return PracticeTestCard(
+                  test: test,
+                  highlighted: i == nextIndex,
+                  borderColor: borderColor,
+                  accent: accent,
+                  onOpen: () => openPracticeTest(
+                    context,
+                    ref,
+                    subject: subject,
+                    topic: topic,
+                    title: title,
+                    test: test,
+                  ),
+                );
+              }, childCount: tests.length),
+            ),
+          ),
       ],
     );
   }
