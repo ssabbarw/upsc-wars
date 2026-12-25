@@ -75,6 +75,15 @@ def read_document(target_date: date) -> dict:
     return doc.to_dict()
 
 
+def read_document_or_none(target_date: date) -> dict | None:
+    """Load the daily MCQ document for target_date, or None if missing."""
+    db = get_db()
+    doc = _doc_ref(db, target_date).get()
+    if not doc.exists:
+        return None
+    return doc.to_dict() or {}
+
+
 def write_document(target_date: date, document: dict):
     """
     Write the merged document to Firestore.

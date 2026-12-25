@@ -65,6 +65,7 @@ class PipelineReport:
         self.reachable_sources: list[str] = []
         self.failed_sources: list[str] = []
         self.hindi_ok = False
+        self.fallback_note: str | None = None
 
     def add_error(self, message: str):
         self.errors.append(message)
@@ -82,6 +83,7 @@ class PipelineReport:
         reachable_sources: list[str],
         failed_sources: list[str],
         hindi_ok: bool,
+        fallback_note: str | None = None,
     ):
         self.completed = True
         self.question_count = question_count
@@ -90,6 +92,7 @@ class PipelineReport:
         self.reachable_sources = reachable_sources
         self.failed_sources = failed_sources
         self.hindi_ok = hindi_ok
+        self.fallback_note = fallback_note
 
     def send_summary(self, start: datetime, end: datetime):
         duration = _format_duration(end - start)
@@ -113,10 +116,21 @@ class PipelineReport:
             send_email(subject, "\n".join(body_parts))
             return
 
-        subject = f"SUCCESS — {self.date_str}"
+        subject = (
+            f"SUCCESS — {self.date_str} (fallback: last 7 days)"
+            if self.fallback_note
+            else f"SUCCESS — {self.date_str}"
+        )
         body_parts = [
             f"Daily MCQ pipeline completed for {self.date_str}.\n",
             timing_block,
+        ]
+        if self.fallback_note:
+            body_parts.extend([
+                self.fallback_note,
+                "",
+            ])
+        body_parts.extend([
             f"Questions:        {self.question_count}/{self.questions_target}",
             f"Subjects covered: {', '.join(self.subjects) or 'N/A'}",
             f"Sources used:     {', '.join(self.reachable_sources) or 'N/A'}",
@@ -125,7 +139,7 @@ class PipelineReport:
             "",
             "This email is the English draft (daily_ca_drafts).",
             "The app reads live questions from daily_mcqs after auto-publish at 12:00 AM IST, if you have not published yourself.",
-        ]
+        ])
         if self.warnings:
             body_parts.append("\nWarnings:")
             body_parts.extend(f"  {i}. {w}" for i, w in enumerate(self.warnings, 1))

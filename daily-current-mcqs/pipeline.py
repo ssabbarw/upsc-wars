@@ -11,6 +11,9 @@ Steps:
     6. Write daily_ca_drafts/{YYYY-MM-DD} (no Hindi)
     7. Email + FCM the admin
 
+If every source URL is unreachable (coaching leave day), skip harvest and
+write a draft of 10 random questions from the last 7 published papers.
+
 Sunday is skipped. Hindi runs later when the admin publishes 5–10 items.
 
 Cron: Cloud Function `generateDailyCa` at 8:00 PM IST daily (pipeline no-ops on Sunday).
@@ -47,6 +50,14 @@ from services.transformer   import transform_all_questions, build_draft_document
 from services.formatter     import format_all_questions
 from services.firestore     import write_draft, notify_admin_fcm
 from services.email_service import PipelineReport
+from services.fallback      import (
+    FALLBACK_QUESTION_COUNT,
+    LOOKBACK_DAYS,
+    fallback_note,
+    load_recent_live_questions,
+    pick_random_questions,
+    to_draft_questions,
+)
 
 logging.basicConfig(
     level   = logging.INFO,
@@ -68,17 +79,26 @@ def write_local_preview(document: dict) -> Path:
     return out
 
 
-def _notify_admin(date_str: str, question_count: int, failed: bool):
+def _notify_admin(
+    date_str: str,
+    question_count: int,
+    failed: bool,
+    fallback: bool = False,
+):
     title = (
         f"CA draft failed — {date_str}"
         if failed
         else f"CA review ready — {date_str}"
     )
-    body = (
-        "Generation failed. Check the pipeline email."
-        if failed
-        else f"{question_count} English drafts ready. Pick 5–10 and publish."
-    )
+    if failed:
+        body = "Generation failed. Check the pipeline email."
+    elif fallback:
+        body = (
+            f"{question_count} fallback drafts ready from the last 7 days. "
+            "Pick 5–10 and publish."
+        )
+    else:
+        body = f"{question_count} English drafts ready. Pick 5–10 and publish."
     try:
         notify_admin_fcm(
             ADMIN_NOTIFY_EMAIL,
@@ -110,6 +130,154 @@ def _pipeline_result(
         "error": error,
         "reason": reason,
     }
+
+
+def _run_leave_day_fallback(
+    *,
+    today: date,
+    date_str: str,
+    report: PipelineReport,
+    failed_urls: list[dict],
+    local: bool,
+    is_weekend_pack: bool,
+) -> dict:
+    """
+    Coaching leave day: all source URLs unreachable.
+    Write a draft of random questions from the last 7 published papers.
+    """
+    log.warning(
+        "All source URLs unreachable — building a fallback draft from "
+        f"the last {LOOKBACK_DAYS} days"
+    )
+    report.add_warning(
+        "All source URLs unreachable. Using last-7-days fallback questions."
+    )
+
+    try:
+        pool, source_dates = load_recent_live_questions(today, days=LOOKBACK_DAYS)
+    except Exception as e:
+        report.add_error(
+            f"All source URLs unreachable, and last-7-days fallback failed: {e}"
+        )
+        if not local:
+            _notify_admin(date_str, 0, failed=True)
+        return _pipeline_result(
+            date_str,
+            ok=False,
+            error="All source URLs unreachable.",
+            reason="urls_unreachable",
+        )
+
+    picked = pick_random_questions(pool, count=FALLBACK_QUESTION_COUNT)
+    transformed = to_draft_questions(picked, today)
+    question_count = len(transformed)
+    log.info(
+        f"Fallback picked {question_count} questions from "
+        f"{len(pool)} available across {source_dates or ['no papers']}"
+    )
+
+    if question_count < MIN_QUESTIONS_TO_WRITE:
+        report.add_error(
+            "All source URLs unreachable. Last-7-days fallback found only "
+            f"{question_count} questions — below minimum {MIN_QUESTIONS_TO_WRITE}."
+        )
+        if not local:
+            _notify_admin(date_str, question_count, failed=True)
+        return _pipeline_result(
+            date_str,
+            ok=False,
+            question_count=question_count,
+            error="All source URLs unreachable.",
+            reason="urls_unreachable",
+        )
+
+    if question_count < FALLBACK_QUESTION_COUNT:
+        report.add_warning(
+            f"Fallback below target: {question_count}/{FALLBACK_QUESTION_COUNT} "
+            "questions available from the last 7 days"
+        )
+
+    log.info("Formatting fallback English display fields...")
+    transformed = format_all_questions(transformed)
+
+    note = fallback_note(
+        question_count=question_count,
+        source_dates=source_dates,
+    )
+    raw_data = {
+        "news_items_found": [],
+        "topics_covered": [],
+        "generated_at": datetime.now().isoformat(),
+        "fallback": True,
+        "fallback_reason": "urls_unreachable",
+        "fallback_source_dates": source_dates,
+    }
+    document = build_draft_document(
+        transformed_questions = transformed,
+        raw_data              = raw_data,
+        reachable_urls        = [],
+        failed_urls           = failed_urls,
+        target_date           = today,
+        prompt_version        = PROMPT_VERSION,
+        sonnet_model          = settings.MCQ_MODEL,
+        is_weekend_pack       = is_weekend_pack,
+    )
+    document["selected_topics"] = []
+    document["fallback"] = True
+    document["fallback_reason"] = "urls_unreachable"
+    document["fallback_source_dates"] = source_dates
+    document["hindi_available"] = all(
+        isinstance(q.get("hi"), dict) and q.get("hi") for q in transformed
+    )
+    document["metadata"]["fallback"] = True
+    document["metadata"]["fallback_reason"] = "urls_unreachable"
+    document["metadata"]["fallback_source_dates"] = source_dates
+    document["metadata"]["fallback_note"] = note
+
+    if local:
+        write_local_preview(document)
+        log.info(
+            f"═══ Local fallback preview ready — {question_count} questions "
+            "from the last 7 days. Run: python preview.py --serve-only"
+        )
+        return _pipeline_result(
+            date_str, ok=True, question_count=question_count, reason="local_fallback"
+        )
+
+    try:
+        write_draft(date_str, document)
+        log.info("Fallback draft write complete")
+    except Exception as e:
+        report.add_error(f"Firestore draft write failed: {e}")
+        _notify_admin(date_str, question_count, failed=True)
+        return _pipeline_result(
+            date_str,
+            ok=False,
+            question_count=question_count,
+            error=f"Firestore draft write failed: {e}",
+            reason="write_failed",
+        )
+
+    subjects = list(set(q["meta"].get("gs_subject", "") for q in transformed))
+    report.mark_success(
+        question_count    = question_count,
+        questions_target  = FALLBACK_QUESTION_COUNT,
+        subjects          = subjects,
+        reachable_sources = [],
+        failed_sources    = [u["name"] for u in failed_urls],
+        hindi_ok          = bool(document["hindi_available"]),
+        fallback_note     = note,
+    )
+    _notify_admin(date_str, question_count, failed=False, fallback=True)
+    log.info(
+        f"═══ Fallback draft ready — {question_count} questions from last 7 days ═══"
+    )
+    return _pipeline_result(
+        date_str,
+        ok=True,
+        question_count=question_count,
+        reason="leave_day_fallback",
+    )
 
 
 def run(today: date = None, questions_target: int = None, local: bool = False):
@@ -158,14 +326,13 @@ def run(today: date = None, questions_target: int = None, local: bool = False):
             report.add_warning(f"URL unreachable — {u['name']}: {u['url']}")
 
         if not reachable_urls:
-            report.add_error("All source URLs unreachable. No questions generated.")
-            if not local:
-                _notify_admin(date_str, 0, failed=True)
-            outcome = _pipeline_result(
-                date_str,
-                ok=False,
-                error="All source URLs unreachable.",
-                reason="urls_unreachable",
+            outcome = _run_leave_day_fallback(
+                today=today,
+                date_str=date_str,
+                report=report,
+                failed_urls=failed,
+                local=local,
+                is_weekend_pack=is_weekend_pack,
             )
             return outcome
 
