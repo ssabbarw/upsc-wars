@@ -216,28 +216,6 @@ class TextHighlights extends Table {
   DateTimeColumn get createdAt => dateTime().named('created_at')();
 }
 
-class RevisionQueue extends Table {
-  TextColumn get id => text()();
-  TextColumn get questionUuid =>
-      text().named('question_uuid').unique().references(Questions, #uuid)();
-  DateTimeColumn get dateAddedToQueue =>
-      dateTime().named('date_added_to_queue')();
-  IntColumn get numberOfTimesAnsweredCorrectlyInRevision => integer()
-      .named('number_of_times_answered_correctly_in_revision')
-      .withDefault(const Constant(0))();
-  IntColumn get numberOfTimesAnsweredIncorrectlyInRevision => integer()
-      .named('number_of_times_answered_incorrectly_in_revision')
-      .withDefault(const Constant(0))();
-  BoolColumn get hasGraduatedFromQueue => boolean()
-      .named('has_graduated_from_queue')
-      .withDefault(const Constant(false))();
-  DateTimeColumn get dateGraduated =>
-      dateTime().named('date_graduated').nullable()();
-
-  @override
-  Set<Column> get primaryKey => {id};
-}
-
 class UserTopicStats extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get subject => text()();
@@ -1279,7 +1257,7 @@ class SessionsDao extends DatabaseAccessor<UserDatabase>
     );
   }
 
-  /// Whether a home revision-queue session was completed in the hub window.
+  /// Whether a home incorrect/bookmark drill was completed in the hub window.
   ///
   /// Subject is required so a War warm-up (also tagged `daily_drill`) does not
   /// count as the afternoon revision loop.
@@ -1794,156 +1772,6 @@ class TextHighlightsDao extends DatabaseAccessor<UserDatabase>
   }
 }
 
-@DriftAccessor(tables: [RevisionQueue])
-class RevisionQueueDao extends DatabaseAccessor<UserDatabase>
-    with _$RevisionQueueDaoMixin {
-  RevisionQueueDao(super.db);
-
-  Future<void> add({
-    required String id,
-    required String questionUuid,
-    required DateTime dateAddedToQueue,
-  }) async {
-    final existing = await (select(
-      revisionQueue,
-    )..where((t) => t.questionUuid.equals(questionUuid))).getSingleOrNull();
-    if (existing == null) {
-      await into(revisionQueue).insert(
-        RevisionQueueCompanion.insert(
-          id: id,
-          questionUuid: questionUuid,
-          dateAddedToQueue: dateAddedToQueue,
-        ),
-      );
-      return;
-    }
-    await (update(revisionQueue)..where((t) => t.id.equals(existing.id))).write(
-      RevisionQueueCompanion(
-        dateAddedToQueue: Value(dateAddedToQueue),
-        hasGraduatedFromQueue: const Value(false),
-        dateGraduated: const Value(null),
-      ),
-    );
-  }
-
-  Future<void> updateCounts({
-    required String questionUuid,
-    required bool answeredCorrectly,
-  }) async {
-    final row = await (select(
-      revisionQueue,
-    )..where((t) => t.questionUuid.equals(questionUuid))).getSingleOrNull();
-    if (row == null) return;
-    final correct = answeredCorrectly
-        ? row.numberOfTimesAnsweredCorrectlyInRevision + 1
-        : row.numberOfTimesAnsweredCorrectlyInRevision;
-    final incorrect = answeredCorrectly
-        ? row.numberOfTimesAnsweredIncorrectlyInRevision
-        : row.numberOfTimesAnsweredIncorrectlyInRevision + 1;
-    await (update(
-      revisionQueue,
-    )..where((t) => t.questionUuid.equals(questionUuid))).write(
-      RevisionQueueCompanion(
-        numberOfTimesAnsweredCorrectlyInRevision: Value(correct),
-        numberOfTimesAnsweredIncorrectlyInRevision: Value(incorrect),
-      ),
-    );
-  }
-
-  Future<int> graduate(String questionUuid, DateTime dateGraduated) {
-    return (update(
-      revisionQueue,
-    )..where((t) => t.questionUuid.equals(questionUuid))).write(
-      RevisionQueueCompanion(
-        hasGraduatedFromQueue: const Value(true),
-        dateGraduated: Value(dateGraduated),
-      ),
-    );
-  }
-
-  Future<RevisionQueueData?> getRevisionQueueItemByQuestionUuid(
-    String questionUuid,
-  ) => (select(
-    revisionQueue,
-  )..where((t) => t.questionUuid.equals(questionUuid))).getSingleOrNull();
-
-  Future<List<RevisionQueueData>> fetchActiveQueue() =>
-      (select(revisionQueue)
-            ..where((t) => t.hasGraduatedFromQueue.equals(false))
-            ..orderBy([(t) => OrderingTerm.asc(t.dateAddedToQueue)]))
-          .get();
-
-  Future<List<String>> fetchActiveQueueRandomized(int limit) async {
-    final rows = await customSelect(
-      'SELECT question_uuid FROM revision_queue WHERE has_graduated_from_queue = 0 ORDER BY RANDOM() LIMIT ?',
-      variables: [Variable.withInt(limit)],
-      readsFrom: {revisionQueue},
-    ).get();
-    return rows.map((row) => row.read<String>('question_uuid')).toList();
-  }
-
-  Future<int> countActive() async {
-    final row = await customSelect(
-      'SELECT COUNT(*) AS c FROM revision_queue WHERE has_graduated_from_queue = 0',
-      readsFrom: {revisionQueue},
-    ).getSingle();
-    return row.read<int>('c');
-  }
-
-  Stream<int> watchActiveQueueCount() {
-    return customSelect(
-      'SELECT COUNT(*) AS c FROM revision_queue WHERE has_graduated_from_queue = 0',
-      readsFrom: {revisionQueue},
-    ).watchSingle().map((row) => row.read<int>('c'));
-  }
-
-  Future<Map<String, int>> getActiveQueueCountByTopic(String subject) async {
-    final rows = await customSelect(
-      '''
-      SELECT q.topic AS topic, COUNT(*) AS queue_count
-      FROM revision_queue rq
-      INNER JOIN questions q ON q.uuid = rq.question_uuid
-      WHERE rq.has_graduated_from_queue = 0 AND q.subject = ?
-      GROUP BY q.topic
-      ''',
-      variables: [Variable.withString(subject)],
-      readsFrom: {revisionQueue, questions},
-    ).get();
-
-    return {
-      for (final row in rows)
-        row.read<String>('topic'): row.read<int>('queue_count'),
-    };
-  }
-
-  Future<int> getActiveDistinctTrapTypeCount({
-    required String negativeFramingTrapType,
-  }) async {
-    final row = await customSelect(
-      '''
-      SELECT COUNT(*) AS trap_count
-      FROM (
-        SELECT DISTINCT q.trap_type AS trap_key
-        FROM revision_queue rq
-        INNER JOIN questions q ON q.uuid = rq.question_uuid
-        WHERE rq.has_graduated_from_queue = 0 AND q.trap_type IS NOT NULL
-
-        UNION
-
-        SELECT DISTINCT ? AS trap_key
-        FROM revision_queue rq
-        INNER JOIN questions q ON q.uuid = rq.question_uuid
-        WHERE rq.has_graduated_from_queue = 0 AND q.negative_framing = 1
-      )
-      ''',
-      variables: [Variable.withString(negativeFramingTrapType)],
-      readsFrom: {revisionQueue, questions},
-    ).getSingle();
-
-    return row.read<int>('trap_count');
-  }
-}
-
 @DriftAccessor(tables: [UserFeatureStats])
 class UserFeatureStatsDao extends DatabaseAccessor<UserDatabase>
     with _$UserFeatureStatsDaoMixin {
@@ -2137,7 +1965,6 @@ class UserTopicStatsDao extends DatabaseAccessor<UserDatabase>
     QuestionAttemptRecords,
     Bookmarks,
     TextHighlights,
-    RevisionQueue,
     UserTopicStats,
     UserFeatureStats,
     UserTrapStats,
@@ -2152,7 +1979,6 @@ class UserTopicStatsDao extends DatabaseAccessor<UserDatabase>
     QuestionAttemptRecordsDao,
     BookmarksDao,
     TextHighlightsDao,
-    RevisionQueueDao,
     UserTopicStatsDao,
     UserFeatureStatsDao,
     UserTrapStatsDao,
@@ -2162,7 +1988,7 @@ class UserDatabase extends _$UserDatabase {
   UserDatabase([QueryExecutor? executor]) : super(executor ?? _openUnifiedDb());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// True when [column] already exists on [table] (handles prebuilt DBs whose
   /// `user_version` lags behind the actual schema).
@@ -2331,6 +2157,9 @@ class UserDatabase extends _$UserDatabase {
           'CREATE INDEX IF NOT EXISTS idx_text_highlights_question '
           'ON text_highlights(question_uuid, language)',
         );
+      }
+      if (from < 12) {
+        await customStatement('DROP TABLE IF EXISTS revision_queue');
       }
     },
   );

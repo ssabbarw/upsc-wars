@@ -235,14 +235,6 @@ class PerformanceTopicScreen extends ConsumerWidget {
                       style: AppTextStyles.label(),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  OutlinedButton(
-                    onPressed: () => context.push('/revision-queue'),
-                    child: Text(
-                      'Open revision queue',
-                      style: AppTextStyles.label(),
-                    ),
-                  ),
                   const SizedBox(height: AppSpacing.xl),
                   Text(
                     'Accuracy trend (14 days)',

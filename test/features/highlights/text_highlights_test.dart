@@ -28,8 +28,15 @@ void main() {
       expect(displayPlainText('a **bold** c'), 'a bold c');
     });
 
-    test('unclosed marker stays literal', () {
-      expect(displayPlainText('a **bold'), 'a **bold');
+    test('unclosed marker is stripped', () {
+      expect(displayPlainText('a **bold'), 'a bold');
+    });
+
+    test('markdown hyphens become bullets', () {
+      expect(
+        displayPlainText('- Statement 1 is correct'),
+        '• Statement 1 is correct',
+      );
     });
 
     test('plain text unchanged', () {

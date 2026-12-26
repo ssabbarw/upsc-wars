@@ -7,7 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../widgets/daily_revision_choice_sheet.dart';
 import '../../../l10n/l10n.dart';
 
-/// Notification / cold-start entry that lands on the revision queue.
+/// Notification / cold-start entry that opens the incorrect / bookmark drill.
 class DailyDrillLaunchScreen extends ConsumerStatefulWidget {
   const DailyDrillLaunchScreen({super.key});
 

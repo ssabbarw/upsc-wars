@@ -8,6 +8,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../shared/utils/explainer_video_cache.dart';
 import '../../shared/utils/youtube_video_id.dart';
+import '../debug/home_video_log.dart';
 import 'app_language_helpers.dart';
 import 'kill_switch_provider.dart';
 import 'prefs_provider.dart';
@@ -149,13 +150,24 @@ final class HomePageVideoPayload {
 
   static HomePageVideoPayload? tryParse(String raw) {
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty) {
+      homeVideoLog('parse skip: empty home_page_video JSON');
+      return null;
+    }
     try {
       final decoded = jsonDecode(trimmed);
-      if (decoded is! Map) return null;
+      if (decoded is! Map) {
+        homeVideoLog(
+          'parse fail: JSON is ${decoded.runtimeType}, expected object',
+        );
+        return null;
+      }
       final map = Map<String, dynamic>.from(decoded);
       final version = _readVersion(map);
-      if (version == null || version < 1) return null;
+      if (version == null || version < 1) {
+        homeVideoLog('parse fail: version=${map['version']}');
+        return null;
+      }
 
       final parsedVideos = <ExplainerVideoItem>[];
       final rawVideos = map['videos'];
@@ -180,7 +192,13 @@ final class HomePageVideoPayload {
         fallbackId: 'main_v$version',
       );
       if (parsedVideos.isEmpty) {
-        if (topItem == null) return null;
+        if (topItem == null) {
+          homeVideoLog(
+            'parse fail: no stream_url/stream_url_hi/video_link '
+            'keys=${map.keys.toList()}',
+          );
+          return null;
+        }
         parsedVideos.add(topItem);
       }
 
@@ -199,7 +217,8 @@ final class HomePageVideoPayload {
             ? HomePageVideoLayout.compact
             : HomePageVideoLayout.hero,
       );
-    } on Object {
+    } on Object catch (e, st) {
+      homeVideoLog('parse fail: exception', error: e, stackTrace: st);
       return null;
     }
   }
@@ -248,35 +267,74 @@ HomePageVideoOrientation _parseOrientation(String raw) {
 /// Understand UPSC Wars video card.
 @Riverpod(keepAlive: true)
 Future<HomePageVideoPayload?> homePageVideoPayload(Ref ref) async {
-  if (kIsWeb) return null;
-  await ref.watch(killSwitchProvider.future);
-  final raw = FirebaseRemoteConfig.instance
-      .getString(homePageVideoRemoteConfigKey)
-      .trim();
-  final parsed = HomePageVideoPayload.tryParse(raw);
-  if (parsed == null) return null;
-  if (!parsed.primaryVideo.hasValidSource) return null;
-  final prefs = await ref.watch(prefsServiceProvider.future);
-  final streamUrl = parsed.primaryVideo.effectiveStreamUrl(
-    isHindi: normalizeAppLanguage(prefs.language) == 'hi',
-  );
-  if (streamUrl != null && !await ExplainerVideoCache.isAvailable(streamUrl)) {
+  if (kIsWeb) {
+    homeVideoLog('payload skip: web');
     return null;
   }
+  await ref.watch(killSwitchProvider.future);
+  final rc = FirebaseRemoteConfig.instance;
+  final value = rc.getValue(homePageVideoRemoteConfigKey);
+  final raw = value.asString().trim();
+  homeVideoLog(
+    'payload read source=${value.source} status=${rc.lastFetchStatus} '
+    'len=${raw.length} preview=${homeVideoLogPreview(raw)}',
+  );
+  final parsed = HomePageVideoPayload.tryParse(raw);
+  if (parsed == null) {
+    homeVideoLog('payload hidden: parse returned null');
+    return null;
+  }
+  if (!parsed.primaryVideo.hasValidSource) {
+    homeVideoLog('payload hidden: primary video has no playable source');
+    return null;
+  }
+  final prefs = await ref.watch(prefsServiceProvider.future);
+  final isHindi = normalizeAppLanguage(prefs.language) == 'hi';
+  final streamUrl = parsed.primaryVideo.effectiveStreamUrl(isHindi: isHindi);
+  homeVideoLog(
+    'payload parsed version=${parsed.version} id=${parsed.primaryVideo.id} '
+    'lang=${isHindi ? 'hi' : 'en'} stream=$streamUrl '
+    'poster=${parsed.thumbnailUrl}',
+  );
+  if (streamUrl != null && !await ExplainerVideoCache.isAvailable(streamUrl)) {
+    homeVideoLog('payload hidden: stream not available $streamUrl');
+    return null;
+  }
+  homeVideoLog('payload ready version=${parsed.version}');
   return parsed;
 }
 
 @Riverpod(keepAlive: true)
 Future<HomePageVideoPayload?> homePageVideoVisible(Ref ref) async {
   final payload = await ref.watch(homePageVideoPayloadProvider.future);
-  if (payload == null) return null;
-  if (!payload.primaryVideo.hasValidSource) return null;
+  if (payload == null) {
+    homeVideoLog('visible=false: payload is null');
+    return null;
+  }
+  if (!payload.primaryVideo.hasValidSource) {
+    homeVideoLog('visible=false: no playable source');
+    return null;
+  }
   final prefs = await ref.watch(prefsServiceProvider.future);
   final session = ref.watch(understandHomeSessionHiddenProvider);
   final videoKey = UnderstandHomeDismissKeys.video(payload.version);
   // Legacy permanent dismiss + two-strike soft/permanent.
-  if (prefs.homePageVideoDismissedVersion >= payload.version) return null;
-  if (isUnderstandHomeHidden(prefs, session, videoKey)) return null;
+  if (prefs.homePageVideoDismissedVersion >= payload.version) {
+    homeVideoLog(
+      'visible=false: dismissedVersion=${prefs.homePageVideoDismissedVersion} '
+      'payloadVersion=${payload.version}',
+    );
+    return null;
+  }
+  if (isUnderstandHomeHidden(prefs, session, videoKey)) {
+    homeVideoLog(
+      'visible=false: understand-home hidden key=$videoKey '
+      'count=${prefs.understandHomeDismissCount(videoKey)} '
+      'session=$session',
+    );
+    return null;
+  }
+  homeVideoLog('visible=true version=${payload.version} key=$videoKey');
   return payload;
 }
 

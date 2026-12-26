@@ -108,8 +108,8 @@ Future<List<PracticeSeedSubjectResult>> seedPracticeConfidenceMix(
   return results;
 }
 
-/// Deletes every local session, answer, topic / trap stat and revision-queue
-/// entry. Bookmarks, highlights and the question bank stay.
+/// Deletes every local session, answer, and topic / trap stat.
+/// Bookmarks, highlights and the question bank stay.
 Future<void> clearPracticeData(UserDatabase db) async {
   await db.transaction(() async {
     await db.delete(db.questionAttemptRecords).go();
@@ -117,7 +117,6 @@ Future<void> clearPracticeData(UserDatabase db) async {
     await db.delete(db.sessions).go();
     await db.delete(db.userTopicStats).go();
     await db.delete(db.userTrapStats).go();
-    await db.delete(db.revisionQueue).go();
   });
 }
 

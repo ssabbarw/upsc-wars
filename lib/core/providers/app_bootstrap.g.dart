@@ -8,17 +8,26 @@ part of 'app_bootstrap.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Ensures SharedPreferences is ready and the question bank file is copied on first launch.
+/// Runs after the first frame is painted so Android cold start is not blocked.
+/// Ensures SharedPreferences, the question bank, date formatting, Firebase, and
+/// analytics are ready before [_RootMaterialApp] mounts, while deferring slow
+/// network/background work (anonymous auth, WorkManager, surfaces refresh).
 
 @ProviderFor(appBootstrap)
 final appBootstrapProvider = AppBootstrapProvider._();
 
-/// Ensures SharedPreferences is ready and the question bank file is copied on first launch.
+/// Runs after the first frame is painted so Android cold start is not blocked.
+/// Ensures SharedPreferences, the question bank, date formatting, Firebase, and
+/// analytics are ready before [_RootMaterialApp] mounts, while deferring slow
+/// network/background work (anonymous auth, WorkManager, surfaces refresh).
 
 final class AppBootstrapProvider
     extends $FunctionalProvider<AsyncValue<void>, void, FutureOr<void>>
     with $FutureModifier<void>, $FutureProvider<void> {
-  /// Ensures SharedPreferences is ready and the question bank file is copied on first launch.
+  /// Runs after the first frame is painted so Android cold start is not blocked.
+  /// Ensures SharedPreferences, the question bank, date formatting, Firebase, and
+  /// analytics are ready before [_RootMaterialApp] mounts, while deferring slow
+  /// network/background work (anonymous auth, WorkManager, surfaces refresh).
   AppBootstrapProvider._()
     : super(
         from: null,
@@ -44,4 +53,4 @@ final class AppBootstrapProvider
   }
 }
 
-String _$appBootstrapHash() => r'1d1ac2537c127e6bf031fde598bf191960a4f8b4';
+String _$appBootstrapHash() => r'a99617399c3e7618d0a22767f3c2c75e8af41fed';

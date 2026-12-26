@@ -431,14 +431,6 @@ class TestSessionNotifier extends _$TestSessionNotifier {
         ),
       );
 
-      if (isCorrect &&
-          (s.subject == 'revision' || s.subject == 'revision_quick')) {
-        final rev = await ref.read(
-          updateRevisionQueueProgressUseCaseProvider.future,
-        );
-        await rev.execute(q.uuid);
-      }
-
       final updatedQuestions = [...s.questions];
       updatedQuestions[current.currentIndex] = q.copyWith(
         selectedOption: option.toLowerCase(),

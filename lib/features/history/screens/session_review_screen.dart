@@ -219,7 +219,6 @@ class _SingleQuestionReviewScreenState
   bool _loadingMeta = true;
   Object? _metaError;
   bool _bookmarked = false;
-  bool _queued = false;
 
   @override
   void initState() {
@@ -242,14 +241,10 @@ class _SingleQuestionReviewScreenState
     });
     try {
       final repo = await ref.read(testEngineRepositoryProvider.future);
-      final userDb = ref.read(userDatabaseProvider);
       final bookmarked = await repo.isBookmarked(widget.args.question.uuid);
-      final rq = await userDb.revisionQueueDao
-          .getRevisionQueueItemByQuestionUuid(widget.args.question.uuid);
       if (!mounted) return;
       setState(() {
         _bookmarked = bookmarked;
-        _queued = rq != null;
         _loadingMeta = false;
       });
     } catch (e) {
@@ -283,7 +278,6 @@ class _SingleQuestionReviewScreenState
 
     final q = widget.args.question;
     final isBookmarked = _bookmarked;
-    final isQueued = _queued;
 
     return Scaffold(
       body: SafeArea(
@@ -295,7 +289,6 @@ class _SingleQuestionReviewScreenState
           current: 1,
           total: 1,
           isBookmarked: isBookmarked,
-          isQueued: isQueued,
           confidenceSessionId: null,
           onShare: () => unawaited(
             showShareTestBottomSheet(
@@ -314,7 +307,6 @@ class _SingleQuestionReviewScreenState
             if (!mounted) return;
             setState(() {
               _bookmarked = !isBookmarked;
-              _queued = true; // match session review bookmark handler
             });
           },
           onPrev: () {},
@@ -324,17 +316,6 @@ class _SingleQuestionReviewScreenState
             } else {
               context.go('/');
             }
-          },
-          onAddToRevision: () async {
-            if (isQueued) return;
-            final userDb = ref.read(userDatabaseProvider);
-            await userDb.revisionQueueDao.add(
-              id: reviewSessionUuid.v4(),
-              questionUuid: q.uuid,
-              dateAddedToQueue: DateTime.now(),
-            );
-            if (!mounted) return;
-            setState(() => _queued = true);
           },
           uiLanguage: watchAppLanguage(ref),
         ),
@@ -404,7 +385,6 @@ class SessionReviewScreen extends HookConsumerWidget {
             final bookmarks = useState<Map<String, bool>>(
               state.bookmarkedByUuid,
             );
-            final queue = useState<Map<String, bool>>(state.queuedByUuid);
             final shareLayerLink = useMemoized(LayerLink.new);
             final shareCoachRequested = useRef(false);
             final q = state.questions[index.value];
@@ -417,7 +397,6 @@ class SessionReviewScreen extends HookConsumerWidget {
                 .where((e) => e.status == 'wrong')
                 .length;
             final isBookmarked = bookmarks.value[q.uuid] ?? false;
-            final isQueued = queue.value[q.uuid] ?? false;
 
             useEffect(() {
               unawaited(
@@ -469,7 +448,6 @@ class SessionReviewScreen extends HookConsumerWidget {
               current: current,
               total: total,
               isBookmarked: isBookmarked,
-              isQueued: isQueued,
               confidenceSessionId: sessionId,
               analyticsSource:
                   DemoDiagnosticEphemeralStore.instance.peek(sessionId) != null
@@ -493,7 +471,6 @@ class SessionReviewScreen extends HookConsumerWidget {
                   await repo.addBookmark(q.uuid);
                 }
                 bookmarks.value = {...bookmarks.value, q.uuid: !isBookmarked};
-                queue.value = {...queue.value, q.uuid: true};
               },
               onPrev: () {
                 if (index.value > 0) index.value = index.value - 1;
@@ -508,16 +485,6 @@ class SessionReviewScreen extends HookConsumerWidget {
                 } else {
                   index.value = index.value + 1;
                 }
-              },
-              onAddToRevision: () async {
-                if (queue.value[q.uuid] == true) return;
-                final userDb = ref.read(userDatabaseProvider);
-                await userDb.revisionQueueDao.add(
-                  id: reviewSessionUuid.v4(),
-                  questionUuid: q.uuid,
-                  dateAddedToQueue: DateTime.now(),
-                );
-                queue.value = {...queue.value, q.uuid: true};
               },
               uiLanguage: uiLanguage,
             );
@@ -538,11 +505,9 @@ class ReviewBody extends StatelessWidget {
     required this.current,
     required this.total,
     required this.isBookmarked,
-    required this.isQueued,
     required this.onToggleBookmark,
     required this.onPrev,
     required this.onNext,
-    this.onAddToRevision,
     this.isRevisionMode = false,
     this.hideVerdictStrip = false,
     required this.uiLanguage,
@@ -574,11 +539,9 @@ class ReviewBody extends StatelessWidget {
   /// When set, overrides Done vs Next on the last item (`current == total`).
   final bool? isLastPage;
   final bool isBookmarked;
-  final bool isQueued;
   final VoidCallback onToggleBookmark;
   final VoidCallback onPrev;
   final VoidCallback onNext;
-  final VoidCallback? onAddToRevision;
   final bool isRevisionMode;
 
   /// Hide the correct/wrong/skipped banner. Used when browsing solutions
@@ -851,30 +814,6 @@ class ReviewBody extends StatelessWidget {
             ),
           ),
         ),
-        if (!isRevisionMode)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: isQueued
-                ? Text(
-                    context.l10n.reviewInRevisionQueue,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF1D9E75),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  )
-                : InkWell(
-                    onTap: onAddToRevision,
-                    child: Text(
-                      context.l10n.reviewAddToRevisionQueue,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-          ),
       ],
     );
   }

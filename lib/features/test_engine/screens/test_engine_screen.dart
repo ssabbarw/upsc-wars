@@ -7,6 +7,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/config/feature_flags.dart';
 import '../../../core/debug/upsc_wars_trace.dart';
 import '../../../core/services/battle_messaging_service.dart';
 import '../../../core/responsive/app_breakpoints.dart';
@@ -36,7 +37,6 @@ import '../../../shared/widgets/reading_font_resize_button.dart';
 import '../../../shared/theme/dark_mode_toggle.dart';
 import '../../../shared/widgets/debug_correct_answer_banner.dart';
 import '../../../shared/widgets/dismissible_modal_sheet.dart';
-import '../../question_editor/widgets/question_editor_access.dart';
 import '../../../shared/widgets/selectable_copy_search_text.dart';
 import '../../../shared/widgets/side_drawer_host.dart';
 import '../../../shared/widgets/app_toast.dart';
@@ -691,7 +691,7 @@ class _TestEngineLoaded extends HookConsumerWidget {
         onBack: () => Navigator.of(context).maybePop(),
         middle: isSingleQuestionTutorial
             ? null
-            : _ExamStatusLabel(sessionId: sessionId),
+            : _ExamTopicLabel(sessionId: sessionId),
         trailing: isSingleQuestionTutorial
             ? null
             : Row(
@@ -1510,14 +1510,15 @@ class _TopBar extends HookConsumerWidget {
         if (v == null || s == null) return null;
         final i = v.currentIndex;
         if (i < 0 || i >= s.questions.length) return null;
-        final q = s.questions[i];
-        return (v.currentIndex, s.questions.length, q.uuid);
+        final timed =
+            s.isTimed && (s.mode != 'exam' || s.timeLimitSecs != null);
+        return (v.currentIndex, s.questions.length, timed);
       }),
     );
 
     if (snap == null) return const SizedBox.shrink();
 
-    final (currentIndex, qLen, questionUuid) = snap;
+    final (currentIndex, qLen, isTimed) = snap;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -1547,11 +1548,10 @@ class _TopBar extends HookConsumerWidget {
             const SizedBox(width: AppSpacing.md),
           ] else
             const Spacer(),
-          QuestionEditorIconButton(
-            questionUuid: questionUuid,
-            onReturned: () =>
-                ref.read(testSessionProvider(sessionId).notifier).reload(),
-          ),
+          if (isTimed) ...[
+            _TopBarTimerLabel(sessionId: sessionId),
+            const SizedBox(width: AppSpacing.sm),
+          ],
           const ReadingFontResizeButton(),
           const SizedBox(width: AppSpacing.xs),
           const _TopBarDarkModeToggle(),
@@ -1668,19 +1668,16 @@ class _TopBarTimerLabel extends HookConsumerWidget {
         final v = a.asData?.value;
         final s = v?.session;
         if (v == null || s == null) return null;
+        if (!s.isTimed) return null;
         if (s.mode == 'exam') {
-          if (s.isTimed && s.timeLimitSecs != null) {
-            final remain = (s.timeLimitSecs! - v.totalElapsedSecs).clamp(
-              0,
-              1 << 30,
-            );
-            return ('et', remain, remain <= 300, v.currentIndex, false);
-          }
-          return ('eu', v.totalElapsedSecs, false, v.currentIndex, false);
+          if (s.timeLimitSecs == null) return null;
+          final remain = (s.timeLimitSecs! - v.totalElapsedSecs).clamp(
+            0,
+            1 << 30,
+          );
+          return ('et', remain, remain <= 300, v.currentIndex, false);
         }
-        if (v.learningRemainingSecs < 0) {
-          return ('lr', 0, false, v.currentIndex, v.explanationVisible);
-        }
+        if (v.learningRemainingSecs < 0) return null;
         return (
           'l',
           v.learningRemainingSecs,
@@ -1770,9 +1767,6 @@ class _TopBarTimerLabel extends HookConsumerWidget {
       case 'et':
         rightLabel = _mmss(t.$2);
         rightColor = t.$3 == true ? AppColors.wrong : scheme.onSurface;
-      case 'eu':
-        rightLabel = _mmss(t.$2);
-        rightColor = scheme.onSurface;
       case 'l':
         final left = t.$2;
         rightLabel = _mmss(left);
@@ -1783,9 +1777,6 @@ class _TopBarTimerLabel extends HookConsumerWidget {
         } else {
           rightColor = AppColors.wrong;
         }
-      case 'lr':
-        rightLabel = 'Review';
-        rightColor = scheme.onSurfaceVariant;
       default:
         rightLabel = '00:00';
         rightColor = scheme.onSurface;
@@ -1866,22 +1857,24 @@ class _QuestionArea extends HookConsumerWidget {
         featureKey ==
             QuestionSourceConstants.analyticsDailyCurrentAffairsRevise;
     final expandDeepDive = isDemoDiagnostic;
-    final caExplanationExpanded = useState(false);
-    useEffect(() {
-      caExplanationExpanded.value = false;
-      return null;
-    }, [question.uuid]);
+    final caExplanationOpenedUuids = useState(<String>{});
+    final caExplanationExpanded = caExplanationOpenedUuids.value.contains(
+      question.uuid,
+    );
     final caPromptShownUuids = useRef(<String>{});
-    final caExplanationOpenedUuids = useRef(<String>{});
     final caSkipLoggedUuids = useRef(<String>{});
     final caPromptShownAtByUuid = useRef(<String, DateTime>{});
     final explanationKey = useMemoized(GlobalKey.new);
     final demoExplanationStartKey = useMemoized(GlobalKey.new);
     final caExplanationPromptKey = useMemoized(GlobalKey.new);
-    final explanationWasVisible = useRef<bool?>(null);
+    final explanationScrollSeen =
+        useRef<({String uuid, bool explanationVisible})?>(null);
     useEffect(() {
-      final was = explanationWasVisible.value;
-      explanationWasVisible.value = explanationVisible;
+      final previous = explanationScrollSeen.value;
+      explanationScrollSeen.value = (
+        uuid: question.uuid,
+        explanationVisible: explanationVisible,
+      );
       if (mode != 'learning' || !explanationVisible) return null;
       // Daily CA keeps the explanation behind Show explanation. Count it
       // only after that tap, not when the question is merely attempted.
@@ -1896,9 +1889,13 @@ class _QuestionArea extends HookConsumerWidget {
       // Daily CA keeps the explanation behind Show explanation, so that
       // prompt owns the later scroll. Demo CA reveals with the answer.
       if (isCurrentAffairs && !isDemoDiagnostic) return null;
-      final isInitialObservation = was == null;
-      final justRevealed = was == false;
-      if (!isInitialObservation && !justRevealed) return null;
+      // Autoscroll only when this question is answered in place. Prev/next
+      // onto an already attempted question should stay at the top.
+      final justRevealed =
+          previous != null &&
+          previous.uuid == question.uuid &&
+          !previous.explanationVisible;
+      if (!justRevealed) return null;
       var cancelled = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(() async {
@@ -1955,14 +1952,27 @@ class _QuestionArea extends HookConsumerWidget {
       });
       return () => cancelled = true;
     }, [explanationVisible, question.uuid]);
+    final caPromptScrollSeen =
+        useRef<({String uuid, bool explanationVisible})?>(null);
     useEffect(() {
+      final previous = caPromptScrollSeen.value;
+      caPromptScrollSeen.value = (
+        uuid: question.uuid,
+        explanationVisible: explanationVisible,
+      );
       if (mode != 'learning' ||
           !isCurrentAffairs ||
           isDemoDiagnostic ||
           !explanationVisible ||
-          caExplanationExpanded.value) {
+          caExplanationExpanded) {
         return null;
       }
+      // Scroll to Show explanation only on the answer that just revealed it.
+      final justAttempted =
+          previous != null &&
+          previous.uuid == question.uuid &&
+          !previous.explanationVisible;
+      if (!justAttempted) return null;
       var cancelled = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(() async {
@@ -1972,7 +1982,7 @@ class _QuestionArea extends HookConsumerWidget {
         }());
       });
       return () => cancelled = true;
-    }, [explanationVisible, question.uuid, caExplanationExpanded.value]);
+    }, [explanationVisible, question.uuid, caExplanationExpanded]);
     final isHindi = uiLanguage == 'hi';
     final displayText = isHindi ? question.displayTextHi : question.displayText;
     final optionA = isHindi ? question.optionAHi : question.optionA;
@@ -2012,11 +2022,14 @@ class _QuestionArea extends HookConsumerWidget {
         isCurrentAffairs &&
         !isDemoDiagnostic &&
         explanationVisible &&
-        !caExplanationExpanded.value;
+        !caExplanationExpanded;
 
     void revealCaExplanation() {
-      caExplanationExpanded.value = true;
-      if (caExplanationOpenedUuids.value.add(question.uuid)) {
+      if (!caExplanationOpenedUuids.value.contains(question.uuid)) {
+        caExplanationOpenedUuids.value = {
+          ...caExplanationOpenedUuids.value,
+          question.uuid,
+        };
         final shownAt = caPromptShownAtByUuid.value[question.uuid];
         final dwellMs = shownAt == null
             ? 0
@@ -2103,7 +2116,10 @@ class _QuestionArea extends HookConsumerWidget {
                     uiLanguage: uiLanguage,
                     verdict: learningVerdict,
                     expandDeepDive: expandDeepDive,
-                    showPostQotd: !isDemoDiagnostic,
+                    showPostQotd:
+                        FeatureFlags.qotd &&
+                        FeatureFlags.qotdPosting &&
+                        !isDemoDiagnostic,
                     analyticsSource: isDemoDiagnostic ? 'demo_test' : 'in_test',
                   ),
           )
@@ -2786,6 +2802,7 @@ class _OptionRow extends HookConsumerWidget {
                                       color: text,
                                     ),
                                   ),
+                                  emphasis: QuestionTextEmphasis.quotes,
                                 ),
                               ),
                             ),
@@ -2941,75 +2958,72 @@ class _ExplanationCard extends HookConsumerWidget {
       null => (scheme.surfaceContainerLow, null, null, null, null),
     };
 
-    return ClipRRect(
-      borderRadius: cardRadius,
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        key: ValueKey('${question.uuid}-${verdict?.name ?? 'none'}'),
-        decoration: BoxDecoration(
-          color: cardColor,
-          border: accent == null
-              ? null
-              : Border.all(color: accent.withValues(alpha: 0.4), width: 0.5),
-        ),
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (icon != null && label != null) ...[
-              Row(
-                children: [
-                  Icon(icon, size: 18, color: accent),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    label,
-                    style: AppTextStyles.label().copyWith(
-                      color: accentText,
-                      fontWeight: FontWeight.w700,
-                    ),
+    return Container(
+      key: ValueKey('${question.uuid}-${verdict?.name ?? 'none'}'),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: cardRadius,
+        border: accent == null
+            ? null
+            : Border.all(color: accent.withValues(alpha: 0.4), width: 0.5),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, AppSpacing.lg, 10, AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (icon != null && label != null) ...[
+            Row(
+              children: [
+                Icon(icon, size: 18, color: accent),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  label,
+                  style: AppTextStyles.label().copyWith(
+                    color: accentText,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-            ExplanationCard(
-              questionUuid: question.uuid,
-              language: uiLanguage,
-              demoForceDeepDive: expandDeepDive ? true : null,
-              analyticsSource: analyticsSource,
-              translation: QuestionTranslation(
-                finalExplanation: finalExplanation,
-                statementAnalysis: statementAnalysis
-                    .map(
-                      (e) => StatementAnalysisVm(
-                        statement: e.label,
-                        isCorrect: e.isCorrect,
-                        reason: e.reason,
-                      ),
-                    )
-                    .toList(),
-                eliminationLogic: eliminationLogic,
-                strongDistractor: strongDistractor,
-                upscTrapExplanation: upscTrapExplanation,
-                conceptsUsed: question.conceptsUsed,
-              ),
-              showStatements: statementAnalysis.isNotEmpty,
-            ),
-            if (showPostQotd) ...[
-              const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                onPressed: () => showShareQotdSheet(
-                  context: context,
-                  ref: ref,
-                  questionUuid: question.uuid,
-                  correctOption: question.correctOption,
                 ),
-                icon: const Icon(Icons.groups_2_outlined),
-                label: const Text('Post QOTD'),
-              ),
-            ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
           ],
-        ),
+          ExplanationCard(
+            questionUuid: question.uuid,
+            language: uiLanguage,
+            demoForceDeepDive: expandDeepDive ? true : null,
+            analyticsSource: analyticsSource,
+            translation: QuestionTranslation(
+              finalExplanation: finalExplanation,
+              statementAnalysis: statementAnalysis
+                  .map(
+                    (e) => StatementAnalysisVm(
+                      statement: e.label,
+                      isCorrect: e.isCorrect,
+                      reason: e.reason,
+                    ),
+                  )
+                  .toList(),
+              eliminationLogic: eliminationLogic,
+              strongDistractor: strongDistractor,
+              upscTrapExplanation: upscTrapExplanation,
+              conceptsUsed: question.conceptsUsed,
+            ),
+            showStatements: statementAnalysis.isNotEmpty,
+          ),
+          if (showPostQotd) ...[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => showShareQotdSheet(
+                context: context,
+                ref: ref,
+                questionUuid: question.uuid,
+                correctOption: question.correctOption,
+              ),
+              icon: const Icon(Icons.groups_2_outlined),
+              label: const Text('Post QOTD'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -3176,47 +3190,70 @@ class _SubmitTestButton extends StatelessWidget {
   }
 }
 
-/// Topic (ellipsized) followed by the session timer.
-class _ExamStatusLabel extends HookConsumerWidget {
-  const _ExamStatusLabel({required this.sessionId});
+final _isoDateTopic = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// Daily CA stores the paper date as the session topic. Keep that date
+/// off the test chrome.
+bool _showTestTopicLabel({
+  required String? topic,
+  required String? subject,
+  required String? analyticsFeatureKey,
+}) {
+  final raw = topic?.trim() ?? '';
+  if (raw.isEmpty) return false;
+  if (_isoDateTopic.hasMatch(raw)) return false;
+  if (subject == QuestionSourceConstants.dailyCaSessionSubject) return false;
+  if (analyticsFeatureKey ==
+          QuestionSourceConstants.analyticsDailyCurrentAffairs ||
+      analyticsFeatureKey ==
+          QuestionSourceConstants.analyticsDailyCurrentAffairsRevise) {
+    return false;
+  }
+  return true;
+}
+
+/// Topic label for the test chrome. Empty when the session has no topic.
+class _ExamTopicLabel extends HookConsumerWidget {
+  const _ExamTopicLabel({required this.sessionId});
 
   final String sessionId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final topic = ref.watch(
-      testSessionProvider(
-        sessionId,
-      ).select((a) => a.asData?.value.session?.topic),
+    final snap = ref.watch(
+      testSessionProvider(sessionId).select((a) {
+        final s = a.asData?.value.session;
+        if (s == null) return null;
+        return (s.topic, s.subject, s.analyticsFeatureKey);
+      }),
     );
+    if (snap == null) return const SizedBox.shrink();
+    final (topic, subject, analyticsFeatureKey) = snap;
+    if (!_showTestTopicLabel(
+      topic: topic,
+      subject: subject,
+      analyticsFeatureKey: analyticsFeatureKey,
+    )) {
+      return const SizedBox.shrink();
+    }
     final packIndex = PyqConstants.packIndexFromTopic(topic);
     final topicLabel = packIndex != null
         ? context.l10n.pyqTestN(packIndex + 1)
         : topic;
-    return Row(
-      children: [
-        if (topicLabel != null && topicLabel.isNotEmpty)
-          Expanded(
-            child: Text(
-              topicLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption().copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          )
-        else
-          const Spacer(),
-        const SizedBox(width: AppSpacing.sm),
-        _TopBarTimerLabel(sessionId: sessionId),
-      ],
+    if (topicLabel == null || topicLabel.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Text(
+      topicLabel,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.caption().copyWith(color: scheme.onSurfaceVariant),
     );
   }
 }
 
-class _ExamActionRow extends StatelessWidget {
+class _ExamActionRow extends HookConsumerWidget {
   const _ExamActionRow({
     required this.sessionId,
     required this.onPalette,
@@ -3228,23 +3265,37 @@ class _ExamActionRow extends StatelessWidget {
   final Future<void> Function() onPalette;
   final Future<void> Function() onSubmit;
 
-  /// Tablet portrait: topic, timer, palette and submit on one line.
+  /// Tablet portrait: topic, palette and submit on one line.
   final bool singleRow;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     const padding = EdgeInsets.fromLTRB(
       AppSpacing.lg,
       0,
       AppSpacing.lg,
       AppSpacing.sm,
     );
+    final snap = ref.watch(
+      testSessionProvider(sessionId).select((a) {
+        final s = a.asData?.value.session;
+        if (s == null) return null;
+        return (s.topic, s.subject, s.analyticsFeatureKey);
+      }),
+    );
+    final hasTopic =
+        snap != null &&
+        _showTestTopicLabel(
+          topic: snap.$1,
+          subject: snap.$2,
+          analyticsFeatureKey: snap.$3,
+        );
     if (singleRow) {
       return Padding(
         padding: padding,
         child: Row(
           children: [
-            Expanded(child: _ExamStatusLabel(sessionId: sessionId)),
+            Expanded(child: _ExamTopicLabel(sessionId: sessionId)),
             const SizedBox(width: AppSpacing.md),
             _FlagButton(sessionId: sessionId),
             const SizedBox(width: AppSpacing.sm),
@@ -3269,8 +3320,10 @@ class _ExamActionRow extends StatelessWidget {
               _SubmitTestButton(onPressed: onSubmit),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          _ExamStatusLabel(sessionId: sessionId),
+          if (hasTopic) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _ExamTopicLabel(sessionId: sessionId),
+          ],
         ],
       ),
     );

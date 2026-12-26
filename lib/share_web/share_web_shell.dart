@@ -971,7 +971,12 @@ class _ShareWebShellState extends State<ShareWebShell>
                         child: ColoredBox(
                           color: scheme.surfaceContainerLow,
                           child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            padding: const EdgeInsets.fromLTRB(
+                              10,
+                              AppSpacing.lg,
+                              10,
+                              AppSpacing.lg,
+                            ),
                             child: ExplanationCard(
                               questionUuid: q.uuid,
                               language: _uiLang,

@@ -73,22 +73,6 @@ class SessionHistoryRepositoryImpl implements SessionHistoryRepository {
       }
     }
 
-    var graduatedCount = 0;
-    if (session.subject == 'revision_quick') {
-      for (final r in rows) {
-        if (r.status == 'correct') {
-          final rqItem = await _userDb.revisionQueueDao
-              .getRevisionQueueItemByQuestionUuid(r.questionUuid);
-          if (rqItem != null &&
-              rqItem.hasGraduatedFromQueue &&
-              rqItem.dateGraduated != null &&
-              !rqItem.dateGraduated!.isBefore(session.createdAt)) {
-            graduatedCount++;
-          }
-        }
-      }
-    }
-
     return SessionResult(
       sessionId: session.id,
       subject: session.subject,
@@ -109,7 +93,6 @@ class SessionHistoryRepositoryImpl implements SessionHistoryRepository {
       totalTimeSpentSecs: totalTimeSecs,
       accuracyTier: _tierFor(attempted, accuracy),
       language: session.language,
-      graduatedCount: graduatedCount,
       dangerZoneWrongCount: dangerZoneWrong,
       dangerZoneMarksEstimate: dangerMarks,
       confidenceSureTotal: sureT,

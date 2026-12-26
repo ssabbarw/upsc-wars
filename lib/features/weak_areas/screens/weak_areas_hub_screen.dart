@@ -7,8 +7,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/database/user_db.dart' show UserTopicStat;
 import '../../../core/constants/subject_constants.dart';
-import '../../../core/domain/entities/revision_queue_item.dart';
 import '../../../core/presentation/topic_label.dart';
+import '../data/weak_areas_repository.dart';
 import '../../../core/providers/catalog_providers.dart';
 import '../../../core/providers/user_database_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -359,7 +359,7 @@ class _TopicRow extends StatelessWidget {
 
 final weakTopicGroupsProvider =
     FutureProvider.autoDispose<List<_WeakTopicGroup>>((ref) async {
-      final items = await ref.watch(revisionQueueItemsProvider.future);
+      final items = await ref.watch(wrongQuestionItemsProvider.future);
       if (items.isEmpty) return const [];
 
       final baseGroups = _aggregateWeakTopicGroups(items);
@@ -407,7 +407,7 @@ final weakTopicGroupsProvider =
       }).toList();
     });
 
-List<_WeakTopicGroup> _aggregateWeakTopicGroups(List<RevisionQueueItem> items) {
+List<_WeakTopicGroup> _aggregateWeakTopicGroups(List<WrongQuestionRef> items) {
   final map =
       <
         String,
@@ -416,20 +416,18 @@ List<_WeakTopicGroup> _aggregateWeakTopicGroups(List<RevisionQueueItem> items) {
   for (final item in items) {
     final key = '${item.subject}|${item.topic}';
     final existing = map[key];
-    final failureContribution =
-        item.numberOfTimesAnsweredIncorrectlyInRevision + 1;
     if (existing == null) {
       map[key] = (
         subject: item.subject,
         topic: item.topic,
-        failures: failureContribution,
+        failures: item.wrongCount,
         uuids: [item.questionUuid],
       );
     } else {
       map[key] = (
         subject: existing.subject,
         topic: existing.topic,
-        failures: existing.failures + failureContribution,
+        failures: existing.failures + item.wrongCount,
         uuids: [...existing.uuids, item.questionUuid],
       );
     }

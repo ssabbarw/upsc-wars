@@ -268,7 +268,12 @@ class FomoPulseMcqPanel extends HookConsumerWidget {
             child: Container(
               width: double.infinity,
               color: Theme.of(context).colorScheme.surfaceContainerLow,
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                10,
+                AppSpacing.lg,
+                10,
+                AppSpacing.lg,
+              ),
               child: ExplanationCard(
                 questionUuid: 'fomo:${pulse.pulseId}',
                 language: isHi ? 'hi' : 'en',

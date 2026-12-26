@@ -348,7 +348,7 @@ final class TopicTestTopicsProvider
   }
 }
 
-String _$topicTestTopicsHash() => r'12cc006dc1570bd21b30f36548041fe97e24a355';
+String _$topicTestTopicsHash() => r'9804988e3b63cb0ff2c90aee27dc32b3dd4db782';
 
 final class TopicTestTopicsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<TopicInfo>>, String> {
@@ -1096,133 +1096,47 @@ final class DailyProgressCountProvider
 String _$dailyProgressCountHash() =>
     r'fd72fd3f848140cf0273ad37e8a6d04eb5a57d73';
 
-@ProviderFor(revisionRepository)
-final revisionRepositoryProvider = RevisionRepositoryProvider._();
+@ProviderFor(weakAreasRepository)
+final weakAreasRepositoryProvider = WeakAreasRepositoryProvider._();
 
-final class RevisionRepositoryProvider
+final class WeakAreasRepositoryProvider
     extends
         $FunctionalProvider<
-          AsyncValue<RevisionRepository>,
-          RevisionRepository,
-          FutureOr<RevisionRepository>
+          AsyncValue<WeakAreasRepository>,
+          WeakAreasRepository,
+          FutureOr<WeakAreasRepository>
         >
     with
-        $FutureModifier<RevisionRepository>,
-        $FutureProvider<RevisionRepository> {
-  RevisionRepositoryProvider._()
+        $FutureModifier<WeakAreasRepository>,
+        $FutureProvider<WeakAreasRepository> {
+  WeakAreasRepositoryProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'revisionRepositoryProvider',
+        name: r'weakAreasRepositoryProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$revisionRepositoryHash();
+  String debugGetCreateSourceHash() => _$weakAreasRepositoryHash();
 
   @$internal
   @override
-  $FutureProviderElement<RevisionRepository> $createElement(
+  $FutureProviderElement<WeakAreasRepository> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<RevisionRepository> create(Ref ref) {
-    return revisionRepository(ref);
+  FutureOr<WeakAreasRepository> create(Ref ref) {
+    return weakAreasRepository(ref);
   }
 }
 
-String _$revisionRepositoryHash() =>
-    r'bba595dacfed42f553c67f0e393dac6f63262a4f';
-
-@ProviderFor(getRevisionQueueUseCase)
-final getRevisionQueueUseCaseProvider = GetRevisionQueueUseCaseProvider._();
-
-final class GetRevisionQueueUseCaseProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<GetRevisionQueueUseCase>,
-          GetRevisionQueueUseCase,
-          FutureOr<GetRevisionQueueUseCase>
-        >
-    with
-        $FutureModifier<GetRevisionQueueUseCase>,
-        $FutureProvider<GetRevisionQueueUseCase> {
-  GetRevisionQueueUseCaseProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'getRevisionQueueUseCaseProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$getRevisionQueueUseCaseHash();
-
-  @$internal
-  @override
-  $FutureProviderElement<GetRevisionQueueUseCase> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<GetRevisionQueueUseCase> create(Ref ref) {
-    return getRevisionQueueUseCase(ref);
-  }
-}
-
-String _$getRevisionQueueUseCaseHash() =>
-    r'c43b153e49e61fa3e57a5180b9ab6129032d2e55';
-
-@ProviderFor(updateRevisionQueueProgressUseCase)
-final updateRevisionQueueProgressUseCaseProvider =
-    UpdateRevisionQueueProgressUseCaseProvider._();
-
-final class UpdateRevisionQueueProgressUseCaseProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<UpdateRevisionQueueProgressUseCase>,
-          UpdateRevisionQueueProgressUseCase,
-          FutureOr<UpdateRevisionQueueProgressUseCase>
-        >
-    with
-        $FutureModifier<UpdateRevisionQueueProgressUseCase>,
-        $FutureProvider<UpdateRevisionQueueProgressUseCase> {
-  UpdateRevisionQueueProgressUseCaseProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'updateRevisionQueueProgressUseCaseProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() =>
-      _$updateRevisionQueueProgressUseCaseHash();
-
-  @$internal
-  @override
-  $FutureProviderElement<UpdateRevisionQueueProgressUseCase> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<UpdateRevisionQueueProgressUseCase> create(Ref ref) {
-    return updateRevisionQueueProgressUseCase(ref);
-  }
-}
-
-String _$updateRevisionQueueProgressUseCaseHash() =>
-    r'fabd972d5bdb45e665db95032ecf0bf4465ed060';
+String _$weakAreasRepositoryHash() =>
+    r'36eba674e387fdfd3f63f7f91a5de7d4e0efb94e';
 
 @ProviderFor(bookmarksRepository)
 final bookmarksRepositoryProvider = BookmarksRepositoryProvider._();
@@ -1432,7 +1346,7 @@ final class GetHomeStateUseCaseProvider
 }
 
 String _$getHomeStateUseCaseHash() =>
-    r'b771ea3103a2f4ff1e0a23bbdf5d41d9b195631c';
+    r'a591ca6ca04ccbb6c4452684b628e1f0528bbb0f';
 
 @ProviderFor(updateStreakUseCase)
 final updateStreakUseCaseProvider = UpdateStreakUseCaseProvider._();
@@ -1476,47 +1390,47 @@ final class UpdateStreakUseCaseProvider
 String _$updateStreakUseCaseHash() =>
     r'786c69396249a99844195d86a41af97464583c14';
 
-@ProviderFor(revisionQueueItems)
-final revisionQueueItemsProvider = RevisionQueueItemsProvider._();
+@ProviderFor(wrongQuestionItems)
+final wrongQuestionItemsProvider = WrongQuestionItemsProvider._();
 
-final class RevisionQueueItemsProvider
+final class WrongQuestionItemsProvider
     extends
         $FunctionalProvider<
-          AsyncValue<List<RevisionQueueItem>>,
-          List<RevisionQueueItem>,
-          FutureOr<List<RevisionQueueItem>>
+          AsyncValue<List<WrongQuestionRef>>,
+          List<WrongQuestionRef>,
+          FutureOr<List<WrongQuestionRef>>
         >
     with
-        $FutureModifier<List<RevisionQueueItem>>,
-        $FutureProvider<List<RevisionQueueItem>> {
-  RevisionQueueItemsProvider._()
+        $FutureModifier<List<WrongQuestionRef>>,
+        $FutureProvider<List<WrongQuestionRef>> {
+  WrongQuestionItemsProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'revisionQueueItemsProvider',
+        name: r'wrongQuestionItemsProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$revisionQueueItemsHash();
+  String debugGetCreateSourceHash() => _$wrongQuestionItemsHash();
 
   @$internal
   @override
-  $FutureProviderElement<List<RevisionQueueItem>> $createElement(
+  $FutureProviderElement<List<WrongQuestionRef>> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<List<RevisionQueueItem>> create(Ref ref) {
-    return revisionQueueItems(ref);
+  FutureOr<List<WrongQuestionRef>> create(Ref ref) {
+    return wrongQuestionItems(ref);
   }
 }
 
-String _$revisionQueueItemsHash() =>
-    r'87772c98ba3a80de5a596826389a469084d55929';
+String _$wrongQuestionItemsHash() =>
+    r'a16999e2abdc34ef5c412d56474206ba9a5de05e';
 
 @ProviderFor(weakSubTopicGroups)
 final weakSubTopicGroupsProvider = WeakSubTopicGroupsProvider._();
@@ -1558,7 +1472,7 @@ final class WeakSubTopicGroupsProvider
 }
 
 String _$weakSubTopicGroupsHash() =>
-    r'a52b32d09c1259f2d4f45406fd7c873ff7909bd6';
+    r'62da22ba6332a58eb62efb2425b0ef2e23b8f4f4';
 
 @ProviderFor(weakTrapGroups)
 final weakTrapGroupsProvider = WeakTrapGroupsProvider._();
@@ -1599,7 +1513,7 @@ final class WeakTrapGroupsProvider
   }
 }
 
-String _$weakTrapGroupsHash() => r'db6ed5d16a876f626f29534e0a2fae7a8c36c866';
+String _$weakTrapGroupsHash() => r'1807725a56d9a707e9811e6ed0555efc71629409';
 
 @ProviderFor(bookmarksList)
 final bookmarksListProvider = BookmarksListProvider._();

@@ -115,8 +115,6 @@ import '../../features/mini_games/odd_one_out/odd_one_out_screen.dart';
 import '../../features/mini_games/fact_or_bluff/fact_or_bluff_screen.dart';
 import '../../features/mini_games/connect_the_dots/connect_the_dots_screen.dart';
 import '../../features/mini_games/duel/duel_screen.dart';
-import '../../features/revision_queue/screens/revision_queue_screen.dart';
-import '../../features/revision_queue/screens/revision_mode_screen.dart';
 import '../../features/subject_detail/screens/subject_detail_screen.dart';
 import '../../features/subject_detail/screens/topics_list_screen.dart';
 import '../../features/subject_test/screens/subject_test_screen.dart';
@@ -150,6 +148,16 @@ String? _appRouterRestoreLocation;
 String? _hideTestSeries(BuildContext context, GoRouterState state) {
   if (FeatureFlags.testSeries) return null;
   return '/';
+}
+
+String? _hideQotd(BuildContext context, GoRouterState state) {
+  if (FeatureFlags.qotd) return null;
+  return FeatureFlags.communityTab ? '/community' : '/';
+}
+
+String? _hideQotdPosting(BuildContext context, GoRouterState state) {
+  if (FeatureFlags.qotd && FeatureFlags.qotdPosting) return null;
+  return FeatureFlags.communityTab ? '/community' : '/';
 }
 
 @Riverpod(keepAlive: true)
@@ -818,12 +826,14 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/community/qotd/post',
         name: 'qotd_post',
+        redirect: _hideQotdPosting,
         builder: (context, state) => const PostQotdFlowScreen(),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/community/qotd/explanation',
         name: 'qotd_explanation',
+        redirect: _hideQotd,
         builder: (context, state) {
           final extra = state.extra;
           if (extra is! SingleQuestionReviewArgs) {
@@ -1363,19 +1373,6 @@ GoRouter appRouter(Ref ref) {
             autoplay: q['autoplay'] == '1' || q['autoplay'] == 'true',
           );
         },
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/revision-queue',
-        name: 'revision_queue',
-        builder: (context, state) => const RevisionQueueScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/revision-queue/session/:sessionId',
-        name: 'revision_queue_session',
-        builder: (context, state) =>
-            RevisionModeScreen(sessionId: state.pathParameters['sessionId']!),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

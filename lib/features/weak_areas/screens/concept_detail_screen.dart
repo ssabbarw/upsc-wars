@@ -22,7 +22,7 @@ class SubTopicDetailScreen extends HookConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final border = isDark ? AppColors.borderDark : AppColors.borderLight;
     final subTopicsAsync = ref.watch(weakSubTopicGroupsProvider);
-    final revisionAsync = ref.watch(revisionQueueItemsProvider);
+    final wrongAsync = ref.watch(wrongQuestionItemsProvider);
     final loading = useState(false);
 
     final decoded = Uri.decodeComponent(subTopic);
@@ -115,7 +115,7 @@ class SubTopicDetailScreen extends HookConsumerWidget {
               ),
             ),
           ),
-          child: revisionAsync.when(
+          child: wrongAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => const SizedBox.shrink(),
             data: (allItems) {

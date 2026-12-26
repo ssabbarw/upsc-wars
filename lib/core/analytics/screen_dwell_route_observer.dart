@@ -21,8 +21,6 @@ const Set<String> kScreenDwellTrackedNames = {
   'danger_zone_review',
   'mistake_review_intro',
   'mistake_review',
-  'revision_queue',
-  'revision_queue_session',
   'qotd_post',
   'qotd_explanation',
   'open_challenge_pick_subject',

@@ -74,11 +74,6 @@ class BookmarksRepositoryImpl implements BookmarksRepository {
         QuestionStatsSyncService(userDb: _userDb).recordBookmark(questionUuid),
       );
     }
-    await _userDb.revisionQueueDao.add(
-      id: _uuid.v4(),
-      questionUuid: questionUuid,
-      dateAddedToQueue: DateTime.now(),
-    );
   }
 
   @override

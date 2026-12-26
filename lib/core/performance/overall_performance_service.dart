@@ -66,8 +66,16 @@ class OverallPerformanceService {
 
     final revN = await _db
         .customSelect(
-          'SELECT COUNT(*) AS c FROM revision_queue WHERE has_graduated_from_queue = 0',
-          readsFrom: {_db.revisionQueue},
+          '''
+          SELECT COUNT(*) AS c FROM (
+            SELECT a.question_uuid
+            FROM attempts a
+            WHERE a.status = 'wrong'
+              AND a.attempted_at IS NOT NULL
+            GROUP BY a.question_uuid
+          )
+          ''',
+          readsFrom: {_db.sessionQuestions},
         )
         .getSingle();
     final revisionPending = revN.read<int>('c');

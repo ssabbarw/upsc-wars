@@ -7,7 +7,7 @@ import '../../../l10n/l10n.dart';
 /// Afternoon drill pool: incorrect MCQs, or bookmarked MCQs.
 enum DailyRevisionPool { missed, saved }
 
-/// 12 PM–6 PM daily drill: a short set from the revision queue.
+/// 12 PM–6 PM daily drill: a short set of incorrect or bookmarked MCQs.
 abstract final class DailyRevision {
   DailyRevision._();
 

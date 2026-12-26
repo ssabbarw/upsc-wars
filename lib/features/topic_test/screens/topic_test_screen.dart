@@ -41,9 +41,6 @@ class TopicTestScreen extends HookConsumerWidget {
     final selectedSlug = ref.watch(topicTestSelectedSubjectSlugProvider);
     final searchController = useTextEditingController();
     final topicsAsync = ref.watch(topicTestDisplayedTopicsProvider);
-    final revisionCountsAsync = ref.watch(
-      topicRevisionQueueCountsByTopicProvider,
-    );
 
     final hPadding = AppBreakpoints.fullScreenHPadding(
       MediaQuery.sizeOf(context).width,
@@ -195,18 +192,12 @@ class TopicTestScreen extends HookConsumerWidget {
 
                         Widget buildRow(TopicInfo t) {
                           final subj = SubjectConstants.bySlug(t.subject);
-                          final revisionQueueCount = revisionCountsAsync
-                              .maybeWhen(
-                                data: (counts) => counts[t.topic] ?? 0,
-                                orElse: () => 0,
-                              );
                           final isWeak =
                               t.attemptCount > 0 &&
                               (t.accuracyPercent ?? 0) < 50;
                           return _TopicRow(
                             topic: t,
                             borderColor: borderColor,
-                            revisionQueueCount: revisionQueueCount,
                             isWeak: isWeak,
                             onTap: () => showTopicEntryBottomSheet(
                               context: context,
@@ -307,9 +298,6 @@ class TopicTestScreen extends HookConsumerWidget {
                           OutlinedButton(
                             onPressed: () {
                               ref.invalidate(topicTestDisplayedTopicsProvider);
-                              ref.invalidate(
-                                topicRevisionQueueCountsByTopicProvider,
-                              );
                             },
                             child: Text(
                               context.l10n.commonRetry,
@@ -336,14 +324,12 @@ class _TopicRow extends HookConsumerWidget {
   const _TopicRow({
     required this.topic,
     required this.borderColor,
-    required this.revisionQueueCount,
     required this.isWeak,
     required this.onTap,
   });
 
   final TopicInfo topic;
   final Color borderColor;
-  final int revisionQueueCount;
   final bool isWeak;
   final VoidCallback onTap;
 
@@ -390,17 +376,6 @@ class _TopicRow extends HookConsumerWidget {
                               accuracyPercent: topic.accuracyPercent,
                               tier: topic.accuracyTier,
                             ),
-                            if (revisionQueueCount > 0) ...[
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                context.l10n.topicInRevisionQueue(
-                                  revisionQueueCount,
-                                ),
-                                style: AppTextStyles.caption().copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
                             if (topic.dangerSureWrong > 0 ||
                                 topic.dangerEducatedGuessWrong > 0) ...[
                               const SizedBox(height: AppSpacing.xs),

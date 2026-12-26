@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
 
 import '../auth/auth_session.dart';
 import '../database/user_db.dart';
@@ -84,7 +83,6 @@ class SessionBackupService {
       _firestoreOverride ?? FirebaseFirestore.instance;
   FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
-  static const _uuid = Uuid();
 
   /// Set once the one-time pre-update history upload has fully succeeded.
   static const backfillDonePrefKey = 'backup_backfill_done_v1';
@@ -398,56 +396,8 @@ class SessionBackupService {
         await _db.sessionQuestionsDao.insertBatch(r.attempts);
       }
     });
-    // Sessions arrive oldest-first, so replaying them in order reproduces the
-    // queue's real history.
     for (final r in sessions) {
       await _rebuildTopicStats(r);
-      await _replayRevisionQueue(r);
-    }
-  }
-
-  /// Rebuilds `revision_queue` from answer history by replaying the same rules
-  /// the live app applies:
-  ///  * a **wrong** answer in a submitted session (re)queues the question and
-  ///    bumps its "incorrect in revision" count (`submitSession`);
-  ///  * a **correct** answer inside a revision session, while the question is
-  ///    queued, bumps its "correct" count and graduates it
-  ///    (`updateRevisionQueueProgress`).
-  ///
-  /// Not recoverable from attempts: questions queued by hand ("Add to
-  /// revision") or via bookmark and never answered wrong.
-  Future<void> _replayRevisionQueue(RestoredSession r) async {
-    final isRevision =
-        r.session.subject.value == 'revision' ||
-        r.session.subject.value == 'revision_quick';
-    final completedAt = r.session.completedAt.value ?? DateTime.now();
-    final dao = _db.revisionQueueDao;
-
-    if (isRevision) {
-      // Correct answers happen mid-session, before the submit-time re-queue.
-      final correct =
-          r.attempts.where((a) => a.status.value == 'correct').toList()..sort(
-            (a, b) => (a.attemptedAt.value ?? completedAt).compareTo(
-              b.attemptedAt.value ?? completedAt,
-            ),
-          );
-      for (final a in correct) {
-        final uuid = a.questionUuid.value;
-        final row = await dao.getRevisionQueueItemByQuestionUuid(uuid);
-        if (row == null || row.hasGraduatedFromQueue) continue;
-        await dao.updateCounts(questionUuid: uuid, answeredCorrectly: true);
-        await dao.graduate(uuid, a.attemptedAt.value ?? completedAt);
-      }
-    }
-
-    for (final a in r.attempts.where((a) => a.status.value == 'wrong')) {
-      final uuid = a.questionUuid.value;
-      await dao.add(
-        id: _uuid.v4(),
-        questionUuid: uuid,
-        dateAddedToQueue: completedAt,
-      );
-      await dao.updateCounts(questionUuid: uuid, answeredCorrectly: false);
     }
   }
 

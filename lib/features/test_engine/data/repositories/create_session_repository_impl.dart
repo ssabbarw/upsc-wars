@@ -33,17 +33,6 @@ class CreateSessionRepositoryImpl implements CreateSessionRepository {
           found: picked.length,
         );
       }
-    } else if (config.subject == 'revision') {
-      final active = await _userDatabase.revisionQueueDao.fetchActiveQueue();
-      final uuids = active
-          .take(config.questionCount)
-          .map((e) => e.questionUuid)
-          .toList();
-      picked = await _userDatabase.questionsDao.getByUuidsInOrder(uuids);
-    } else if (config.subject == 'revision_quick') {
-      final uuids = await _userDatabase.revisionQueueDao
-          .fetchActiveQueueRandomized(config.questionCount);
-      picked = await _userDatabase.questionsDao.getByUuidsInOrder(uuids);
     } else if (config.subject == 'bookmarks') {
       final uuids = await _userDatabase.bookmarksDao.getRandomBookmarkUuids(
         config.questionCount,

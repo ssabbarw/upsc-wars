@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../admin_dashboard/admin_dashboard_collection_config.dart';
 import '../config/feature_flags.dart';
 import '../constants/app_constants.dart';
+import '../debug/home_video_log.dart';
 import 'package_info_provider.dart';
 import 'super_user_provider.dart';
 
@@ -108,6 +109,10 @@ Future<KillSwitchSnapshot> killSwitch(Ref ref) async {
             : const Duration(minutes: 30),
       ),
     );
+    homeVideoLog(
+      'rc setup start app=${pkg.version}+${pkg.buildNumber} debug=$kDebugMode '
+      'minFetch=${kDebugMode ? '0' : '30m'}',
+    );
     await rc.setDefaults(<String, dynamic>{
       killSwitchVersionRemoteConfigKey: '',
       communityTabEnabledRemoteConfigKey: true,
@@ -139,7 +144,16 @@ Future<KillSwitchSnapshot> killSwitch(Ref ref) async {
       'soft_update_version': '',
       'soft_update_message': '',
     });
-    await rc.fetchAndActivate();
+    final activated = await rc.fetchAndActivate();
+    final videoValue = rc.getValue('home_page_video');
+    homeVideoLog(
+      'rc fetchAndActivate activated=$activated '
+      'status=${rc.lastFetchStatus} '
+      'lastFetch=${rc.lastFetchTime.toUtc().toIso8601String()} '
+      'home_page_video source=${videoValue.source} '
+      'len=${videoValue.asString().trim().length} '
+      'preview=${homeVideoLogPreview(videoValue.asString())}',
+    );
     final raw = rc.getString(killSwitchVersionRemoteConfigKey).trim();
     if (raw.isEmpty) {
       return KillSwitchSnapshot(isActive: false, appVersion: app);
@@ -154,7 +168,12 @@ Future<KillSwitchSnapshot> killSwitch(Ref ref) async {
       requiredMinimum: required,
       appVersion: app,
     );
-  } on Object catch (_) {
+  } on Object catch (e, st) {
+    homeVideoLog(
+      'rc fetch failed; home_page_video stays at in-app default',
+      error: e,
+      stackTrace: st,
+    );
     return KillSwitchSnapshot.inactive;
   }
 }

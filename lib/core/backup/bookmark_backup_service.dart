@@ -174,9 +174,7 @@ class BookmarkBackupService {
   // Restore
   // ---------------------------------------------------------------------------
 
-  /// Merges the cloud bookmark set into the local DB (never deletes). Newly
-  /// restored bookmarks also get a revision-queue entry if absent, matching
-  /// what bookmarking does live.
+  /// Merges the cloud bookmark set into the local DB (never deletes).
   ///
   /// Returns how many bookmarks were added. Throws on network/permission
   /// errors so the caller can offer a retry.
@@ -238,16 +236,6 @@ class BookmarkBackupService {
         ),
       );
       added++;
-      if (await _db.revisionQueueDao.getRevisionQueueItemByQuestionUuid(
-            i.uuid,
-          ) ==
-          null) {
-        await _db.revisionQueueDao.add(
-          id: _uuid.v4(),
-          questionUuid: i.uuid,
-          dateAddedToQueue: i.at,
-        );
-      }
     }
     return added;
   }
