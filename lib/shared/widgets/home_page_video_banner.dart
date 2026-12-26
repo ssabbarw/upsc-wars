@@ -66,7 +66,7 @@ class HomePageVideoBanner extends ConsumerWidget {
     );
   }
 
-  /// Skip-confirm sheet used by the video card and the Start here header.
+  /// Skip-confirm sheet used by the video card close control.
   static Future<void> confirmDismiss(
     BuildContext context,
     WidgetRef ref, {

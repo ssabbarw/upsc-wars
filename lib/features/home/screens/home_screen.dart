@@ -698,8 +698,8 @@ class _TabletTopRow extends HookConsumerWidget {
   }
 }
 
-/// Home onboarding tips: explainer video (when configured) or the dismissible
-/// demo card (when no explainer video is configured).
+/// Home onboarding: standalone explainer video, or the Start here demo card
+/// after the video is watched (or when no explainer video is configured).
 class _RightNowSection extends ConsumerStatefulWidget {
   const _RightNowSection({required this.borderColor});
 
@@ -761,8 +761,8 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       return;
     }
 
-    // Wait for the player's 220ms pop transition to finish, then directly
-    // transform into the demo card (when relevant) or collapse away.
+    // Wait for the player's 220ms pop transition to finish, then retire the
+    // video so the Start here demo can appear, or collapse the video away.
     _retireDelayTimer?.cancel();
     _retireDelayTimer = Timer(const Duration(milliseconds: 280), () {
       if (!mounted) return;
@@ -780,8 +780,7 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
               (journey?.showSoftDemoRow ?? false));
 
       if (willShowDemo) {
-        // Retire the video and cross-fade straight into the demo card inside
-        // the same container instead of collapsing away.
+        // Retire the video so the Start here demo card can take its place.
         unawaited(_persistVideoRetired(version));
         return;
       }
@@ -854,7 +853,21 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
       homeVideoLog(decisionLog);
     }
 
-    if (!videoVisible && !demoVisible && !softDemoVisible) {
+    if (videoVisible) {
+      return SizeTransition(
+        sizeFactor: _collapseCurve,
+        alignment: Alignment.topCenter,
+        child: FadeTransition(
+          opacity: _collapseCurve,
+          child: HomePageVideoBanner(
+            borderColor: widget.borderColor,
+            onWatchedAndReturned: _startVideoCompletionCelebration,
+          ),
+        ),
+      );
+    }
+
+    if (!demoVisible && !softDemoVisible) {
       return const SizedBox.shrink();
     }
 
@@ -863,88 +876,53 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
         ? scheme.surfaceContainerLow
         : Color.lerp(scheme.surface, AppColors.primary, 0.04)!;
 
-    return SizeTransition(
-      sizeFactor: _collapseCurve,
-      alignment: Alignment.topCenter,
-      child: FadeTransition(
-        opacity: _collapseCurve,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: widget.borderColor, width: 0.5),
-            ),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: Column(
-                key: ValueKey(videoVisible ? 'video' : 'demo'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.homeRightNowTitle,
-                          style: AppTextStyles.h2().copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          final videoPayload = visibleVideo;
-                          if (videoVisible && videoPayload != null) {
-                            unawaited(
-                              HomePageVideoBanner.confirmDismiss(
-                                context,
-                                ref,
-                                payload: videoPayload,
-                                onWatchedAndReturned:
-                                    _startVideoCompletionCelebration,
-                              ),
-                            );
-                            return;
-                          }
-                          unawaited(showDemoDismissPitchSheet(context, ref));
-                        },
-                        tooltip: context.l10n.commonDismiss,
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (videoVisible)
-                    HomePageVideoBanner(
-                      borderColor: widget.borderColor,
-                      showCloseButton: false,
-                      onWatchedAndReturned: _startVideoCompletionCelebration,
-                    )
-                  else if ((demoVisible || softDemoVisible) && journey != null)
-                    ActivationJourneyCard(
-                      state: journey,
-                      showCloseButton: false,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: widget.borderColor, width: 0.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.l10n.homeRightNowTitle,
+                    style: AppTextStyles.h2().copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
                     ),
-                ],
-              ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () {
+                    unawaited(showDemoDismissPitchSheet(context, ref));
+                  },
+                  tooltip: context.l10n.commonDismiss,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
             ),
-          ),
+            const SizedBox(height: AppSpacing.md),
+            if (journey != null)
+              ActivationJourneyCard(state: journey, showCloseButton: false),
+          ],
         ),
       ),
     );
