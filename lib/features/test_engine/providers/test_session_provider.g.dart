@@ -51,7 +51,7 @@ final class TestSessionNotifierProvider
 }
 
 String _$testSessionNotifierHash() =>
-    r'2500d84f6f7f1f710265c7e1fa0c319ce0f12aa2';
+    r'fb00a4082ff0a53eeca895c31e8ab40d2353ea32';
 
 final class TestSessionNotifierFamily extends $Family
     with

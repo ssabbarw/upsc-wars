@@ -304,6 +304,7 @@ class ShareWebOptionTile extends StatelessWidget {
                           children: doubleAsteriskBoldInlineSpans(
                             optionText,
                             AppTextStyles.option().copyWith(color: text),
+                            emphasis: QuestionTextEmphasis.quotes,
                           ),
                         ),
                       ),

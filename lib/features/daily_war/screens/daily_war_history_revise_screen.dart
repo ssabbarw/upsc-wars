@@ -59,7 +59,6 @@ class DailyWarHistoryReviseScreen extends HookConsumerWidget {
             final index = useState(start);
             final uiLanguage = watchAppLanguage(ref);
             final bookmarks = useState<Map<String, bool>>({});
-            final queued = useState<Map<String, bool>>({});
 
             useEffect(() {
               if (questions.isEmpty) return null;
@@ -92,7 +91,6 @@ class DailyWarHistoryReviseScreen extends HookConsumerWidget {
             final total = questions.length;
             final current = index.value.clamp(0, questions.length - 1) + 1;
             final isBookmarked = bookmarks.value[q.uuid] ?? false;
-            final isQueued = queued.value[q.uuid] ?? false;
 
             return ReviewBody(
               title: context.l10n.dwStaticWarRevise,
@@ -102,7 +100,6 @@ class DailyWarHistoryReviseScreen extends HookConsumerWidget {
               current: current,
               total: total,
               isBookmarked: isBookmarked,
-              isQueued: isQueued,
               onToggleBookmark: () async {
                 final repo = await ref.read(
                   testEngineRepositoryProvider.future,

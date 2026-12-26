@@ -1,4 +1,3 @@
-import 'package:hooks_riverpod/hooks_riverpod.dart' show FutureProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/constants/subject_constants.dart';
@@ -86,10 +85,3 @@ Future<List<TopicInfo>> topicTestDisplayedTopics(Ref ref) async {
 
   return merged;
 }
-
-final topicRevisionQueueCountsByTopicProvider =
-    FutureProvider.autoDispose<Map<String, int>>((ref) async {
-      final subject = ref.watch(topicTestSelectedSubjectSlugProvider);
-      final db = ref.watch(userDatabaseProvider);
-      return db.revisionQueueDao.getActiveQueueCountByTopic(subject);
-    });

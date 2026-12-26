@@ -225,7 +225,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routerErrorBody => 'Something went wrong.\nPlease try again.';
 
   @override
-  String get revisionQueueEmptyLine => 'Nothing in the queue yet';
+  String get revisionQueueEmptyLine => 'Nothing to revise yet';
 
   @override
   String get commonNone => 'None';
@@ -3914,15 +3914,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get qotdPostThis => 'Post this question';
 
   @override
-  String get qotdTabIntro =>
-      'Share a tough question with the Community. Tap a card to expand, react, and attempt.';
+  String get qotdTabIntro => 'Tap a card to expand, react, and attempt.';
 
   @override
   String get qotdFeedFailed => 'Could not load QOTD feed';
 
   @override
-  String get qotdEmpty =>
-      'No questions shared yet. Pull to refresh, or tap Create to post one (for example after you attempt a question in a test).';
+  String get qotdEmpty => 'No questions shared yet. Pull to refresh.';
 
   @override
   String get ocCreateChallenge => 'Create challenge';

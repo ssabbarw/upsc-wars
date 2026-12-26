@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/analytics/activation_milestones.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../shared/auth/ensure_account_sign_in.dart';
 import '../../../shared/widgets/app_toast.dart';
@@ -30,6 +31,7 @@ Future<bool> showShareQotdSheet({
   required String questionUuid,
   required String correctOption,
 }) async {
+  if (!FeatureFlags.qotd || !FeatureFlags.qotdPosting) return false;
   await maybeShowQotdWhatIsIntro(context: context, ref: ref);
   if (!context.mounted) return false;
 

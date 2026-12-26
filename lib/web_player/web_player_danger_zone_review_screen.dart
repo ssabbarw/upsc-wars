@@ -80,7 +80,6 @@ class _WebPlayerDangerZoneReviewScreenState
           current: current,
           total: total,
           isBookmarked: false,
-          isQueued: false,
           confidenceSessionId: 'web_player_danger_zone',
           onToggleBookmark: () async {},
           onPrev: () {
@@ -95,7 +94,6 @@ class _WebPlayerDangerZoneReviewScreenState
               setState(() => _index++);
             }
           },
-          onAddToRevision: null,
           isRevisionMode: true,
           uiLanguage: _uiLang,
           confidenceBanner: 'You were $confLabel',

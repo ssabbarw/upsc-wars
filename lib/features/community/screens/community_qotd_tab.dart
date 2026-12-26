@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/config/feature_flags.dart';
 import '../../../core/providers/prefs_provider.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -74,10 +75,11 @@ class CommunityQotdTab extends HookConsumerWidget {
                   ],
                 ),
               ),
-              FilledButton.tonal(
-                onPressed: () => context.push('/community/qotd/post'),
-                child: const Text('✨ Create'),
-              ),
+              if (FeatureFlags.qotd && FeatureFlags.qotdPosting)
+                FilledButton.tonal(
+                  onPressed: () => context.push('/community/qotd/post'),
+                  child: const Text('✨ Create'),
+                ),
             ],
           ),
         ),

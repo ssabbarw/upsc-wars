@@ -45,6 +45,7 @@ import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_update_kill_switch_overlay.dart';
 import '../../../shared/widgets/content_language_picker.dart';
 import '../../../shared/widgets/en_hi_language_toggle.dart';
+import '../../../core/debug/home_video_log.dart';
 import '../../../core/providers/home_page_video_provider.dart';
 import '../../../shared/utils/explainer_video_cache.dart';
 import '../../../shared/widgets/home_page_video_banner.dart';
@@ -136,7 +137,10 @@ class HomeScreen extends HookConsumerWidget {
             final url = payload.primaryVideo.effectiveStreamUrl(
               isHindi: normalizeAppLanguage(prefs.language) == 'hi',
             );
+            homeVideoLog('home prewarm start url=$url');
             await ExplainerVideoCache.prewarm(url);
+          } else {
+            homeVideoLog('home prewarm skip: visible payload is null');
           }
         }());
         await Future<void>.delayed(NotificationPromptPolicy.screenSettleDelay);
@@ -708,6 +712,7 @@ class _RightNowSection extends ConsumerStatefulWidget {
 class _RightNowSectionState extends ConsumerState<_RightNowSection>
     with SingleTickerProviderStateMixin {
   bool _dismissedLocally = false;
+  String? _lastHomeVideoDecisionLog;
   Timer? _retireDelayTimer;
   late final AnimationController _collapseController;
   late final Animation<double> _collapseCurve;
@@ -801,8 +806,10 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
 
     // Prefer `.value` over `.asData` so a provider refresh keeps the previous
     // value — otherwise sibling items flash away with the dismissed one.
-    final configuredVideo = ref.watch(homePageVideoPayloadProvider).value;
-    final visibleVideo = ref.watch(homePageVideoVisibleProvider).value;
+    final payloadAsync = ref.watch(homePageVideoPayloadProvider);
+    final visibleAsync = ref.watch(homePageVideoVisibleProvider);
+    final configuredVideo = payloadAsync.value;
+    final visibleVideo = visibleAsync.value;
     final watchedVideoIds = ref.watch(watchedExplainerVideosProvider);
     final journey = ref.watch(homeActivationJourneyProvider).value;
     final demoEligible = journey?.shouldShowChecklist ?? false;
@@ -832,6 +839,20 @@ class _RightNowSectionState extends ConsumerState<_RightNowSection>
     final demoVisible = allowDemoAfterVideo && demoEligible && demoNotDismissed;
     final softDemoVisible =
         allowDemoAfterVideo && softDemoEligible && demoNotDismissed;
+
+    final decisionLog =
+        'home decision payload=${payloadAsync.runtimeType}/'
+        '${payloadAsync.hasValue ? (configuredVideo == null ? 'null' : 'v${configuredVideo.version}') : '-'} '
+        'visible=${visibleAsync.runtimeType}/'
+        '${visibleAsync.hasValue ? (visibleVideo == null ? 'null' : 'v${visibleVideo.version}') : '-'} '
+        'videoVisible=$videoVisible hasExplainerVideo=$hasExplainerVideo '
+        'videoWatched=$videoWatched allowDemoAfterVideo=$allowDemoAfterVideo '
+        'demoEligible=$demoEligible demoVisible=$demoVisible '
+        'softDemoVisible=$softDemoVisible dismissedLocally=$_dismissedLocally';
+    if (_lastHomeVideoDecisionLog != decisionLog) {
+      _lastHomeVideoDecisionLog = decisionLog;
+      homeVideoLog(decisionLog);
+    }
 
     if (!videoVisible && !demoVisible && !softDemoVisible) {
       return const SizedBox.shrink();

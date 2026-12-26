@@ -8,9 +8,14 @@ part of 'home_page_video_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Null when RC is empty or has no playable source. Home then hides the
+/// Understand UPSC Wars video card.
 
 @ProviderFor(homePageVideoPayload)
 final homePageVideoPayloadProvider = HomePageVideoPayloadProvider._();
+
+/// Null when RC is empty or has no playable source. Home then hides the
+/// Understand UPSC Wars video card.
 
 final class HomePageVideoPayloadProvider
     extends
@@ -22,6 +27,8 @@ final class HomePageVideoPayloadProvider
     with
         $FutureModifier<HomePageVideoPayload?>,
         $FutureProvider<HomePageVideoPayload?> {
+  /// Null when RC is empty or has no playable source. Home then hides the
+  /// Understand UPSC Wars video card.
   HomePageVideoPayloadProvider._()
     : super(
         from: null,
@@ -49,7 +56,7 @@ final class HomePageVideoPayloadProvider
 }
 
 String _$homePageVideoPayloadHash() =>
-    r'297f928620a63ecd1473f050b2a5d5741ac8334e';
+    r'2bd75e731ee160c22cde0dd450247ad85bdcc3bd';
 
 @ProviderFor(homePageVideoVisible)
 final homePageVideoVisibleProvider = HomePageVideoVisibleProvider._();
@@ -91,4 +98,4 @@ final class HomePageVideoVisibleProvider
 }
 
 String _$homePageVideoVisibleHash() =>
-    r'e19ae460ab1c6972a172e44d3cef6411bad6586e';
+    r'b4bce1ef75c9ced3f67abb081ca09c638274c39b';

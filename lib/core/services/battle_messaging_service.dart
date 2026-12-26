@@ -184,10 +184,6 @@ class BattleMessagingService {
         final r = _activeRouter;
         if (r == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (openMissedQuestions) {
-            r.go('/revision-queue');
-            return;
-          }
           TodayHeroIntentStore.capture(TodaySlotId.practice);
           r.go(TodayHero.homeLocation(hero: TodaySlotId.practice));
         });

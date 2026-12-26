@@ -19,4 +19,18 @@ abstract final class FeatureFlags {
     'ENABLE_QUESTION_EDITOR',
     defaultValue: false,
   );
+
+  /// Community QOTD tab, feed, and explanation route. Off by default;
+  /// QOTD screens and repository code stay in the tree. Pass
+  /// `--dart-define=ENABLE_QOTD=true` to show the tab again.
+  static const qotd = bool.fromEnvironment('ENABLE_QOTD', defaultValue: false);
+
+  /// User-facing QOTD posting (Create flow + in-test Post QOTD). Off by
+  /// default; posting screens and repository code stay in the tree. Pass
+  /// `--dart-define=ENABLE_QOTD_POSTING=true` to show it again. Also
+  /// requires [qotd].
+  static const qotdPosting = bool.fromEnvironment(
+    'ENABLE_QOTD_POSTING',
+    defaultValue: false,
+  );
 }

@@ -10,7 +10,7 @@ This project uses **one on-device SQLite file** for questions and user progress,
 
 **Drift ↔ table names:** class `QuestionTranslations` → table **`explanations`**. class `SessionQuestions` → table **`attempts`**.
 
-**Type mapping:** SQLite stores Drift `bool` as **INTEGER** `0`/`1` (with `CHECK` constraints from Drift). Drift `DateTime` is stored as **INTEGER** (Drift’s datetime encoding at runtime). The Python builder uses **Unix epoch seconds** for integer timestamps on the shipped asset (`sessions`, `bookmarks`, `revision_queue`, `user_topic_stats`, `user_feature_stats`, `user_trap_stats`); keep that consistent if you mix raw SQL and Drift on the same file.
+**Type mapping:** SQLite stores Drift `bool` as **INTEGER** `0`/`1` (with `CHECK` constraints from Drift). Drift `DateTime` is stored as **INTEGER** (Drift’s datetime encoding at runtime). The Python builder uses **Unix epoch seconds** for integer timestamps on the shipped asset (`sessions`, `bookmarks`, `user_topic_stats`, `user_feature_stats`, `user_trap_stats`); keep that consistent if you mix raw SQL and Drift on the same file.
 
 **Foreign keys:** enabled in the builder script (`PRAGMA foreign_keys = ON`).
 
@@ -178,20 +178,6 @@ Device-local (added in schema v11 by migration; not part of the shipped question
 **Indexes**
 
 - `idx_text_highlights_question` ON (`question_uuid`, `language`)
-
----
-
-### `revision_queue` (Drift: `RevisionQueue`)
-
-| Column | SQLite type | Null | Default | Notes |
-|--------|-------------|------|---------|--------|
-| `id` | TEXT | NOT NULL | — | PRIMARY KEY, UUID |
-| `question_uuid` | TEXT | NOT NULL | — | UNIQUE, FK → `questions.uuid` ON DELETE CASCADE |
-| `date_added_to_queue` | INTEGER | NOT NULL | — | Epoch seconds / Drift `DateTime` |
-| `number_of_times_answered_correctly_in_revision` | INTEGER | NOT NULL | `0` | |
-| `number_of_times_answered_incorrectly_in_revision` | INTEGER | NOT NULL | `0` | |
-| `has_graduated_from_queue` | INTEGER | NOT NULL | `0` | `0` / `1` |
-| `date_graduated` | INTEGER | YES | — | Epoch seconds / Drift `DateTime` |
 
 ---
 

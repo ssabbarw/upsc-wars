@@ -22,7 +22,6 @@ abstract final class ScreenFlow {
   static const String testSession = 'test_session';
   static const String sessionResults = 'session_results';
   static const String dangerZoneReview = 'danger_zone_review';
-  static const String revisionQueue = 'revision_queue';
   static const String battleResults = 'battle_results';
 
   static List<String> shellTabNames({required bool hasCommunity}) =>

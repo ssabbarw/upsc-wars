@@ -177,7 +177,6 @@ class _DangerZonePager extends HookConsumerWidget {
             current: current,
             total: total,
             isBookmarked: isBookmarked,
-            isQueued: false,
             confidenceSessionId: sessionId,
             analyticsSource:
                 DemoDiagnosticEphemeralStore.instance.peek(sessionId) != null
@@ -212,7 +211,6 @@ class _DangerZonePager extends HookConsumerWidget {
                 index.value = index.value + 1;
               }
             },
-            onAddToRevision: null,
             uiLanguage: uiLanguage,
             confidenceBanner: context.l10n.resultsYouWere(confLabel),
           ),

@@ -144,7 +144,12 @@ class _SampleQuestionBody extends HookConsumerWidget {
           const SizedBox(height: AppSpacing.lg),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.fromLTRB(
+              10,
+              AppSpacing.lg,
+              10,
+              AppSpacing.lg,
+            ),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AppRadius.lg),

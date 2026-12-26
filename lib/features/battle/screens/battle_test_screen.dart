@@ -1052,9 +1052,7 @@ class _BattleQuestionArea extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text(
         context.l10n.shareQuestion,
-        style: AppTextStyles.caption().copyWith(
-          color: scheme.onSurfaceVariant,
-        ),
+        style: AppTextStyles.caption().copyWith(color: scheme.onSurfaceVariant),
       ),
     );
 
@@ -1318,6 +1316,7 @@ class _BattleOptionRow extends StatelessWidget {
                                 children: doubleAsteriskBoldInlineSpans(
                                   optionText,
                                   optionStyle,
+                                  emphasis: QuestionTextEmphasis.quotes,
                                 ),
                               ),
                             ),
@@ -1421,7 +1420,7 @@ class _BattleExplanationPanel extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(10, AppSpacing.lg, 10, AppSpacing.lg),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadius.lg),

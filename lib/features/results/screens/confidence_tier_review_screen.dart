@@ -207,7 +207,6 @@ class _TierPager extends HookConsumerWidget {
       current: current,
       total: total,
       isBookmarked: isBookmarked,
-      isQueued: false,
       confidenceSessionId: sessionId,
       onToggleBookmark: () async {
         final repo = await ref.read(testEngineRepositoryProvider.future);
@@ -232,7 +231,6 @@ class _TierPager extends HookConsumerWidget {
           index.value = index.value + 1;
         }
       },
-      onAddToRevision: null,
       uiLanguage: uiLanguage,
       confidenceBanner: context.l10n.resultsLoggedAs(tierLabel, filterSuffix),
     );

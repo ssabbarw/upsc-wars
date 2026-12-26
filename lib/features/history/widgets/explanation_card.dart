@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:upsc_wars/core/analytics/activation_milestones.dart';
 import 'package:upsc_wars/core/providers/app_language_helpers.dart';
+import 'package:upsc_wars/core/theme/app_text_styles.dart';
 import 'package:upsc_wars/core/theme/reading_font_scale.dart';
 import 'package:upsc_wars/features/highlights/text_highlights.dart';
 import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
@@ -93,20 +94,56 @@ class _HighlightBinding {
     );
   }
 
-  Widget text(String data, {required String section, TextStyle? style}) {
+  Widget text(
+    String data, {
+    required String section,
+    TextStyle? style,
+    String leading = '',
+    QuestionTextEmphasis emphasis = QuestionTextEmphasis.explanation,
+  }) {
     final plain = displayPlainText(data);
+    final shown = leading.isEmpty ? data : '$leading$data';
+    final shift = leading.length;
+    final ranges = rangesFor(section, data);
     return SelectableCopySearchText(
-      data,
+      shown,
       style: style,
-      highlightRanges: rangesFor(section, data),
+      emphasis: emphasis,
+      highlightRanges: shift == 0
+          ? ranges
+          : [
+              for (final r in ranges)
+                (start: r.start + shift, end: r.end + shift),
+            ],
       onHighlightSelected: (enabled && onAdd != null)
-          ? (sel, _) => onAdd!(section, (start: sel.start, end: sel.end), plain)
+          ? (sel, _) {
+              final mapped = _mapLeadingSelection(sel, shift, plain.length);
+              if (mapped == null) return;
+              onAdd!(section, mapped, plain);
+            }
           : null,
       onRemoveHighlightSelected: (enabled && onRemove != null)
-          ? (sel, _) =>
-                onRemove!(section, (start: sel.start, end: sel.end), plain)
+          ? (sel, _) {
+              final mapped = _mapLeadingSelection(sel, shift, plain.length);
+              if (mapped == null) return;
+              onRemove!(section, mapped, plain);
+            }
           : null,
     );
+  }
+
+  /// Drops a display-only prefix such as `1. ` so saved highlights stay
+  /// keyed to the original explanation text.
+  static TextHighlightRange? _mapLeadingSelection(
+    TextSelection sel,
+    int shift,
+    int plainLength,
+  ) {
+    if (shift == 0) return (start: sel.start, end: sel.end);
+    final start = (sel.start - shift).clamp(0, plainLength).toInt();
+    final end = (sel.end - shift).clamp(0, plainLength).toInt();
+    if (end <= start) return null;
+    return (start: start, end: end);
   }
 }
 
@@ -165,11 +202,9 @@ class ExplanationCard extends HookConsumerWidget {
     final hasStatements =
         showStatements && translation.statementAnalysis.isNotEmpty;
     final explanation = (translation.finalExplanation ?? '').trim();
-    final split = explanation.split('\n\nValue Addition:');
-    final body = split.first.trim();
-    final valueAdd = split.length > 1
-        ? split.sublist(1).join('\n\nValue Addition:').trim()
-        : '';
+    final split = _splitValueAddition(explanation);
+    final body = split.body;
+    final valueAdd = split.valueAddition;
     final watchOut = _parseWatchOut(translation.strongDistractor);
     final hasElimination = _hasEliminationContent(translation, watchOut);
     final hasTrap = _hasTrapContent(translation);
@@ -294,7 +329,7 @@ class ExplanationCard extends HookConsumerWidget {
           const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(8),
@@ -304,11 +339,11 @@ class ExplanationCard extends HookConsumerWidget {
               children: [
                 Text(
                   'Value addition',
-                  style: TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 0.4,
-                    fontWeight: FontWeight.w500,
-                    color: scheme.onSurfaceVariant,
+                  style: AppTextStyles.labelSm().copyWith(
+                    fontSize: 12,
+                    letterSpacing: 0.3,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -348,10 +383,9 @@ class ExplanationCard extends HookConsumerWidget {
                 children: [
                   Text(
                     'Deep dive',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                    style: AppTextStyles.h3().copyWith(
                       color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const Spacer(),
@@ -483,32 +517,18 @@ class _TabBody extends StatelessWidget {
             for (var i = 0; i < eliminationSteps.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 9),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${i + 1}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                child: highlightBinding.text(
+                  eliminationSteps[i],
+                  section: 'elimination_$i',
+                  leading: '${i + 1}. ',
+                  emphasis: QuestionTextEmphasis.elimination,
+                  style: context.readingFont(
+                    TextStyle(
+                      fontSize: 12,
+                      height: 1.55,
+                      color: scheme.onSurface,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: highlightBinding.text(
-                        eliminationSteps[i],
-                        section: 'elimination_$i',
-                        style: context.readingFont(
-                          TextStyle(
-                            fontSize: 12,
-                            height: 1.55,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
           ],
@@ -794,22 +814,11 @@ class _StatementRow extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 18,
-                child: Text(
-                  '$index',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: highlightBinding.text(
                   item.statement,
                   section: '${sectionBase}_statement',
+                  leading: '$index. ',
                   style: context.readingFont(
                     TextStyle(
                       fontSize: 12,
@@ -840,17 +849,14 @@ class _StatementRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 5),
-          Padding(
-            padding: const EdgeInsets.only(left: 26),
-            child: highlightBinding.text(
-              item.reason,
-              section: '${sectionBase}_reason',
-              style: context.readingFont(
-                TextStyle(
-                  fontSize: 12,
-                  height: 1.55,
-                  color: scheme.onSurfaceVariant,
-                ),
+          highlightBinding.text(
+            item.reason,
+            section: '${sectionBase}_reason',
+            style: context.readingFont(
+              TextStyle(
+                fontSize: 12,
+                height: 1.55,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -970,6 +976,25 @@ class _WatchOutCard extends HookWidget {
       child: card,
     );
   }
+}
+
+final _valueAdditionMarker = RegExp(
+  r'(?:\n\s*)+(?:\*\*)?\s*'
+  r'(?:Value Addition|Value addition|Key value addition|'
+  r'मूल्यवर्धन|मूल्य संवर्धन|प्रमुख अतिरिक्त जानकारी)'
+  r'\s*(?:\*\*)?\s*:',
+  caseSensitive: false,
+);
+
+({String body, String valueAddition}) _splitValueAddition(String explanation) {
+  final match = _valueAdditionMarker.firstMatch(explanation);
+  if (match == null) {
+    return (body: explanation, valueAddition: '');
+  }
+  return (
+    body: explanation.substring(0, match.start).trim(),
+    valueAddition: explanation.substring(match.end).trim(),
+  );
 }
 
 ({String title, String reason})? _parseWatchOut(String? strongDistractor) {

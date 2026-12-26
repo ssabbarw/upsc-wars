@@ -67,7 +67,6 @@ class DailyCaScreen extends HookConsumerWidget {
       days.isEmpty ? null : days.last,
     );
     final visibleMonth = useState(DateTime(istNow.year, istNow.month));
-    final stripKey = useMemoized(GlobalKey<DailyCaDateStripState>.new);
     final attemptedAsync = ref.watch(dailyCaLocalAttemptedDatesProvider);
     final attempted = attemptedAsync.asData?.value ?? const <String>{};
     final launching = useState(false);
@@ -265,18 +264,6 @@ class DailyCaScreen extends HookConsumerWidget {
               onPressed: () => unawaited(shareDailyCaPaper()),
               icon: const Icon(Icons.ios_share_rounded),
             ),
-            IconButton(
-              tooltip: context.l10n.dcaEyebrowToday,
-              onPressed: () {
-                if (days.isNotEmpty) selectedMorning.value = days.last;
-                visibleMonth.value = DateTime(istNow.year, istNow.month);
-                stripKey.currentState?.jumpToLatest();
-              },
-              icon: const Icon(
-                Icons.event_available_rounded,
-                color: AppColors.primary,
-              ),
-            ),
           ],
         ),
         body: landscape
@@ -315,7 +302,6 @@ class DailyCaScreen extends HookConsumerWidget {
               )
             : _PortraitHub(
                 compact: compact,
-                stripKey: stripKey,
                 days: days,
                 today: istNow,
                 attempted: attempted,
@@ -349,7 +335,6 @@ class DailyCaScreen extends HookConsumerWidget {
 class _PortraitHub extends StatelessWidget {
   const _PortraitHub({
     required this.compact,
-    required this.stripKey,
     required this.days,
     required this.today,
     required this.attempted,
@@ -369,7 +354,6 @@ class _PortraitHub extends StatelessWidget {
   });
 
   final bool compact;
-  final GlobalKey<DailyCaDateStripState> stripKey;
   final List<DateTime> days;
   final DateTime today;
   final Set<String> attempted;
@@ -419,7 +403,6 @@ class _PortraitHub extends StatelessWidget {
             ),
             children: [
               DailyCaDateStrip(
-                key: stripKey,
                 days: days,
                 today: today,
                 attemptedContentDates: attempted,

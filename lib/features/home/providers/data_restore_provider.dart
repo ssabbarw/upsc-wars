@@ -85,8 +85,8 @@ class DataRestoreController extends Notifier<RestoreProgress> {
           onProgress: (p) => state = p,
           ensureCaDate: ensureCa,
         );
-        // Bookmarks are one small doc; restore them (and their revision-queue
-        // entries) before the watcher below can upload a partial set.
+        // Bookmarks are one small doc; restore them before the watcher below
+        // can upload a partial set.
         final bookmarksRestored = await ref
             .read(bookmarkBackupServiceProvider)
             .restore(ensureCaDate: ensureCa);

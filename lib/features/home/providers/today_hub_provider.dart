@@ -68,7 +68,7 @@ class TodayHubData {
   /// True when results/explanations for [paperDate] were opened at least once.
   final bool paperResultsOpened;
 
-  /// False while the revision-queue provider has not resolved.
+  /// False while the daily drill provider has not resolved.
   final bool staticAvailable;
   final String staticSubject;
   final String staticSubjectDisplay;

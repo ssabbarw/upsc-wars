@@ -28,10 +28,7 @@ import '../../features/test_engine/domain/usecases/update_question_attempt_use_c
 import '../../features/test_engine/domain/usecases/update_question_time_use_case.dart';
 import '../../features/topic_test/domain/usecases/get_topic_list_use_case.dart';
 
-import '../../features/revision_queue/data/repositories/revision_repository_impl.dart';
-import '../../features/revision_queue/domain/repositories/revision_repository.dart';
-import '../../features/revision_queue/domain/usecases/get_revision_queue_use_case.dart';
-import '../../features/revision_queue/domain/usecases/update_revision_queue_progress_use_case.dart';
+import '../../features/weak_areas/data/weak_areas_repository.dart';
 import '../domain/entities/weak_concept_group.dart';
 import '../domain/entities/trap_pattern_group.dart';
 import '../../features/bookmarks/data/repositories/bookmarks_repository_impl.dart';
@@ -42,7 +39,6 @@ import '../../features/bookmarks/domain/usecases/remove_bookmark_use_case.dart';
 import '../../features/home/domain/usecases/get_home_state_use_case.dart';
 import '../../features/home/domain/usecases/update_streak_use_case.dart';
 import '../domain/entities/home_state.dart';
-import '../domain/entities/revision_queue_item.dart';
 import '../domain/entities/bookmark_item.dart';
 import 'prefs_provider.dart';
 import 'user_database_provider.dart';
@@ -216,22 +212,8 @@ Future<int> dailyProgressCount(Ref ref) async {
 }
 
 @Riverpod(keepAlive: true)
-Future<RevisionRepository> revisionRepository(Ref ref) async {
-  return RevisionRepositoryImpl(userDb: ref.watch(userDatabaseProvider));
-}
-
-@Riverpod(keepAlive: true)
-Future<GetRevisionQueueUseCase> getRevisionQueueUseCase(Ref ref) async {
-  final repo = await ref.watch(revisionRepositoryProvider.future);
-  return GetRevisionQueueUseCase(repo);
-}
-
-@Riverpod(keepAlive: true)
-Future<UpdateRevisionQueueProgressUseCase> updateRevisionQueueProgressUseCase(
-  Ref ref,
-) async {
-  final repo = await ref.watch(revisionRepositoryProvider.future);
-  return UpdateRevisionQueueProgressUseCase(repo);
+Future<WeakAreasRepository> weakAreasRepository(Ref ref) async {
+  return WeakAreasRepository(userDb: ref.watch(userDatabaseProvider));
 }
 
 @Riverpod(keepAlive: true)
@@ -267,7 +249,6 @@ Future<GetHomeStateUseCase> getHomeStateUseCase(Ref ref) async {
   return GetHomeStateUseCase(
     prefs: prefs,
     daily: ref.watch(getDailyProgressUseCaseProvider),
-    revision: await ref.watch(getRevisionQueueUseCaseProvider.future),
     bookmarks: await ref.watch(getBookmarksUseCaseProvider.future),
     sessions: ref.watch(getSessionListUseCaseProvider),
   );
@@ -280,20 +261,20 @@ Future<UpdateStreakUseCase> updateStreakUseCase(Ref ref) async {
 }
 
 @riverpod
-Future<List<RevisionQueueItem>> revisionQueueItems(Ref ref) async {
-  final uc = await ref.watch(getRevisionQueueUseCaseProvider.future);
-  return uc.execute();
+Future<List<WrongQuestionRef>> wrongQuestionItems(Ref ref) async {
+  final repo = await ref.watch(weakAreasRepositoryProvider.future);
+  return repo.getWrongQuestions();
 }
 
 @riverpod
 Future<List<WeakSubTopicGroup>> weakSubTopicGroups(Ref ref) async {
-  final repo = await ref.watch(revisionRepositoryProvider.future);
+  final repo = await ref.watch(weakAreasRepositoryProvider.future);
   return repo.getWeakSubTopicGroups();
 }
 
 @riverpod
 Future<List<TrapPatternGroup>> weakTrapGroups(Ref ref) async {
-  final repo = await ref.watch(revisionRepositoryProvider.future);
+  final repo = await ref.watch(weakAreasRepositoryProvider.future);
   return repo.getWeakTrapGroups();
 }
 

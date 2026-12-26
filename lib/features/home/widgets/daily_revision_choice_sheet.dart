@@ -88,7 +88,7 @@ class _DailyRevisionChoiceSheet extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Revision queue',
+                    context.l10n.homeRevisionSectionTitle,
                     style: AppTextStyles.h3().copyWith(
                       fontWeight: FontWeight.w800,
                       color: scheme.onSurface,

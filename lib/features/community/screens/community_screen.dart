@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/analytics/analytics_audience.dart';
 import '../../../core/auth/auth_session.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/layout/system_insets.dart';
 import '../../../core/presentation/user_display_name.dart';
@@ -43,7 +44,7 @@ class CommunityScreen extends HookConsumerWidget {
     this.highlightOpenChallengeId,
   });
 
-  /// 0 = Recent online, 1 = Open challenge, 2 = QOTD.
+  /// 0 = Recent online, 1 = Open challenge, 2 = QOTD (when [FeatureFlags.qotd]).
   final int initialTabIndex;
 
   /// Challenge to mark and scroll to, set when Home links into this tab.
@@ -52,9 +53,10 @@ class CommunityScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final safeIndex = initialTabIndex.clamp(0, 2);
+    final tabCount = FeatureFlags.qotd ? 3 : 2;
+    final safeIndex = initialTabIndex.clamp(0, tabCount - 1);
     final tabController = useTabController(
-      initialLength: 3,
+      initialLength: tabCount,
       initialIndex: safeIndex,
     );
     final chatHasUnread = ref.watch(chatInboxHasUnreadProvider);
@@ -71,10 +73,10 @@ class CommunityScreen extends HookConsumerWidget {
           bottom: TabBar(
             controller: tabController,
             isScrollable: true,
-            tabs: const [
-              Tab(text: 'Recent online'),
-              Tab(text: 'Open challenge'),
-              Tab(text: 'QOTD'),
+            tabs: [
+              const Tab(text: 'Recent online'),
+              const Tab(text: 'Open challenge'),
+              if (FeatureFlags.qotd) const Tab(text: 'QOTD'),
             ],
           ),
           actions: [
@@ -147,7 +149,7 @@ class CommunityScreen extends HookConsumerWidget {
                 children: [
                   _RecentTab(scheme: scheme),
                   _OpenChallengesTab(highlightId: highlightOpenChallengeId),
-                  const CommunityQotdTab(),
+                  if (FeatureFlags.qotd) const CommunityQotdTab(),
                 ],
               ),
             ),

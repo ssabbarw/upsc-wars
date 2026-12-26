@@ -485,7 +485,7 @@ abstract class AppLocalizations {
   /// No description provided for @revisionQueueEmptyLine.
   ///
   /// In en, this message translates to:
-  /// **'Nothing in the queue yet'**
+  /// **'Nothing to revise yet'**
   String get revisionQueueEmptyLine;
 
   /// No description provided for @commonNone.
@@ -6389,7 +6389,7 @@ abstract class AppLocalizations {
   /// No description provided for @qotdTabIntro.
   ///
   /// In en, this message translates to:
-  /// **'Share a tough question with the Community. Tap a card to expand, react, and attempt.'**
+  /// **'Tap a card to expand, react, and attempt.'**
   String get qotdTabIntro;
 
   /// No description provided for @qotdFeedFailed.
@@ -6401,7 +6401,7 @@ abstract class AppLocalizations {
   /// No description provided for @qotdEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No questions shared yet. Pull to refresh, or tap Create to post one (for example after you attempt a question in a test).'**
+  /// **'No questions shared yet. Pull to refresh.'**
   String get qotdEmpty;
 
   /// No description provided for @ocCreateChallenge.

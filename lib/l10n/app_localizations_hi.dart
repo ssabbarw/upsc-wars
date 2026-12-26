@@ -226,7 +226,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get routerErrorBody => 'कुछ गड़बड़ हो गई।\nकृपया फिर से कोशिश करें।';
 
   @override
-  String get revisionQueueEmptyLine => 'Queue में अभी कुछ नहीं है';
+  String get revisionQueueEmptyLine => 'अभी दोहराने के लिए कुछ नहीं है';
 
   @override
   String get commonNone => 'कोई नहीं';
@@ -3822,14 +3822,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get qotdTabIntro =>
-      'Community के साथ कोई मुश्किल सवाल share करें। Card पर tap करके खोलें, react करें और attempt करें।';
+      'Card पर tap करके खोलें, react करें और attempt करें।';
 
   @override
   String get qotdFeedFailed => 'QOTD feed load नहीं हो सकी';
 
   @override
   String get qotdEmpty =>
-      'अभी कोई सवाल share नहीं हुआ। Refresh करने के लिए नीचे खींचें, या Create दबाकर एक post करें (जैसे test में कोई सवाल attempt करने के बाद)।';
+      'अभी कोई सवाल share नहीं हुआ। Refresh करने के लिए नीचे खींचें।';
 
   @override
   String get ocCreateChallenge => 'Challenge बनाएँ';

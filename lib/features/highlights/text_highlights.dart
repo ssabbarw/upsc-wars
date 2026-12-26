@@ -65,13 +65,27 @@ TextHighlightRange? resolveSavedHighlight(
   final needle = highlight.highlightedText;
   if (needle.isEmpty || needle.length > plainText.length) return null;
 
+  var activeNeedle = needle;
   final candidates = <int>[];
   var from = 0;
   while (true) {
-    final i = plainText.indexOf(needle, from);
+    final i = plainText.indexOf(activeNeedle, from);
     if (i < 0) break;
     candidates.add(i);
     from = i + 1;
+  }
+  if (candidates.isEmpty) {
+    final alt = _bulletEquivalent(needle);
+    if (alt != null) {
+      activeNeedle = alt;
+      from = 0;
+      while (true) {
+        final i = plainText.indexOf(activeNeedle, from);
+        if (i < 0) break;
+        candidates.add(i);
+        from = i + 1;
+      }
+    }
   }
   if (candidates.isEmpty) return null;
 
@@ -109,7 +123,13 @@ TextHighlightRange? resolveSavedHighlight(
       bestDistance = dist;
     }
   }
-  return (start: best, end: best + needle.length);
+  return (start: best, end: best + activeNeedle.length);
+}
+
+String? _bulletEquivalent(String needle) {
+  if (needle.startsWith('- ')) return '• ${needle.substring(2)}';
+  if (needle.startsWith('• ')) return '- ${needle.substring(2)}';
+  return null;
 }
 
 int _commonPrefixLength(String a, String b) {

@@ -42,7 +42,6 @@ def verify_built_db(conn: sqlite3.Connection) -> None:
         "sessions",
         "attempts",
         "bookmarks",
-        "revision_queue",
         "user_topic_stats",
         "topic_translations",
     }
@@ -289,25 +288,13 @@ def create_schema(conn: sqlite3.Connection) -> None:
             ON attempts(question_uuid);
 
         ------------------------------------------------------------------
-        -- Bookmarks and revision queue (user state)
+        -- Bookmarks (user state)
         ------------------------------------------------------------------
         CREATE TABLE IF NOT EXISTS bookmarks (
             id              TEXT PRIMARY KEY,
             question_uuid   TEXT NOT NULL UNIQUE,
             created_at      INTEGER NOT NULL,
             user_note       TEXT,
-            FOREIGN KEY (question_uuid) REFERENCES questions(uuid)
-                ON DELETE CASCADE
-        );
-
-        CREATE TABLE IF NOT EXISTS revision_queue (
-            id                                      TEXT PRIMARY KEY,
-            question_uuid                           TEXT NOT NULL UNIQUE,
-            date_added_to_queue                     INTEGER NOT NULL,
-            number_of_times_answered_correctly_in_revision   INTEGER NOT NULL DEFAULT 0,
-            number_of_times_answered_incorrectly_in_revision INTEGER NOT NULL DEFAULT 0,
-            has_graduated_from_queue                INTEGER NOT NULL DEFAULT 0,
-            date_graduated                          INTEGER,
             FOREIGN KEY (question_uuid) REFERENCES questions(uuid)
                 ON DELETE CASCADE
         );

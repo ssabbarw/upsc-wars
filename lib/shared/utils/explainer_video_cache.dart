@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/debug/home_video_log.dart';
+
 /// Disk cache + single-slot pre-warmer for explainer MP4 videos so playback
 /// inside the bottom sheet starts on frame 1.
 abstract final class ExplainerVideoCache {
@@ -24,29 +26,56 @@ abstract final class ExplainerVideoCache {
   /// Returns true when [url] is already cached on disk or responds to a quick
   /// HTTP HEAD request with 2xx (cached in memory for this session).
   static Future<bool> isAvailable(String url) {
+    final existing = _availability[url];
+    if (existing != null) {
+      homeVideoLog('availability memo hit $url');
+      return existing;
+    }
     return _availability.putIfAbsent(url, () => _probeAvailable(url));
   }
 
   static Future<bool> _probeAvailable(String url) async {
-    if (kIsWeb) return false;
+    if (kIsWeb) {
+      homeVideoLog('availability skip: web');
+      return false;
+    }
     try {
       final cached = await _cache.getFileFromCache(url);
-      if (cached != null && await cached.file.exists()) return true;
-    } on Object {
-      // Fall through to network probe.
+      if (cached != null && await cached.file.exists()) {
+        homeVideoLog('availability cache hit $url');
+        return true;
+      }
+      homeVideoLog('availability cache miss $url');
+    } on Object catch (e, st) {
+      homeVideoLog('availability cache read failed', error: e, stackTrace: st);
     }
     final uri = Uri.tryParse(url);
-    if (uri == null) return false;
+    if (uri == null) {
+      homeVideoLog('availability fail: bad url $url');
+      return false;
+    }
     final client = HttpClient()
       ..connectionTimeout = const Duration(milliseconds: 2500);
+    final sw = Stopwatch()..start();
     try {
+      homeVideoLog('availability HEAD start timeout=2500ms $url');
       final req = await client
           .headUrl(uri)
           .timeout(const Duration(milliseconds: 2500));
       final res = await req.close().timeout(const Duration(milliseconds: 2500));
       await res.drain<void>();
-      return res.statusCode >= 200 && res.statusCode < 300;
-    } on Object {
+      final ok = res.statusCode >= 200 && res.statusCode < 300;
+      homeVideoLog(
+        'availability HEAD done status=${res.statusCode} ok=$ok '
+        'ms=${sw.elapsedMilliseconds}',
+      );
+      return ok;
+    } on Object catch (e, st) {
+      homeVideoLog(
+        'availability HEAD failed ms=${sw.elapsedMilliseconds}',
+        error: e,
+        stackTrace: st,
+      );
       return false;
     } finally {
       client.close(force: true);

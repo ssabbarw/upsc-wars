@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:upsc_wars/core/parsers/question_text_emphasis.dart';
 import 'package:upsc_wars/l10n/l10n.dart';
+
+export 'package:upsc_wars/core/parsers/question_text_emphasis.dart';
 
 /// A character range `[start, end)` in the *displayed* (plain) text — i.e.
 /// the text after `**bold**` markers are stripped, which is exactly the
@@ -35,6 +38,7 @@ class _BoldSegment {
 /// [doubleAsteriskBoldInlineSpans]: `**…**` pairs are bold and the markers
 /// are dropped; an unclosed `**` stays literal.
 List<_BoldSegment> _boldSegments(String data) {
+  data = normalizeQuestionDisplayText(data);
   final segments = <_BoldSegment>[];
   var plainPos = 0;
   var i = 0;
@@ -63,6 +67,50 @@ List<_BoldSegment> _boldSegments(String data) {
     i = close + 2;
   }
   return segments;
+}
+
+/// [_boldSegments] with [emphasis] ranges marked bold. Displayed characters
+/// stay the same as [displayPlainText].
+List<_BoldSegment> _emphasizedSegments(
+  String data,
+  QuestionTextEmphasis emphasis,
+) {
+  final segments = _boldSegments(data);
+  if (emphasis == QuestionTextEmphasis.none || segments.isEmpty) {
+    return segments;
+  }
+  final plain = segments.map((s) => s.text).join();
+  final extra = questionEmphasisRanges(plain, emphasis);
+  if (extra.isEmpty) return segments;
+
+  final out = <_BoldSegment>[];
+  for (final seg in segments) {
+    final segEnd = seg.start + seg.text.length;
+    final cuts = <int>{seg.start, segEnd};
+    for (final r in extra) {
+      if (r.end <= seg.start || r.start >= segEnd) continue;
+      cuts
+        ..add(r.start.clamp(seg.start, segEnd))
+        ..add(r.end.clamp(seg.start, segEnd));
+    }
+    final sorted = cuts.toList()..sort();
+    for (var i = 0; i < sorted.length - 1; i++) {
+      final pieceStart = sorted[i];
+      final pieceEnd = sorted[i + 1];
+      if (pieceEnd <= pieceStart) continue;
+      final extraBold = extra.any(
+        (r) => pieceStart >= r.start && pieceEnd <= r.end,
+      );
+      out.add(
+        _BoldSegment(
+          seg.text.substring(pieceStart - seg.start, pieceEnd - seg.start),
+          seg.bold || extraBold,
+          pieceStart,
+        ),
+      );
+    }
+  }
+  return out;
 }
 
 /// The text as displayed (and as selections index into):
@@ -150,9 +198,10 @@ List<InlineSpan> highlightedInlineSpans(
   String data,
   TextStyle baseStyle,
   List<TextHighlightRange> ranges,
-  Color highlightColor,
-) {
-  final segments = _boldSegments(data);
+  Color highlightColor, {
+  QuestionTextEmphasis emphasis = QuestionTextEmphasis.none,
+}) {
+  final segments = _emphasizedSegments(data, emphasis);
   final plainLength = segments.fold<int>(0, (sum, s) => sum + s.text.length);
   final normalized = normalizeHighlightRanges(ranges, plainLength);
   final spans = <InlineSpan>[];
@@ -200,36 +249,16 @@ List<InlineSpan> highlightedInlineSpans(
 /// Inline spans for strings that use markdown-style `**bold**` (markers are not shown).
 List<InlineSpan> doubleAsteriskBoldInlineSpans(
   String data,
-  TextStyle baseStyle,
-) {
-  final spans = <InlineSpan>[];
-  final boldStyle = baseStyle.copyWith(fontWeight: FontWeight.w700);
-  var i = 0;
-  while (i < data.length) {
-    final open = data.indexOf('**', i);
-    if (open < 0) {
-      if (i < data.length) {
-        spans.add(TextSpan(text: data.substring(i)));
-      }
-      break;
-    }
-    if (open > i) {
-      spans.add(TextSpan(text: data.substring(i, open)));
-    }
-    final close = data.indexOf('**', open + 2);
-    if (close < 0) {
-      spans.add(TextSpan(text: data.substring(open)));
-      break;
-    }
-    spans.add(
-      TextSpan(text: data.substring(open + 2, close), style: boldStyle),
-    );
-    i = close + 2;
-  }
-  if (spans.isEmpty) {
-    spans.add(const TextSpan(text: ''));
-  }
-  return spans;
+  TextStyle baseStyle, {
+  QuestionTextEmphasis emphasis = QuestionTextEmphasis.none,
+}) {
+  return highlightedInlineSpans(
+    data,
+    baseStyle,
+    const [],
+    defaultTextHighlightColor,
+    emphasis: emphasis,
+  );
 }
 
 /// Builds the minimal selection toolbar for [SelectableCopySearchText]:
@@ -274,6 +303,7 @@ class SelectableCopySearchText extends StatelessWidget {
     this.highlightColor = defaultTextHighlightColor,
     this.onHighlightSelected,
     this.onRemoveHighlightSelected,
+    this.emphasis = QuestionTextEmphasis.quotes,
   });
 
   final String data;
@@ -299,6 +329,10 @@ class SelectableCopySearchText extends StatelessWidget {
   /// When non-null, a "Remove highlight" toolbar action appears for
   /// selections overlapping a persisted highlight.
   final TextSelectionAction? onRemoveHighlightSelected;
+
+  /// Automatic bolding for quotes, labels, and verdicts. Defaults to
+  /// [QuestionTextEmphasis.quotes] so stems and options pick up `'…'` / `"…"`.
+  final QuestionTextEmphasis emphasis;
 
   Widget _contextMenuBuilder(
     BuildContext context,
@@ -384,6 +418,7 @@ class SelectableCopySearchText extends StatelessWidget {
           effectiveStyle,
           highlightRanges,
           highlightColor,
+          emphasis: emphasis,
         ),
       ),
       strutStyle: strutStyle,
@@ -393,9 +428,7 @@ class SelectableCopySearchText extends StatelessWidget {
       maxLines: maxLines,
       textWidthBasis: textWidthBasis ?? TextWidthBasis.parent,
       textHeightBehavior: textHeightBehavior,
-      semanticsLabel:
-          semanticsLabel ??
-          (data.contains('**') ? data.replaceAll('**', '') : null),
+      semanticsLabel: semanticsLabel ?? displayPlainText(data),
       contextMenuBuilder: _contextMenuBuilder,
     );
   }

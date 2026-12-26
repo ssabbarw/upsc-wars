@@ -452,7 +452,7 @@ class TestEngineRepositoryImpl implements TestEngineRepository {
     // Exactly-once: manual double-taps, timer auto-submit, and rebuilds can
     // all re-enter submit for the same session. Every re-entry used to
     // re-fire completion analytics (GA4 showed ~130 `practice_test_complete`
-    // events per user) and double-count topic stats / revision-queue adds.
+    // events per user) and double-count topic stats.
     if (!_submitsInFlight.add(sessionId)) return sessionId;
     try {
       final sessionMeta = await _userDb.sessionsDao.getSessionById(sessionId);
@@ -467,21 +467,6 @@ class TestEngineRepositoryImpl implements TestEngineRepository {
     String sessionId,
     Session? sessionMeta,
   ) async {
-    final rows = await _userDb.sessionQuestionsDao.getSessionQuestionsOrdered(
-      sessionId,
-    );
-    for (final row in rows.where((e) => e.status == 'wrong')) {
-      await _userDb.revisionQueueDao.add(
-        id: _uuid.v4(),
-        questionUuid: row.questionUuid,
-        dateAddedToQueue: DateTime.now(),
-      );
-      await _userDb.revisionQueueDao.updateCounts(
-        questionUuid: row.questionUuid,
-        answeredCorrectly: false,
-      );
-    }
-
     await _userDb.sessionsDao.updateExamRemainingSecs(sessionId, null);
 
     await _userDb.sessionsDao.updateSessionStatus(sessionId, 'completed');
@@ -680,11 +665,6 @@ class TestEngineRepositoryImpl implements TestEngineRepository {
         QuestionStatsSyncService(userDb: _userDb).recordBookmark(questionUuid),
       );
     }
-    await _userDb.revisionQueueDao.add(
-      id: _uuid.v4(),
-      questionUuid: questionUuid,
-      dateAddedToQueue: DateTime.now(),
-    );
   }
 
   @override

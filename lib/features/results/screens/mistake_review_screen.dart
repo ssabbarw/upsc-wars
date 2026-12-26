@@ -172,7 +172,6 @@ class _MistakeReviewFlow extends HookConsumerWidget {
       segmentColor: segmentColor,
       isLastPage: isLastPage,
       isBookmarked: isBookmarked,
-      isQueued: false,
       confidenceSessionId: sessionId,
       analyticsSource:
           DemoDiagnosticEphemeralStore.instance.peek(sessionId) != null
@@ -218,7 +217,6 @@ class _MistakeReviewFlow extends HookConsumerWidget {
         );
         context.go('/results/$sessionId');
       },
-      onAddToRevision: null,
       uiLanguage: uiLanguage,
     );
   }
