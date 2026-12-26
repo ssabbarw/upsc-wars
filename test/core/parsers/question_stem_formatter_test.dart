@@ -13,6 +13,10 @@ void main() {
       QuestionStemFormatter.format('Who was the first Governor-General?'),
       isNull,
     );
+    expect(
+      QuestionStemFormatter.isShortStem('Who was the first Governor-General?'),
+      isTrue,
+    );
   });
 
   test('single-newline numeric statements with closing prompt', () {

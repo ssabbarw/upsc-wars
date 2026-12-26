@@ -4,8 +4,8 @@ import 'package:upsc_wars/core/parsers/question_stem_formatter.dart';
 import 'package:upsc_wars/shared/widgets/selectable_copy_search_text.dart';
 
 /// Question stem with a bold opening line, statement lists laid out as
-/// hanging-indent rows, and a bold closing prompt. Single-line stems render
-/// exactly like [SelectableCopySearchText].
+/// hanging-indent rows, and a bold closing prompt. A single-line stem is
+/// bold as a whole.
 class QuestionStemText extends StatelessWidget {
   const QuestionStemText(this.data, {super.key, this.style});
 
@@ -20,7 +20,10 @@ class QuestionStemText extends StatelessWidget {
     final base = style ?? DefaultTextStyle.of(context).style;
     final blocks = QuestionStemFormatter.format(data);
     if (blocks == null) {
-      return SelectableCopySearchText(data, style: base);
+      return SelectableCopySearchText(
+        data,
+        style: base.copyWith(fontWeight: FontWeight.w700),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
