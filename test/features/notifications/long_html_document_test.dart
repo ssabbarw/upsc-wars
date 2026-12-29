@@ -35,8 +35,30 @@ void main() {
         expect(out, contains('overflow-x: hidden'));
         expect(out, contains('<p>Hello</p>'));
         expect(out, contains('<title>Daily War is live</title>'));
+        expect(out, contains('--accent:'));
+        expect(out, isNot(contains('.cta-card {')));
       },
     );
+
+    test('applies dark mode variables and editorial fragment styles', () {
+      final out = LongHtmlDocument.forWebView(
+        LongHtmlDocument.starterTemplate,
+        backgroundCss: '#1c1c1e',
+        textCss: '#eaeaea',
+        surfaceCss: '#2c2c2e',
+        surfaceMutedCss: '#3a3a3c',
+        borderCss: 'rgba(255,255,255,0.12)',
+        accentCss: '#1d9e75',
+        accentSoftCss: '#085041',
+        isDark: true,
+      );
+      expect(out, contains('color-scheme: dark;'));
+      expect(out, contains('--text: #eaeaea;'));
+      expect(out, contains('--surface: #2c2c2e;'));
+      expect(out, contains('--accent-soft: #085041;'));
+      expect(out, contains('class="hero"'));
+      expect(out, contains('.cta-card {'));
+    });
   });
 
   group('LongHtmlDocument.forHtmlWidget', () {

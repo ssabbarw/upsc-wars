@@ -10,6 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/providers/super_user_provider.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/widgets/app_toast.dart';
@@ -21,11 +23,37 @@ import '../../../l10n/l10n.dart';
 
 enum _AdminHtmlAction { edit, newMessage, pushToNoticeBoard, refresh }
 
+final class _LongHtmlPayload {
+  const _LongHtmlPayload({
+    required this.exists,
+    required this.html,
+    required this.title,
+    this.ctaLabel = '',
+    this.ctaUrl = '',
+  });
+
+  final bool exists;
+  final String html;
+  final String title;
+  final String ctaLabel;
+  final String ctaUrl;
+
+  Uri? get parsedCtaUri {
+    final trimmed = ctaUrl.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      return null;
+    }
+    return uri;
+  }
+}
+
 /// Full-screen announcement loaded from Firestore
 /// `Long_Html_Message` / `message` field `message` (HTML).
 ///
-/// Mobile uses a WebView so a full HTML page (CSS, viewport, tables) renders
-/// as authored. Web falls back to [HtmlWidget] with the document chrome stripped.
+/// Mobile uses a theme-aware WebView so both simple formatted HTML and custom
+/// full HTML pages render crisply. Web falls back to [HtmlWidget].
 /// Super-users also get AppBar actions to edit the message, post a new one,
 /// or push it to the home Notice Board.
 class LongHtmlNotificationScreen extends ConsumerStatefulWidget {
@@ -38,7 +66,7 @@ class LongHtmlNotificationScreen extends ConsumerStatefulWidget {
 
 class _LongHtmlNotificationScreenState
     extends ConsumerState<LongHtmlNotificationScreen> {
-  late Future<DocumentSnapshot<Map<String, dynamic>>> _docFuture;
+  late Future<_LongHtmlPayload> _docFuture;
   String _loadedHtml = '';
   String _loadedTitle = '';
 
@@ -48,7 +76,7 @@ class _LongHtmlNotificationScreenState
     _docFuture = _fetchDoc();
   }
 
-  Future<DocumentSnapshot<Map<String, dynamic>>> _fetchDoc() async {
+  Future<_LongHtmlPayload> _fetchDoc() async {
     _loadedHtml = '';
     _loadedTitle = '';
     final doc = await FirebaseFirestore.instance
@@ -58,9 +86,24 @@ class _LongHtmlNotificationScreenState
     final data = doc.data();
     final rawHtml = data?[LongHtmlNotificationConstants.fieldMessage];
     final rawTitle = data?['title'];
-    _loadedHtml = rawHtml is String ? rawHtml.trim() : '';
-    _loadedTitle = rawTitle is String ? rawTitle.trim() : '';
-    return doc;
+    final rawCtaLabel = data?['cta_label'];
+    final rawCtaUrl = data?['cta_url'];
+    final html = rawHtml is String ? rawHtml.trim() : '';
+    final title = rawTitle is String ? rawTitle.trim() : '';
+    final ctaLabel = rawCtaLabel is String ? rawCtaLabel.trim() : '';
+    final ctaUrl = rawCtaUrl is String ? rawCtaUrl.trim() : '';
+    _loadedHtml = html;
+    _loadedTitle = title;
+    if (mounted) {
+      setState(() {});
+    }
+    return _LongHtmlPayload(
+      exists: doc.exists,
+      html: html,
+      title: title,
+      ctaLabel: ctaLabel,
+      ctaUrl: ctaUrl,
+    );
   }
 
   void _reload() {
@@ -104,12 +147,34 @@ class _LongHtmlNotificationScreenState
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final isSuperUser = ref.watch(isSuperUserProvider);
+    final appBarTitle = _loadedTitle.isNotEmpty
+        ? _loadedTitle
+        : context.l10n.notifScreenTitle;
+    final dividerColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
-        title: Text(context.l10n.notifScreenTitle, style: AppTextStyles.h3()),
+        backgroundColor: scheme.surface,
+        surfaceTintColor: AppColors.transparent,
+        scrolledUnderElevation: 0,
+        title: Text(
+          appBarTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.h3().copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 0.6, color: dividerColor),
+        ),
         actions: [
           if (isSuperUser) ...[
             IconButton(
@@ -162,11 +227,11 @@ class _LongHtmlNotificationScreenState
           ],
         ],
       ),
-      body: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      body: FutureBuilder<_LongHtmlPayload>(
         future: _docFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return _AnnouncementSkeleton(isDark: isDark);
           }
           if (snapshot.hasError) {
             return Padding(
@@ -177,33 +242,181 @@ class _LongHtmlNotificationScreenState
               ),
             );
           }
-          final doc = snapshot.data;
-          if (doc == null || !doc.exists) {
+          final payload = snapshot.data;
+          if (payload == null || !payload.exists) {
             return _EmptyAnnouncementView(
               message: context.l10n.notifNoAnnouncement,
               isSuperUser: isSuperUser,
               onPostNew: () => unawaited(_openEditor(startBlank: true)),
             );
           }
-          final data = doc.data();
-          final raw = data?[LongHtmlNotificationConstants.fieldMessage];
-          final html = raw is String ? raw.trim() : '';
-          if (html.isEmpty) {
+          if (payload.html.isEmpty) {
             return _EmptyAnnouncementView(
               message: context.l10n.notifEmptyAnnouncement,
               isSuperUser: isSuperUser,
               onPostNew: () => unawaited(_openEditor(startBlank: true)),
             );
           }
-          if (kIsWeb) {
-            return _HtmlWidgetView(html: html, scheme: scheme);
-          }
-          return _HtmlWebView(
-            key: ValueKey(html),
-            html: html,
-            background: scheme.surface,
+          return Column(
+            children: [
+              Expanded(
+                child: kIsWeb
+                    ? _HtmlWidgetView(html: payload.html, scheme: scheme)
+                    : _HtmlWebView(
+                        key: ValueKey('${payload.html}|$isDark'),
+                        html: payload.html,
+                        scheme: scheme,
+                        isDark: isDark,
+                      ),
+              ),
+              _BottomActionBar(
+                payload: payload,
+                borderColor: dividerColor,
+              ),
+            ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _BottomActionBar extends StatelessWidget {
+  const _BottomActionBar({required this.payload, required this.borderColor});
+
+  final _LongHtmlPayload payload;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ctaUri = payload.parsedCtaUri;
+    final hasExternalCta = ctaUri != null;
+    final label = hasExternalCta
+        ? (payload.ctaLabel.isNotEmpty ? payload.ctaLabel : 'Learn more')
+        : 'Got it';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: borderColor, width: 0.6)),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () {
+              if (hasExternalCta) {
+                unawaited(
+                  launchUrl(ctaUri, mode: LaunchMode.externalApplication),
+                );
+              } else {
+                Navigator.of(context).maybePop();
+              }
+            },
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(label, style: AppTextStyles.label()),
+                if (hasExternalCta) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  const Icon(Icons.open_in_new_rounded, size: 16),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AnnouncementSkeleton extends StatelessWidget {
+  const _AnnouncementSkeleton({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = isDark
+        ? AppColors.surfaceSecondaryDark
+        : AppColors.surfaceSecondaryLight;
+    final card = isDark
+        ? AppColors.surfacePrimaryDark
+        : AppColors.surfacePrimaryLight;
+    final border = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    Widget bar({double width = double.infinity, double height = 14}) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: border, width: 0.6),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                bar(width: 96, height: 10),
+                const SizedBox(height: AppSpacing.md),
+                bar(height: 24),
+                const SizedBox(height: AppSpacing.sm),
+                bar(width: 220, height: 24),
+                const SizedBox(height: AppSpacing.md),
+                bar(height: 14),
+                const SizedBox(height: AppSpacing.xs),
+                bar(width: 240, height: 14),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: border, width: 0.6),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                bar(width: 140, height: 16),
+                const SizedBox(height: AppSpacing.md),
+                bar(height: 44),
+                const SizedBox(height: AppSpacing.sm),
+                bar(height: 44),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -243,10 +456,16 @@ class _EmptyAnnouncementView extends StatelessWidget {
 }
 
 class _HtmlWebView extends StatefulWidget {
-  const _HtmlWebView({super.key, required this.html, required this.background});
+  const _HtmlWebView({
+    super.key,
+    required this.html,
+    required this.scheme,
+    required this.isDark,
+  });
 
   final String html;
-  final Color background;
+  final ColorScheme scheme;
+  final bool isDark;
 
   @override
   State<_HtmlWebView> createState() => _HtmlWebViewState();
@@ -255,21 +474,47 @@ class _HtmlWebView extends StatefulWidget {
 class _HtmlWebViewState extends State<_HtmlWebView> {
   late final WebViewController _controller;
   var _loading = true;
+  var _progress = 0;
 
   @override
   void initState() {
     super.initState();
+    final isDark = widget.isDark;
     final page = LongHtmlDocument.forWebView(
       widget.html,
-      backgroundCss: _cssHex(widget.background),
+      backgroundCss: _cssHex(widget.scheme.surface),
+      textCss: _cssHex(widget.scheme.onSurface),
+      mutedCss: _cssHex(widget.scheme.onSurfaceVariant),
+      surfaceCss: _cssHex(
+        isDark ? AppColors.surfaceSecondaryDark : AppColors.surfacePrimaryLight,
+      ),
+      surfaceMutedCss: _cssHex(
+        isDark
+            ? AppColors.surfaceTertiaryDark
+            : AppColors.surfaceSecondaryLight,
+      ),
+      borderCss: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)',
+      accentCss: _cssHex(AppColors.primary),
+      accentSoftCss: _cssHex(
+        isDark ? AppColors.correctBgDark : AppColors.correctBg,
+      ),
+      isDark: isDark,
     );
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.disabled)
-      ..setBackgroundColor(widget.background)
+      ..setBackgroundColor(widget.scheme.surface)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onProgress: (progress) {
+            if (mounted) setState(() => _progress = progress);
+          },
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            if (mounted) {
+              setState(() {
+                _loading = false;
+                _progress = 100;
+              });
+            }
           },
           onNavigationRequest: (request) {
             if (_isDocumentLoad(request.url)) {
@@ -297,8 +542,26 @@ class _HtmlWebViewState extends State<_HtmlWebView> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        WebViewWidget(controller: _controller),
-        if (_loading) const Center(child: CircularProgressIndicator()),
+        AnimatedOpacity(
+          opacity: _loading ? 0 : 1,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          child: WebViewWidget(controller: _controller),
+        ),
+        if (_loading) ...[
+          _AnnouncementSkeleton(isDark: widget.isDark),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(
+              value: _progress > 0 && _progress < 100 ? _progress / 100 : null,
+              minHeight: 2.5,
+              backgroundColor: AppColors.transparent,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -319,21 +582,26 @@ class _HtmlWidgetView extends StatelessWidget {
         AppSpacing.xl,
         AppSpacing.xxl,
       ),
-      child: HtmlWidget(
-        LongHtmlDocument.forHtmlWidget(html),
-        textStyle: AppTextStyles.bodyMd().copyWith(color: scheme.onSurface),
-        customStylesBuilder: (element) {
-          if (element.localName == 'title' || element.localName == 'head') {
-            return {'display': 'none'};
-          }
-          return null;
-        },
-        onTapUrl: (url) async {
-          if (url.isEmpty) return false;
-          final uri = Uri.tryParse(url);
-          if (uri == null) return false;
-          return launchUrl(uri, mode: LaunchMode.externalApplication);
-        },
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: HtmlWidget(
+            LongHtmlDocument.forHtmlWidget(html),
+            textStyle: AppTextStyles.bodyMd().copyWith(color: scheme.onSurface),
+            customStylesBuilder: (element) {
+              if (element.localName == 'title' || element.localName == 'head') {
+                return {'display': 'none'};
+              }
+              return null;
+            },
+            onTapUrl: (url) async {
+              if (url.isEmpty) return false;
+              final uri = Uri.tryParse(url);
+              if (uri == null) return false;
+              return launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+          ),
+        ),
       ),
     );
   }

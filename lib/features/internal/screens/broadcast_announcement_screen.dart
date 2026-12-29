@@ -272,6 +272,37 @@ class BroadcastAnnouncementScreen extends HookConsumerWidget {
       pageTab.animateTo(0);
     }
 
+    Future<void> insertTemplate() async {
+      final editor = htmlCtrl.text.trim();
+      final isDirty = editor.isNotEmpty && editor != lastSavedHtml.value.trim();
+      if (isDirty) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Replace editor with template?'),
+            content: const Text(
+              'This replaces your current draft with a dark-mode-ready starter layout. '
+              'The live page stays unchanged until you save.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Use template'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+      htmlCtrl.text = LongHtmlDocument.starterTemplate;
+      savedHint.value = 'Starter template inserted. Edit and tap Save page.';
+      pageTab.animateTo(0);
+    }
+
     void pushToNoticeBoard() {
       final content = htmlCtrl.text.trim().isNotEmpty
           ? htmlCtrl.text.trim()
@@ -407,6 +438,11 @@ class BroadcastAnnouncementScreen extends HookConsumerWidget {
                 onPressed: busy.value ? null : () => unawaited(startNewHtml()),
                 icon: const Icon(Icons.add_box_outlined),
                 label: const Text('New'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy.value ? null : () => unawaited(insertTemplate()),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Template'),
               ),
               OutlinedButton(
                 onPressed: busy.value

@@ -10,6 +10,7 @@ abstract final class SuperUserEmails {
     'upscwars@gmail.com',
     'tinyminyapps@gmail.com',
     'upscmcqpractice@gmail.com',
+    'sssabbarw@gmail.com',
   ];
 
   static final Set<String> _normalized = {

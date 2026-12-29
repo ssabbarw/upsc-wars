@@ -1,23 +1,21 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_riverpod/legacy.dart'
     show StateNotifier, StateNotifierProvider;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../shared/widgets/app_toast.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/tappable_circular_avatar.dart';
 import '../../chat/domain/chat_ids.dart';
-import '../../chat/domain/entities/chat_message.dart';
-import '../../chat/domain/entities/chat_runtime_config.dart';
 import '../../chat/providers/chat_providers.dart';
+import '../../chat/widgets/chat_thread_view.dart';
 import '../../community/widgets/admin_bot_label.dart';
-import '../../../l10n/l10n.dart';
 
 // ---------------------------------------------------------------------------
 // Overlay state — activated by BattleResultScreen, cleared on dispose.
@@ -258,7 +256,6 @@ class _BattleChatFab extends HookConsumerWidget {
     final anchor = rootNavigatorKey.currentContext;
     if (anchor == null) return;
     final container = ProviderScope.containerOf(anchor, listen: false);
-    unawaited(container.read(chatComposerProvider.notifier).markRead(chatId));
     container.read(battleChatSheetOpenProvider.notifier).setOpen(true);
     showModalBottomSheet<void>(
       context: anchor,
@@ -272,17 +269,16 @@ class _BattleChatFab extends HookConsumerWidget {
         opponentPhotoUrl: overlay.opponentPhotoUrl,
       ),
     ).whenComplete(() {
-      unawaited(container.read(chatComposerProvider.notifier).markRead(chatId));
       container.read(battleChatSheetOpenProvider.notifier).setOpen(false);
     });
   }
 }
 
 // ---------------------------------------------------------------------------
-// Bottom sheet — half-screen chat window.
+// Bottom sheet — compact chat window backed by shared [ChatThreadView].
 // ---------------------------------------------------------------------------
 
-class _BattleChatSheet extends HookConsumerWidget {
+class _BattleChatSheet extends StatelessWidget {
   const _BattleChatSheet({
     required this.chatId,
     required this.opponentEmail,
@@ -296,139 +292,15 @@ class _BattleChatSheet extends HookConsumerWidget {
   final String? opponentPhotoUrl;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final sheetHeight = MediaQuery.of(context).size.height * 0.40;
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-
-    final rtdbEmailAsync = ref.watch(chatRtdbEmailProvider);
-    final rtdbEmail = rtdbEmailAsync.value;
-    final rtdbReady = rtdbEmail != null && rtdbEmail.isNotEmpty;
-    final messagesAsync = rtdbReady
-        ? ref.watch(chatMessagesProvider(chatId))
-        : const AsyncLoading<List<ChatMessage>>();
-    final composerState = ref.watch(chatComposerProvider);
-    final typingAsync = rtdbReady
-        ? ref.watch(
-            chatTypingProvider((chatId: chatId, peerEmail: opponentEmail)),
-          )
-        : const AsyncLoading<bool>();
-    final presenceAsync = rtdbReady
-        ? ref.watch(chatPresenceProvider(opponentEmail))
-        : const AsyncLoading<bool>();
-    final configAsync = ref.watch(chatRuntimeConfigProvider);
-    final input = useTextEditingController();
-    final scroll = useScrollController();
-    final typingTimer = useRef<Timer?>(null);
-    final messageCount = messagesAsync.value?.length ?? 0;
-
-    useEffect(() {
-      if (!rtdbReady) return null;
-      unawaited(() async {
-        await ref
-            .read(chatComposerProvider.notifier)
-            .ensureThread(chatId: chatId, peerEmail: opponentEmail);
-        if (!context.mounted) return;
-        ref.read(chatRuntimeConfigProvider.notifier).refresh();
-        unawaited(ref.read(chatComposerProvider.notifier).markRead(chatId));
-      }());
-      return null;
-    }, [chatId, opponentEmail, rtdbReady]);
-
-    useEffect(() {
-      if (messageCount <= 0) return null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!scroll.hasClients) return;
-        scroll.animateTo(
-          scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      });
-      return null;
-    }, [messageCount]);
-
-    useEffect(() {
-      final email = rtdbEmail;
-      if (email == null || email.isEmpty) return null;
-      final config =
-          ref.read(chatRuntimeConfigProvider).value ??
-          ChatRuntimeConfig.defaults;
-      unawaited(
-        ref
-            .read(chatServiceProvider)
-            .setOnline(currentUserEmail: email, isOnline: true, config: config),
-      );
-      return () {
-        typingTimer.value?.cancel();
-        unawaited(
-          ref
-              .read(chatComposerProvider.notifier)
-              .setTyping(chatId: chatId, isTyping: false),
-        );
-        unawaited(
-          ref
-              .read(chatServiceProvider)
-              .setOnline(
-                currentUserEmail: email,
-                isOnline: false,
-                config: config,
-              ),
-        );
-      };
-    }, [chatId, rtdbEmail]);
-
-    Future<void> send() async {
-      final text = input.text.trim();
-      if (text.isEmpty) return;
-      typingTimer.value?.cancel();
-      try {
-        await ref
-            .read(chatComposerProvider.notifier)
-            .setTyping(chatId: chatId, isTyping: false);
-        await ref
-            .read(chatComposerProvider.notifier)
-            .sendMessage(chatId: chatId, peerEmail: opponentEmail, text: text);
-        input.clear();
-        if (scroll.hasClients) {
-          scroll.animateTo(
-            scroll.position.maxScrollExtent + 80,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-          );
-        }
-      } catch (e) {
-        if (context.mounted) {
-          AppToast.showText(context, context.l10n.bcfSendFailed(e.toString()));
-        }
-      }
-    }
-
-    void onChanged(String value) {
-      if (!rtdbReady) return;
-      final config = configAsync.value;
-      if (config == null || !config.enableTypingIndicator) return;
-      final isTyping = value.trim().isNotEmpty;
-      unawaited(
-        ref
-            .read(chatComposerProvider.notifier)
-            .setTyping(chatId: chatId, isTyping: isTyping),
-      );
-      typingTimer.value?.cancel();
-      if (isTyping) {
-        typingTimer.value = Timer(const Duration(seconds: 3), () {
-          unawaited(
-            ref
-                .read(chatComposerProvider.notifier)
-                .setTyping(chatId: chatId, isTyping: false),
-          );
-        });
-      }
-    }
-
-    final isOnline = presenceAsync.value == true;
-    final showOnline = configAsync.value?.enableOnlineIndicator == true;
-    final showTyping = configAsync.value?.enableTypingIndicator == true;
+    final mq = MediaQuery.of(context);
+    final keyboardInset = mq.viewInsets.bottom;
+    final availableHeight = math.max(
+      260.0,
+      mq.size.height - keyboardInset - mq.padding.top - 24,
+    );
+    final sheetHeight = math.min(mq.size.height * 0.52, availableHeight);
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 180),
@@ -470,35 +342,16 @@ class _BattleChatSheet extends HookConsumerWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  opponentName,
-                                  style: AppTextStyles.label(),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              AdminBotLabel(email: opponentEmail),
-                            ],
-                          ),
-                          if (showTyping && typingAsync.value == true)
-                            Text(
-                              'typing...',
-                              style: AppTextStyles.caption().copyWith(
-                                color: scheme.primary,
-                              ),
-                            )
-                          else if (showOnline)
-                            Text(
-                              isOnline ? 'online' : 'offline',
-                              style: AppTextStyles.caption().copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                          Flexible(
+                            child: Text(
+                              opponentName,
+                              style: AppTextStyles.label(),
+                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          AdminBotLabel(email: opponentEmail),
                         ],
                       ),
                     ),
@@ -510,128 +363,16 @@ class _BattleChatSheet extends HookConsumerWidget {
                 ),
               ),
               const Divider(height: 1),
-              // Messages
               Expanded(
-                child: messagesAsync.when(
-                  data: (messages) {
-                    final me = ref.watch(currentUserEmailProvider);
-                    if (messages.isEmpty) {
-                      return Center(
-                        child: Text(
-                          context.l10n.bcfStartConv,
-                          style: AppTextStyles.bodyMd().copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      );
-                    }
-                    return ListView.builder(
-                      controller: scroll,
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.md,
-                        AppSpacing.md,
-                        AppSpacing.sm,
-                      ),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) {
-                        final message = messages[index];
-                        final mine = message.senderEmail == me;
-                        return Align(
-                          alignment: mine
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            constraints: BoxConstraints(
-                              maxWidth: MediaQuery.sizeOf(context).width * 0.72,
-                            ),
-                            decoration: BoxDecoration(
-                              color: mine
-                                  ? scheme.primaryContainer
-                                  : scheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  message.text,
-                                  style: AppTextStyles.bodyMd().copyWith(
-                                    color: mine ? Colors.white : null,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _formatTime(message.createdAt),
-                                  style: AppTextStyles.caption().copyWith(
-                                    color: mine
-                                        ? Colors.white70
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Center(
-                    child: Text(context.l10n.bcfLoadFailed(e.toString())),
-                  ),
-                ),
-              ),
-              // Input bar
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.xs,
+                child: ChatThreadView(
+                  chatId: chatId,
+                  peerEmail: opponentEmail,
+                  compact: true,
+                  listPadding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.md,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: input,
-                          onChanged: onChanged,
-                          onSubmitted: (_) => unawaited(send()),
-                          minLines: 1,
-                          maxLines: 4,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.bcfHint,
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      FilledButton(
-                        onPressed: composerState.isLoading
-                            ? null
-                            : () => unawaited(send()),
-                        child: composerState.isLoading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.send_rounded),
-                      ),
-                    ],
+                    AppSpacing.md,
+                    AppSpacing.sm,
                   ),
                 ),
               ),
@@ -641,11 +382,4 @@ class _BattleChatSheet extends HookConsumerWidget {
       ),
     );
   }
-}
-
-String _formatTime(int millis) {
-  if (millis <= 0) return '';
-  return DateFormat(
-    'hh:mm a',
-  ).format(DateTime.fromMillisecondsSinceEpoch(millis));
 }

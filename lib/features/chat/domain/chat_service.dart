@@ -8,51 +8,32 @@ abstract class ChatService {
     required int limit,
   });
 
-  Stream<List<ChatThread>> watchThreads({required String currentUserEmail});
-
-  Stream<bool> watchIsTyping({
+  Future<List<ChatMessage>> fetchOlderMessages({
     required String chatId,
-    required String peerEmail,
-    required ChatRuntimeConfig config,
+    required int endBeforeCreatedAt,
+    required Set<String> excludeIds,
+    required int limit,
   });
 
-  Stream<bool> watchIsOnline({
-    required String peerEmail,
-    required ChatRuntimeConfig config,
-  });
+  Stream<List<ChatThread>> watchThreads({required String currentUserEmail});
 
   Future<void> syncAuthEmail({required String uid, required String email});
 
-  Future<void> ensureThread({
-    required String chatId,
-    required String currentUserEmail,
-    required String peerEmail,
-  });
+  String newMessageId(String chatId);
 
   Future<void> sendMessage({
     required String chatId,
+    required String messageId,
     required String currentUserEmail,
     required String peerEmail,
     required String text,
     required ChatRuntimeConfig config,
-  });
-
-  Future<void> setTyping({
-    required String chatId,
-    required String currentUserEmail,
-    required bool isTyping,
-    required ChatRuntimeConfig config,
+    bool ensureThreadFirst = false,
   });
 
   Future<void> markThreadRead({
     required String chatId,
     required String currentUserEmail,
-    required ChatRuntimeConfig config,
-  });
-
-  Future<void> setOnline({
-    required String currentUserEmail,
-    required bool isOnline,
     required ChatRuntimeConfig config,
   });
 }

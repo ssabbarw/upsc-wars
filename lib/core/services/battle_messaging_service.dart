@@ -385,7 +385,12 @@ class BattleMessagingService {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   static bool _isOnChatThread(String chatId) {
-    final path = _activeRouter?.routeInformationProvider.value.uri.path ?? '';
+    final router = _activeRouter;
+    if (router == null) return false;
+    final cfg = router.routerDelegate.currentConfiguration;
+    final path = cfg.isEmpty
+        ? router.routeInformationProvider.value.uri.path
+        : cfg.uri.path;
     return path == '/chat/${chatId.trim()}';
   }
 

@@ -43,7 +43,7 @@ class ChatListScreen extends HookConsumerWidget {
         ),
         body: threadsAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => Center(
+          error: (_, _) => Center(
             child: OutlinedButton(
               onPressed: () => ref.invalidate(chatThreadsProvider),
               child: Text(context.l10n.commonRetry),
@@ -52,25 +52,42 @@ class ChatListScreen extends HookConsumerWidget {
           data: (threads) {
             if (threads.isEmpty) {
               return Center(
-                child: Text(
-                  context.l10n.chatNone,
-                  style: AppTextStyles.bodyMd().copyWith(
-                    color: scheme.onSurfaceVariant,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        context.l10n.chatNone,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyMd().copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/community'),
+                        icon: const Icon(Icons.groups_outlined),
+                        label: const Text('Browse Community'),
+                      ),
+                    ],
                   ),
                 ),
               );
             }
-            final peerNames =
-                ref.watch(chatPeerDisplayNamesProvider).value ?? const {};
+            final peerProfiles =
+                ref.watch(chatPeerProfilesProvider).value ?? const {};
             return ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.md),
               itemCount: threads.length,
-              separatorBuilder: (_, __) =>
+              separatorBuilder: (_, _) =>
                   const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) {
                 final thread = threads[index];
                 final peerEmail = peerEmailForThread(thread, me);
-                final peerName = peerNames[peerEmail] ?? 'UPSC Warrior';
+                final profile = peerProfiles[peerEmail];
+                final peerName = profile?.name ?? 'UPSC Warrior';
+                final peerPhotoUrl = profile?.photoUrl;
                 final subtitle =
                     thread.lastMessageText ?? appL10n.chatStartConv;
                 final unread = thread.unreadCount;
@@ -85,6 +102,7 @@ class ChatListScreen extends HookConsumerWidget {
                         extra: ChatThreadRoutePayload(
                           peerEmail: peerEmail,
                           peerDisplayName: peerName,
+                          peerPhotoUrl: peerPhotoUrl,
                         ),
                       );
                     },
@@ -93,7 +111,7 @@ class ChatListScreen extends HookConsumerWidget {
                       child: Row(
                         children: [
                           TappableCircularAvatar(
-                            imageUrl: null,
+                            imageUrl: peerPhotoUrl,
                             displayName: peerName,
                             size: 42,
                           ),
@@ -107,7 +125,11 @@ class ChatListScreen extends HookConsumerWidget {
                                     Flexible(
                                       child: Text(
                                         peerName,
-                                        style: AppTextStyles.label(),
+                                        style: AppTextStyles.label().copyWith(
+                                          fontWeight: unread > 0
+                                              ? FontWeight.w700
+                                              : null,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -140,7 +162,9 @@ class ChatListScreen extends HookConsumerWidget {
                                   thread.lastMessageAt ?? thread.updatedAt,
                                 ),
                                 style: AppTextStyles.caption().copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                  color: unread > 0
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -180,7 +204,13 @@ class ChatListScreen extends HookConsumerWidget {
 
 String _formatTime(int millis) {
   if (millis <= 0) return '';
-  return DateFormat(
-    'dd MMM, hh:mm a',
-  ).format(DateTime.fromMillisecondsSinceEpoch(millis));
+  final dt = DateTime.fromMillisecondsSinceEpoch(millis);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(dt.year, dt.month, dt.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return DateFormat('hh:mm a').format(dt);
+  if (diff == 1) return 'Yesterday';
+  if (dt.year == now.year) return DateFormat('dd MMM').format(dt);
+  return DateFormat('dd MMM yy').format(dt);
 }

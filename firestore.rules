@@ -438,6 +438,7 @@ service cloud.firestore {
           'upscwars@gmail.com',
           'tinyminyapps@gmail.com',
           'upscmcqpractice@gmail.com',
+          'sssabbarw@gmail.com',
         ];
     }
 

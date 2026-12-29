@@ -531,6 +531,7 @@ const BROADCAST_ADMIN_EMAILS = new Set([
   "upscwars@gmail.com",
   "tinyminyapps@gmail.com",
   "upscmcqpractice@gmail.com",
+  "sssabbarw@gmail.com",
 ]);
 
 const MAX_ANNOUNCEMENT_HTML_LEN = 80000;
@@ -547,7 +548,10 @@ function broadcastAdminAllowlist() {
   ]);
 }
 
-function requireBroadcastAdmin(context) {
+function requireBroadcastAdmin(
+  context,
+  deniedMessage = "Your account is not allowed to send broadcasts.",
+) {
   if (!context.auth) {
     throw new functions.https.HttpsError(
       "unauthenticated",
@@ -565,7 +569,7 @@ function requireBroadcastAdmin(context) {
   if (!broadcastAdminAllowlist().has(email)) {
     throw new functions.https.HttpsError(
       "permission-denied",
-      "Your account is not allowed to send broadcasts.",
+      deniedMessage,
     );
   }
   return email;
@@ -611,7 +615,10 @@ async function readLongHtmlMessage() {
  * data: html (required), title?
  */
 exports.saveLongHtmlMessage = functions.https.onCall(async (data, context) => {
-  const email = requireBroadcastAdmin(context);
+  const email = requireBroadcastAdmin(
+    context,
+    "Your account is not allowed to edit the HTML announcement.",
+  );
   const html = clipAnnouncementHtml(data && data.html);
   if (!html) {
     throw new functions.https.HttpsError(
@@ -661,7 +668,10 @@ async function updateRemoteConfigNoticeBoardId(noticeId) {
  */
 exports.saveNoticeBoardMessage = functions.https.onCall(
   async (data, context) => {
-    const email = requireBroadcastAdmin(context);
+    const email = requireBroadcastAdmin(
+      context,
+      "Your account is not allowed to manage Notice Board messages.",
+    );
 
     const idRaw = data && typeof data.id === "string" ? data.id.trim() : "";
     if (!idRaw || idRaw.includes("/") || idRaw.length > 64) {
@@ -738,7 +748,10 @@ exports.saveNoticeBoardMessage = functions.https.onCall(
  */
 exports.setActiveNoticeBoardId = functions.https.onCall(
   async (data, context) => {
-    const email = requireBroadcastAdmin(context);
+    const email = requireBroadcastAdmin(
+      context,
+      "Your account is not allowed to manage Notice Board messages.",
+    );
     const idRaw = data && typeof data.id === "string" ? data.id.trim() : "";
     await updateRemoteConfigNoticeBoardId(idRaw);
     functions.logger.info("setActiveNoticeBoardId: updated", {
@@ -972,11 +985,40 @@ exports.onChatMessageCreated = functions.database
         },
       });
     } catch (e) {
+      const code = e && e.code ? String(e.code) : "";
       functions.logger.error("onChatMessageCreated: FCM send failed", {
         chatId: context.params.chatId,
         recipientEmail,
+        code,
         error: e && e.message ? e.message : String(e),
       });
+      if (
+        code === "messaging/registration-token-not-registered" ||
+        code === "messaging/invalid-registration-token"
+      ) {
+        try {
+          await admin
+            .firestore()
+            .collection("users")
+            .doc(recipientEmail)
+            .set(
+              {
+                fcm_token: null,
+                fcmToken: null,
+              },
+              { merge: true },
+            );
+          functions.logger.info("onChatMessageCreated: cleared stale FCM token", {
+            recipientEmail,
+            code,
+          });
+        } catch (cleanupErr) {
+          functions.logger.warn("onChatMessageCreated: failed clearing stale FCM token", {
+            recipientEmail,
+            error: cleanupErr && cleanupErr.message ? cleanupErr.message : String(cleanupErr),
+          });
+        }
+      }
     }
 
     return null;

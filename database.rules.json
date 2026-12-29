@@ -10,38 +10,22 @@
       "$emailKey": {
         ".read": "auth != null && auth.uid != null && $emailKey === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()).replace('.', ',')",
         "$chatId": {
-          ".write": "auth != null && auth.uid != null && newData.child('participantEmails/0').exists() && (newData.child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || newData.child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())) && ($emailKey === newData.child('participantEmails/0').val().replace('.', ',') || $emailKey === newData.child('participantEmails/1').val().replace('.', ','))"
+          ".write": "auth != null && auth.uid != null && newData.child('participantEmails/0').exists() && newData.child('participantEmails/1').exists() && !newData.child('participantEmails/2').exists() && (newData.child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || newData.child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())) && ($emailKey === newData.child('participantEmails/0').val().replace('.', ',') || $emailKey === newData.child('participantEmails/1').val().replace('.', ',')) && (!newData.child('lastMessageText').exists() || (newData.child('lastMessageText').isString() && newData.child('lastMessageText').val().length <= 2000))"
         }
       }
     },
     "chatThreads": {
       "$chatId": {
         ".read": "auth != null && auth.uid != null && (!data.exists() || data.child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || data.child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()))",
-        ".write": "auth != null && auth.uid != null && newData.child('participantEmails/0').exists() && (newData.child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || newData.child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())) && (!data.exists() || data.child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || data.child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()))"
+        ".write": "auth != null && auth.uid != null && newData.child('participantEmails/0').exists() && newData.child('participantEmails/1').exists() && !newData.child('participantEmails/2').exists() && newData.child('participantEmails/0').val() < newData.child('participantEmails/1').val() && (newData.child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || newData.child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())) && (!data.exists() || (data.child('participantEmails/0').val() === newData.child('participantEmails/0').val() && data.child('participantEmails/1').val() === newData.child('participantEmails/1').val())) && (!newData.child('lastMessageText').exists() || (newData.child('lastMessageText').isString() && newData.child('lastMessageText').val().length <= 2000))"
       }
     },
     "chatMessages": {
       "$chatId": {
         ".read": "auth != null && auth.uid != null && (!root.child('chatThreads').child($chatId).exists() || root.child('chatThreads').child($chatId).child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || root.child('chatThreads').child($chatId).child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()))",
         "$messageId": {
-          ".write": "auth != null && auth.uid != null && (root.child('chatThreads').child($chatId).child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || root.child('chatThreads').child($chatId).child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())) && (!newData.exists() || newData.child('senderEmail').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()))"
-        }
-      }
-    },
-    "chatTyping": {
-      "$chatId": {
-        ".read": "auth != null && auth.uid != null && (!root.child('chatThreads').child($chatId).exists() || root.child('chatThreads').child($chatId).child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || root.child('chatThreads').child($chatId).child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()))",
-        "$key": {
-          ".write": "auth != null && auth.uid != null && $key === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()).replace('.', ',') && (!root.child('chatThreads').child($chatId).exists() || root.child('chatThreads').child($chatId).child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || root.child('chatThreads').child($chatId).child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()))"
-        }
-      }
-    },
-    "presence": {
-      "$key": {
-        ".read": "auth != null && auth.uid != null && $key === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()).replace('.', ',')",
-        ".write": "auth != null && auth.uid != null && $key === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()).replace('.', ',')",
-        "isOnline": {
-          ".read": "auth != null"
+          ".write": "auth != null && auth.uid != null && !data.exists() && newData.exists() && (root.child('chatThreads').child($chatId).child('participantEmails/0').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase()) || root.child('chatThreads').child($chatId).child('participantEmails/1').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())) && newData.child('senderEmail').val() === (auth.token.email != null ? auth.token.email.toLowerCase() : root.child('userEmails').child(auth.uid).val().toLowerCase())",
+          ".validate": "newData.hasChildren(['senderEmail', 'text', 'createdAt']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 2000 && newData.child('createdAt').isNumber()"
         }
       }
     },
