@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -28,6 +29,7 @@ class SubjectTestScreen extends HookConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
     final async = ref.watch(subjectTestListProvider);
+    final isLeaving = useRef(false);
 
     final hPadding = AppBreakpoints.fullScreenHPadding(
       MediaQuery.sizeOf(context).width,
@@ -53,7 +55,16 @@ class SubjectTestScreen extends HookConsumerWidget {
                     IconButton(
                       icon: const Icon(Icons.chevron_left),
                       color: scheme.onSurface,
-                      onPressed: () => context.pop(),
+                      onPressed: () {
+                        if (isLeaving.value) return;
+                        if (context.canPop()) {
+                          isLeaving.value = true;
+                          context.pop();
+                        } else if (ModalRoute.of(context)?.isCurrent ?? true) {
+                          isLeaving.value = true;
+                          context.go('/');
+                        }
+                      },
                     ),
                     Expanded(
                       child: Column(

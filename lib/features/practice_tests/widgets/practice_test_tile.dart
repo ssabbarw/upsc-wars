@@ -113,10 +113,13 @@ Future<void> openPracticeTest(
   required PracticeTest test,
   bool quickStart = false,
 }) async {
+  // Captured before any await so reads/invalidations stay safe if the
+  // originating widget unmounts while the route or sheet is open.
+  final container = ProviderScope.containerOf(context, listen: false);
   final resume = test.inProgressSessionId;
   if (resume != null && !test.isDone) {
     await context.push('/test/$resume');
-    ref.invalidate(practiceCatalogProvider);
+    container.invalidate(practiceCatalogProvider);
     return;
   }
   if (test.isDone && test.lastCompleted != null) {
@@ -137,8 +140,8 @@ Future<void> openPracticeTest(
   if (!context.mounted) return;
   if (quickStart) {
     try {
-      final uc = await ref.read(createSessionUseCaseProvider.future);
-      final lang = await ref.read(appLanguageProvider.future);
+      final uc = await container.read(createSessionUseCaseProvider.future);
+      final lang = await container.read(appLanguageProvider.future);
       final id = await uc.execute(
         SessionConfig(
           subject: subject,
@@ -153,10 +156,10 @@ Future<void> openPracticeTest(
           practiceTestId: test.testId,
         ),
       );
-      ref.invalidate(practiceCatalogProvider);
+      container.invalidate(practiceCatalogProvider);
       if (!context.mounted) return;
       await context.push('/test/$id');
-      ref.invalidate(practiceCatalogProvider);
+      container.invalidate(practiceCatalogProvider);
     } catch (_) {
       if (!context.mounted) return;
       showTopSnackBar(
@@ -187,7 +190,8 @@ Future<void> openPracticeTest(
       fixedQuestionSetLabel: context.l10n.practiceTestNumber(test.number),
       analyticsFeatureKey: 'practice_test',
       onSessionCreated: (id) {
-        ref.invalidate(practiceCatalogProvider);
+        container.invalidate(practiceCatalogProvider);
+        if (!context.mounted) return;
         context.push('/test/$id');
       },
     ),
