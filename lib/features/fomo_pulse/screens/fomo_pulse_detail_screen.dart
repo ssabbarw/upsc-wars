@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/providers/app_language_helpers.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../home/domain/daily_rituals.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -61,6 +62,11 @@ class FomoPulseDetailScreen extends HookConsumerWidget {
       return null;
     }, [pulseId, entrySource]);
 
+    final isLandscapeTablet = AppBreakpoints.isLandscapeTablet(
+      MediaQuery.sizeOf(context),
+    );
+    final scheme = Theme.of(context).colorScheme;
+
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -68,8 +74,15 @@ class FomoPulseDetailScreen extends HookConsumerWidget {
         leave();
       },
       child: Scaffold(
+        backgroundColor: isLandscapeTablet
+            ? scheme.surfaceContainerLowest
+            : null,
         appBar: AppBar(
           title: const Text('CA Shot'),
+          backgroundColor: isLandscapeTablet
+              ? scheme.surfaceContainerLowest
+              : null,
+          surfaceTintColor: isLandscapeTablet ? AppColors.transparent : null,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: leave,
@@ -109,6 +122,7 @@ class FomoPulseDetailScreen extends HookConsumerWidget {
               ),
               orElse: () => const SizedBox.shrink(),
             ),
+            if (isLandscapeTablet) const SizedBox(width: AppSpacing.sm),
           ],
         ),
         body: async.when(
@@ -180,6 +194,11 @@ class _PulseBody extends HookConsumerWidget {
     final summaryText = summary.isNotEmpty ? summary : pulse.body;
     final heading = pulse.displayHeadline(preferHindi: isHi);
 
+    final isLandscapeTablet = AppBreakpoints.isLandscapeTablet(
+      MediaQuery.sizeOf(context),
+    );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
     final stats = pulse.communityStats();
 
     useEffect(() {
@@ -190,8 +209,8 @@ class _PulseBody extends HookConsumerWidget {
         ),
       );
       var mcqLogged = false;
-      void onTab() {
-        if (tabController.index != 1 || mcqLogged) return;
+      void logMcq() {
+        if (mcqLogged) return;
         mcqLogged = true;
         unawaited(
           Analytics.track(
@@ -205,9 +224,145 @@ class _PulseBody extends HookConsumerWidget {
         );
       }
 
+      if (isLandscapeTablet) {
+        logMcq();
+      }
+      void onTab() {
+        if (tabController.index != 1) return;
+        logMcq();
+      }
+
       tabController.addListener(onTab);
       return () => tabController.removeListener(onTab);
-    }, [pulse.pulseId, entrySource]);
+    }, [pulse.pulseId, entrySource, isLandscapeTablet]);
+
+    if (isLandscapeTablet) {
+      return SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xxl,
+                AppSpacing.sm,
+                AppSpacing.xxl,
+                AppSpacing.lg,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: _LandscapePaneCard(
+                      borderColor: borderColor,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _HeaderCard(
+                              heading: heading,
+                              pulse: pulse,
+                              summary: summaryText,
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            _NewsImage(
+                              imageUrl: pulse.imageUrl,
+                              imageSource: pulse.imageSource,
+                              sourceUrl: pulse.sourceUrl,
+                              useAspectRatio: true,
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            _SectionBlock(
+                              title: context.l10n.fpNewsSummary,
+                              icon: Icons.article_outlined,
+                              headerColor: AppColors.primaryLight,
+                              titleColor: AppColors.primaryDark,
+                              horizontalPadding: 0,
+                              child: Text(
+                                summaryText,
+                                style: AppTextStyles.bodyMd().copyWith(
+                                  height: 1.55,
+                                ),
+                              ),
+                            ),
+                            if (points.isNotEmpty) ...[
+                              const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpacing.lg,
+                                ),
+                                child: Divider(height: 1, thickness: 1),
+                              ),
+                              _SectionBlock(
+                                title: context.l10n.fpWhyRelevant,
+                                icon: Icons.track_changes_outlined,
+                                headerColor: const Color(0xFFF3E8FF),
+                                titleColor: const Color(0xFF6D28D9),
+                                horizontalPadding: 0,
+                                child: _BulletPoints(lines: points),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xl),
+                  Expanded(
+                    flex: 5,
+                    child: _LandscapePaneCard(
+                      borderColor: borderColor,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (stats != null && !alreadyAttempted) ...[
+                              _SectionBlock(
+                                title: 'Challenge',
+                                icon: Icons.bolt_outlined,
+                                headerColor: AppColors.warningBg,
+                                titleColor: AppColors.warningText,
+                                horizontalPadding: 0,
+                                child: Text(
+                                  context.l10n.fpCanYou(stats.breakdownLine),
+                                  style: AppTextStyles.label().copyWith(
+                                    color: AppColors.warningText,
+                                  ),
+                                ),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpacing.lg,
+                                ),
+                                child: Divider(height: 1, thickness: 1),
+                              ),
+                            ],
+                            _SectionBlock(
+                              title: context.l10n.fpAttemptMcq,
+                              icon: Icons.quiz_outlined,
+                              headerColor: AppColors.primaryLight,
+                              titleColor: AppColors.primaryDark,
+                              horizontalPadding: 0,
+                              child: FomoPulseMcqPanel(
+                                pulse: pulse,
+                                existingAttempt: attempt,
+                                entrySource: entrySource,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -377,6 +532,27 @@ class _SectionDivider extends StatelessWidget {
   }
 }
 
+class _LandscapePaneCard extends StatelessWidget {
+  const _LandscapePaneCard({required this.borderColor, required this.child});
+
+  final Color borderColor;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: borderColor, width: 0.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
 class _SectionBlock extends StatelessWidget {
   const _SectionBlock({
     required this.title,
@@ -384,6 +560,7 @@ class _SectionBlock extends StatelessWidget {
     required this.icon,
     required this.headerColor,
     required this.titleColor,
+    this.horizontalPadding = AppSpacing.lg,
   });
 
   final String title;
@@ -391,6 +568,7 @@ class _SectionBlock extends StatelessWidget {
   final IconData icon;
   final Color headerColor;
   final Color titleColor;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -398,7 +576,7 @@ class _SectionBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(
@@ -428,7 +606,7 @@ class _SectionBlock extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
           child: child,
         ),
       ],
@@ -476,48 +654,53 @@ class _NewsImage extends StatelessWidget {
     required this.imageUrl,
     this.imageSource = '',
     this.sourceUrl = '',
+    this.useAspectRatio = false,
   });
 
   final String imageUrl;
   final String imageSource;
   final String sourceUrl;
+  final bool useAspectRatio;
   static const double _height = 168;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final credit = _newsCreditLabel(imageSource, sourceUrl);
-    final Widget image;
-    if (imageUrl.trim().isEmpty) {
-      image = Container(
-        width: double.infinity,
-        height: _height,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Icon(Icons.image_outlined, color: scheme.onSurfaceVariant),
-      );
-    } else {
-      image = ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Image.network(
-          imageUrl,
-          width: double.infinity,
-          height: _height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-            width: double.infinity,
-            height: _height,
+    final Widget imageContent = imageUrl.trim().isEmpty
+        ? ColoredBox(
             color: scheme.surfaceContainerHighest,
-            child: Icon(
-              Icons.broken_image_outlined,
-              color: scheme.onSurfaceVariant,
+            child: Center(
+              child: Icon(Icons.image_outlined, color: scheme.onSurfaceVariant),
             ),
-          ),
-        ),
-      );
-    }
+          )
+        : Image.network(
+            imageUrl,
+            width: double.infinity,
+            height: useAspectRatio ? null : _height,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => ColoredBox(
+              color: scheme.surfaceContainerHighest,
+              child: Center(
+                child: Icon(
+                  Icons.broken_image_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+    final Widget image = ClipRRect(
+      borderRadius: BorderRadius.circular(
+        useAspectRatio ? AppRadius.md : AppRadius.sm,
+      ),
+      child: useAspectRatio
+          ? AspectRatio(aspectRatio: 16 / 9, child: imageContent)
+          : SizedBox(
+              width: double.infinity,
+              height: _height,
+              child: imageContent,
+            ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

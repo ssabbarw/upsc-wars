@@ -1286,8 +1286,6 @@ exports.getDailyCaMyRank = dailyCa.getDailyCaMyRank;
 exports.getDailyCaLeaderboard = dailyCa.getDailyCaLeaderboard;
 exports.freezeDailyCa = dailyCa.freezeDailyCa;
 exports.adminFreezeDailyCa = dailyCa.adminFreezeDailyCa;
-exports.publishDailyCaWeekly = dailyCa.publishDailyCaWeekly;
-exports.adminPublishDailyCaWeekly = dailyCa.adminPublishDailyCaWeekly;
 
 const testSeries = require("./test_series");
 exports.publishTestSeriesDue = testSeries.publishTestSeriesDue;

@@ -97,8 +97,12 @@ class _SingleHeroCard extends HookWidget {
         displayHeight > measured + 0.5;
 
     useEffect(() {
-      if (measured != null) onNaturalCardHeight?.call(measured);
-      return null;
+      if (measured == null) return null;
+      var cancelled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!cancelled) onNaturalCardHeight?.call(measured);
+      });
+      return () => cancelled = true;
     }, [measured]);
 
     final body = _MeasureSize(
@@ -158,8 +162,12 @@ class _HeroPager extends HookWidget {
     final stretchCards = ready;
 
     useEffect(() {
-      if (ready) onNaturalCardHeight?.call(naturalHeight);
-      return null;
+      if (!ready) return null;
+      var cancelled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!cancelled) onNaturalCardHeight?.call(naturalHeight);
+      });
+      return () => cancelled = true;
     }, [ready, naturalHeight]);
 
     Widget pageCard({required int index, required Widget child}) {

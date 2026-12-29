@@ -1279,9 +1279,6 @@ exports.getDailyCaMyRank = onCall(
   },
 );
 
-const weekly = require("./weekly");
-exports.publishDailyCaWeekly = weekly.publishDailyCaWeekly;
-exports.adminPublishDailyCaWeekly = weekly.adminPublishDailyCaWeekly;
 
 /** Shared with the test-series functions (not a deployed function). */
 exports._requireAdmin = requireAdmin;
