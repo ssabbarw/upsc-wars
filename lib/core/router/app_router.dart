@@ -609,7 +609,10 @@ GoRouter appRouter(Ref ref) {
           if (!isSuperUser) {
             return const Scaffold(body: Center(child: Text('Not available')));
           }
-          return const BroadcastAnnouncementScreen();
+          final args = state.extra is BroadcastAnnouncementArgs
+              ? state.extra as BroadcastAnnouncementArgs
+              : null;
+          return BroadcastAnnouncementScreen(args: args);
         },
       ),
       GoRoute(
@@ -620,7 +623,10 @@ GoRouter appRouter(Ref ref) {
           if (!isSuperUser) {
             return const Scaffold(body: Center(child: Text('Not available')));
           }
-          return const NoticeBoardAdminScreen();
+          final prefill = state.extra is NoticeBoardDraftPrefill
+              ? state.extra as NoticeBoardDraftPrefill
+              : null;
+          return NoticeBoardAdminScreen(prefill: prefill);
         },
       ),
       GoRoute(
