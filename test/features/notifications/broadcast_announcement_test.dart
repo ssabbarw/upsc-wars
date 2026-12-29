@@ -1,8 +1,29 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:upsc_wars/core/services/broadcast_announcement_cloud_service.dart';
+import 'package:upsc_wars/features/internal/screens/broadcast_announcement_screen.dart';
+import 'package:upsc_wars/features/internal/screens/notice_board_admin_screen.dart';
 import 'package:upsc_wars/features/notifications/broadcast_announcement_defaults.dart';
 
 void main() {
+  test('BroadcastAnnouncementArgs defaults to loading saved page on editor tab', () {
+    const args = BroadcastAnnouncementArgs();
+    expect(args.startBlank, isFalse);
+    expect(args.initialTab, 0);
+  });
+
+  test('NoticeBoardDraftPrefill defaults to empty fields and keeps values', () {
+    const empty = NoticeBoardDraftPrefill();
+    expect(empty.html, isEmpty);
+    expect(empty.title, isEmpty);
+
+    const prefill = NoticeBoardDraftPrefill(
+      html: '<p>Hello</p>',
+      title: 'Update',
+    );
+    expect(prefill.html, '<p>Hello</p>');
+    expect(prefill.title, 'Update');
+  });
+
   test('update defaults stay within FCM title/body limits', () {
     expect(BroadcastAnnouncementDefaults.title.length, lessThanOrEqualTo(120));
     expect(BroadcastAnnouncementDefaults.body.length, lessThanOrEqualTo(180));

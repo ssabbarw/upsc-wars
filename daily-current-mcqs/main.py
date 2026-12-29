@@ -38,6 +38,7 @@ _ADMIN_EMAILS = {
     "upscwars@gmail.com",
     "tinyminyapps@gmail.com",
     "upscmcqpractice@gmail.com",
+    "sssabbarw@gmail.com",
 }
 _GENERATE_SECRETS = [
     "ANTHROPIC_API_KEY",

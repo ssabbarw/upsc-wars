@@ -675,7 +675,7 @@ class _AdminSection extends ConsumerWidget {
             lightBg: AppColors.warningBg,
             darkBg: AppColors.warningBgDark,
             title: 'HTML message preview',
-            subtitle: 'Open the long HTML announcement as users see it',
+            subtitle: 'Preview, edit, post new, or push to Notice Board',
             onTap: () => context.push('/notification/long-html'),
           ),
         if (kDebugMode || isSuperUser)

@@ -40,6 +40,7 @@ const ADMIN_EMAILS = new Set(
     "upscwars@gmail.com",
     "tinyminyapps@gmail.com",
     "upscmcqpractice@gmail.com",
+    "sssabbarw@gmail.com",
     ...String(process.env.QUESTION_EDITOR_EMAILS || "")
       .split(",")
       .map((e) => e.trim().toLowerCase())

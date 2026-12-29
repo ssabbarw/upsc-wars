@@ -52,6 +52,7 @@ const ADMIN_EMAILS = new Set(
     "upscwars@gmail.com",
     "tinyminyapps@gmail.com",
     "upscmcqpractice@gmail.com",
+    "sssabbarw@gmail.com",
     ...String(process.env.QUESTION_EDITOR_EMAILS || "")
       .split(",")
       .map((e) => e.trim().toLowerCase())
@@ -1279,9 +1280,6 @@ exports.getDailyCaMyRank = onCall(
   },
 );
 
-const weekly = require("./weekly");
-exports.publishDailyCaWeekly = weekly.publishDailyCaWeekly;
-exports.adminPublishDailyCaWeekly = weekly.adminPublishDailyCaWeekly;
 
 /** Shared with the test-series functions (not a deployed function). */
 exports._requireAdmin = requireAdmin;

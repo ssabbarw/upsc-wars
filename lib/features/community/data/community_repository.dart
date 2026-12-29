@@ -231,7 +231,7 @@ class CommunityRepository {
     final other = otherEmail.toLowerCase().trim();
     if (owner.isEmpty || other.isEmpty || owner == other) return;
     final ref = blockedUsersCol(owner).doc(other);
-    try {
+    Future<void> writeLegacyBlocked() async {
       if (blocked) {
         await ref.set({
           'updatedAt': FieldValue.serverTimestamp(),
@@ -239,9 +239,19 @@ class CommunityRepository {
       } else {
         await ref.delete();
       }
+    }
+
+    try {
+      await writeLegacyBlocked();
     } catch (e, st) {
-      debugPrint('setUserBlocked users/*/blocked failed: $e');
+      debugPrint('setUserBlocked users/*/blocked attempt 1 failed: $e');
       debugPrintStack(stackTrace: st);
+      try {
+        await writeLegacyBlocked();
+      } catch (e2, st2) {
+        debugPrint('setUserBlocked users/*/blocked attempt 2 failed: $e2');
+        debugPrintStack(stackTrace: st2);
+      }
     }
     final uid = ownerUid?.trim() ?? '';
     if (uid.isEmpty) return;

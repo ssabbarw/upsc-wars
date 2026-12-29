@@ -89,6 +89,19 @@ class AppLocalNotificationsService {
 
   static const foregroundFomoPulseNotificationId = 9002;
   static const foregroundChatMessageNotificationId = 9003;
+  static const _chatNotificationIdBase = 19000;
+  static const _chatNotificationIdSpan = 10000;
+
+  static int _chatNotificationId(String chatId) {
+    final trimmed = chatId.trim();
+    if (trimmed.isEmpty) return foregroundChatMessageNotificationId;
+    var hash = 0x811c9dc5;
+    for (final unit in trimmed.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return _chatNotificationIdBase + (hash % _chatNotificationIdSpan);
+  }
 
   // IMPORTANT: Android channels are sticky. We versioned this channel so existing
   // installs that previously had a silent/low-importance default channel will
@@ -444,8 +457,9 @@ class AppLocalNotificationsService {
       ),
     );
 
+    final notificationId = _chatNotificationId(chatId);
     await _plugin.show(
-      id: foregroundChatMessageNotificationId,
+      id: notificationId,
       title: title.isNotEmpty ? title : appL10n.notifNewMessage,
       body: body.isNotEmpty ? body : appL10n.notifTapToOpenChat,
       notificationDetails: NotificationDetails(

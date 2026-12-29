@@ -52,7 +52,8 @@ class BroadcastAnnouncementOutcome {
               'functions:sendBroadcastAnnouncement';
         }
         if (e.code == 'permission-denied') {
-          return 'This account is not allowed to send broadcasts.';
+          return e.message ??
+              'This account is not allowed to perform this action.';
         }
         return e.message ?? e.code;
       }

@@ -16,10 +16,21 @@ import '../../../shared/widgets/app_toast.dart';
 import '../../home/providers/notice_board_provider.dart';
 import '../../notifications/long_html_document.dart';
 
+/// Optional prefill passed when launching [NoticeBoardAdminScreen] from another
+/// admin tool (for example, pushing a Long HTML announcement to Notice Board).
+final class NoticeBoardDraftPrefill {
+  const NoticeBoardDraftPrefill({this.html = '', this.title = ''});
+
+  final String html;
+  final String title;
+}
+
 /// Super-user screen to compose, preview, save, and publish Notice Board
 /// messages (`notice_board/{id}` + Remote Config `notice_board_id`).
 class NoticeBoardAdminScreen extends HookConsumerWidget {
-  const NoticeBoardAdminScreen({super.key});
+  const NoticeBoardAdminScreen({super.key, this.prefill});
+
+  final NoticeBoardDraftPrefill? prefill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,9 +45,9 @@ class NoticeBoardAdminScreen extends HookConsumerWidget {
     }, [currentRcId.value]);
 
     final idCtrl = useTextEditingController(text: nextId);
-    final titleEnCtrl = useTextEditingController();
+    final titleEnCtrl = useTextEditingController(text: prefill?.title ?? '');
     final titleHiCtrl = useTextEditingController();
-    final htmlEnCtrl = useTextEditingController();
+    final htmlEnCtrl = useTextEditingController(text: prefill?.html ?? '');
     final htmlHiCtrl = useTextEditingController();
     final linkCtrl = useTextEditingController();
     final linkIosCtrl = useTextEditingController();

@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/analytics/analytics_events.dart';
 import '../../../core/providers/app_language_helpers.dart';
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../home/domain/daily_rituals.dart';
 import '../../../core/providers/super_user_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -36,6 +37,17 @@ class FomoPulseHistoryScreen extends HookConsumerWidget {
     final loggedHubOpen = useRef(false);
     final isAdmin = ref.watch(isSuperUserProvider);
     final hiddenIds = useState<Set<String>>(const {});
+    final isLandscapeTablet = AppBreakpoints.isLandscapeTablet(
+      MediaQuery.sizeOf(context),
+    );
+
+    final languageToggle = EnHiLanguageToggle(
+      language: uiLang,
+      onChanged: (lang) {
+        langOverride.value = lang;
+        unawaited(switchAppLanguage(context, ref, lang));
+      },
+    );
 
     useEffect(() {
       if (loggedHubOpen.value || async.isLoading) return null;
@@ -70,19 +82,32 @@ class FomoPulseHistoryScreen extends HookConsumerWidget {
         leaveList();
       },
       child: Scaffold(
+        backgroundColor: isLandscapeTablet
+            ? scheme.surfaceContainerLowest
+            : null,
         appBar: AppBar(
           title: const Text('CA Shots'),
+          backgroundColor: isLandscapeTablet
+              ? scheme.surfaceContainerLowest
+              : null,
+          surfaceTintColor: isLandscapeTablet ? AppColors.transparent : null,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: leaveList,
           ),
           actions: [
+            if (isLandscapeTablet) ...[
+              Center(child: languageToggle),
+              const SizedBox(width: AppSpacing.sm),
+            ],
             TextButton.icon(
               onPressed: () => _showWhatIsCaShotsSheet(context),
               icon: const Icon(Icons.info_outline, size: 18),
               label: Text(context.l10n.fpWhatsThis),
             ),
-            const SizedBox(width: AppSpacing.xs),
+            SizedBox(
+              width: isLandscapeTablet ? AppSpacing.md : AppSpacing.xs,
+            ),
           ],
         ),
         floatingActionButton: isAdmin
@@ -92,159 +117,323 @@ class FomoPulseHistoryScreen extends HookConsumerWidget {
                 label: const Text('Create'),
               )
             : null,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.xs,
-              ),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: EnHiLanguageToggle(
-                  language: uiLang,
-                  onChanged: (lang) {
-                    langOverride.value = lang;
-                    unawaited(switchAppLanguage(context, ref, lang));
+        body: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isLandscapeTablet)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: languageToggle,
+                  ),
+                ),
+              Expanded(
+                child: async.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(child: Text('$e')),
+                  data: (data) {
+                    final pulses = [
+                      for (final p in data.pulses)
+                        if (!hiddenIds.value.contains(p.pulseId)) p,
+                    ];
+                    if (pulses.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Text(
+                            context.l10n.fpNone,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodySm().copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final sections = isLandscapeTablet
+                        ? _groupByMonth(pulses)
+                        : _groupByDate(pulses);
+                    return RefreshIndicator(
+                      onRefresh: () async {
+                        hiddenIds.value = const {};
+                        await ref
+                            .read(fomoPulseHistoryProvider.notifier)
+                            .refresh(force: true);
+                      },
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: (notification) {
+                          if (notification.metrics.pixels >=
+                              notification.metrics.maxScrollExtent - 400) {
+                            unawaited(
+                              ref
+                                  .read(fomoPulseHistoryProvider.notifier)
+                                  .loadMore(),
+                            );
+                          }
+                          return false;
+                        },
+                        child: isLandscapeTablet
+                            ? _LandscapeHistoryGrid(
+                                sections: sections,
+                                attempts: data.attempts,
+                                hasMore: data.hasMore,
+                                preferHindi: preferHindi,
+                                isAdmin: isAdmin,
+                                onDeleted: (pulseId) {
+                                  hiddenIds.value = {
+                                    ...hiddenIds.value,
+                                    pulseId,
+                                  };
+                                },
+                              )
+                            : ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: EdgeInsets.fromLTRB(
+                                  AppSpacing.lg,
+                                  AppSpacing.sm,
+                                  AppSpacing.lg,
+                                  isAdmin
+                                      ? AppSpacing.lg + 72
+                                      : AppSpacing.lg,
+                                ),
+                                itemCount:
+                                    sections.length + (data.hasMore ? 1 : 0),
+                                itemBuilder: (context, sectionIndex) {
+                                  if (sectionIndex >= sections.length) {
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                          unawaited(
+                                            ref
+                                                .read(
+                                                  fomoPulseHistoryProvider
+                                                      .notifier,
+                                                )
+                                                .loadMore(),
+                                          );
+                                        });
+                                    return const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: AppSpacing.lg,
+                                      ),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final section = sections[sectionIndex];
+                                  return Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom:
+                                          sectionIndex ==
+                                                  sections.length - 1 &&
+                                              !data.hasMore
+                                          ? 0
+                                          : AppSpacing.lg,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          section.label,
+                                          style: AppTextStyles.label().copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.sm),
+                                        for (
+                                          var i = 0;
+                                          i < section.pulses.length;
+                                          i++
+                                        ) ...[
+                                          _historyTile(
+                                            context: context,
+                                            ref: ref,
+                                            pulse: section.pulses[i],
+                                            attempt: data
+                                                .attempts[section
+                                                    .pulses[i]
+                                                    .pulseId],
+                                            preferHindi: preferHindi,
+                                            isAdmin: isAdmin,
+                                            onDeleted: (pulseId) {
+                                              hiddenIds.value = {
+                                                ...hiddenIds.value,
+                                                pulseId,
+                                              };
+                                            },
+                                          ),
+                                          if (i != section.pulses.length - 1)
+                                            const SizedBox(
+                                              height: AppSpacing.sm,
+                                            ),
+                                        ],
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    );
                   },
                 ),
               ),
-            ),
-            Expanded(
-              child: async.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('$e')),
-                data: (data) {
-                  final pulses = [
-                    for (final p in data.pulses)
-                      if (!hiddenIds.value.contains(p.pulseId)) p,
-                  ];
-                  if (pulses.isEmpty) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Text(
-                          context.l10n.fpNone,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.bodySm().copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  final sections = _groupByDate(pulses);
-                  return RefreshIndicator(
-                    onRefresh: () async {
-                      hiddenIds.value = const {};
-                      await ref
-                          .read(fomoPulseHistoryProvider.notifier)
-                          .refresh(force: true);
-                    },
-                    child: NotificationListener<ScrollNotification>(
-                      onNotification: (notification) {
-                        if (notification.metrics.pixels >=
-                            notification.metrics.maxScrollExtent - 400) {
-                          unawaited(
-                            ref
-                                .read(fomoPulseHistoryProvider.notifier)
-                                .loadMore(),
-                          );
-                        }
-                        return false;
-                      },
-                      child: ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          isAdmin ? AppSpacing.lg + 72 : AppSpacing.lg,
-                        ),
-                        itemCount: sections.length + (data.hasMore ? 1 : 0),
-                        itemBuilder: (context, sectionIndex) {
-                          if (sectionIndex >= sections.length) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              unawaited(
-                                ref
-                                    .read(fomoPulseHistoryProvider.notifier)
-                                    .loadMore(),
-                              );
-                            });
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: AppSpacing.lg,
-                              ),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          final section = sections[sectionIndex];
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              bottom:
-                                  sectionIndex == sections.length - 1 &&
-                                      !data.hasMore
-                                  ? 0
-                                  : AppSpacing.lg,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  section.label,
-                                  style: AppTextStyles.label().copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                for (
-                                  var i = 0;
-                                  i < section.pulses.length;
-                                  i++
-                                ) ...[
-                                  _historyTile(
-                                    context: context,
-                                    ref: ref,
-                                    pulse: section.pulses[i],
-                                    attempt: data
-                                        .attempts[section.pulses[i].pulseId],
-                                    preferHindi: preferHindi,
-                                    isAdmin: isAdmin,
-                                    onDeleted: (pulseId) {
-                                      hiddenIds.value = {
-                                        ...hiddenIds.value,
-                                        pulseId,
-                                      };
-                                    },
-                                  ),
-                                  if (i != section.pulses.length - 1)
-                                    const SizedBox(height: AppSpacing.sm),
-                                ],
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _LandscapeHistoryGrid extends ConsumerWidget {
+  const _LandscapeHistoryGrid({
+    required this.sections,
+    required this.attempts,
+    required this.hasMore,
+    required this.preferHindi,
+    required this.isAdmin,
+    required this.onDeleted,
+  });
+
+  final List<_HistorySection> sections;
+  final Map<String, FomoPulseAttemptState> attempts;
+  final bool hasMore;
+  final bool preferHindi;
+  final bool isAdmin;
+  final ValueChanged<String> onDeleted;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const maxContentWidth = 1160.0;
+        const hPad = AppSpacing.xxl;
+        final innerWidth = (constraints.maxWidth - hPad * 2).clamp(
+          0.0,
+          maxContentWidth,
+        );
+        final columns = innerWidth >= 960 ? 3 : 2;
+        final sideInset = ((constraints.maxWidth - innerWidth) / 2).clamp(
+          hPad,
+          double.infinity,
+        );
+
+        return ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            sideInset,
+            AppSpacing.sm,
+            sideInset,
+            isAdmin ? AppSpacing.xxxl + 72 : AppSpacing.xxxl,
+          ),
+          itemCount: sections.length + (hasMore ? 1 : 0),
+          itemBuilder: (context, sectionIndex) {
+            if (sectionIndex >= sections.length) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                unawaited(
+                  ref.read(fomoPulseHistoryProvider.notifier).loadMore(),
+                );
+              });
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              );
+            }
+            final section = sections[sectionIndex];
+            final rowCount = (section.pulses.length / columns).ceil();
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: sectionIndex == sections.length - 1 && !hasMore
+                    ? 0
+                    : AppSpacing.xxl,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        section.label,
+                        style: AppTextStyles.h3().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Divider(
+                          height: 1,
+                          thickness: 0.75,
+                          color: borderColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  for (var row = 0; row < rowCount; row++) ...[
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var col = 0; col < columns; col++) ...[
+                            if (col != 0) const SizedBox(width: AppSpacing.lg),
+                            Expanded(
+                              child: (row * columns + col) < section.pulses.length
+                                  ? _historyTile(
+                                      context: context,
+                                      ref: ref,
+                                      pulse: section.pulses[row * columns + col],
+                                      attempt: attempts[
+                                          section
+                                              .pulses[row * columns + col]
+                                              .pulseId],
+                                      preferHindi: preferHindi,
+                                      isAdmin: isAdmin,
+                                      onDeleted: onDeleted,
+                                      cardStyle: true,
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (row != rowCount - 1)
+                      const SizedBox(height: AppSpacing.lg),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -257,19 +446,29 @@ Widget _historyTile({
   required bool preferHindi,
   required bool isAdmin,
   required ValueChanged<String> onDeleted,
+  bool cardStyle = false,
 }) {
-  final tile = _PulseHistoryTile(
-    pulse: pulse,
-    attempt: attempt,
-    preferHindi: preferHindi,
-    showZeroAttempts: isAdmin,
-    onTap: () => context.push(
-      FomoPulseConstants.detailLocation(
-        pulse.pulseId,
-        source: FomoPulseConstants.entryHistory,
-      ),
+  void openDetail() => context.push(
+    FomoPulseConstants.detailLocation(
+      pulse.pulseId,
+      source: FomoPulseConstants.entryHistory,
     ),
   );
+  final tile = cardStyle
+      ? _PulseLandscapeCard(
+          pulse: pulse,
+          attempt: attempt,
+          preferHindi: preferHindi,
+          showZeroAttempts: isAdmin,
+          onTap: openDetail,
+        )
+      : _PulseHistoryTile(
+          pulse: pulse,
+          attempt: attempt,
+          preferHindi: preferHindi,
+          showZeroAttempts: isAdmin,
+          onTap: openDetail,
+        );
   if (!isAdmin) return tile;
 
   final scheme = Theme.of(context).colorScheme;
@@ -433,10 +632,16 @@ class _DeletePulseConfirmDialogState extends State<_DeletePulseConfirmDialog> {
 
 void _showWhatIsCaShotsSheet(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
+  final isLandscapeTablet = AppBreakpoints.isLandscapeTablet(
+    MediaQuery.sizeOf(context),
+  );
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    constraints: isLandscapeTablet
+        ? const BoxConstraints(maxWidth: 560)
+        : null,
     builder: (ctx) {
       return SafeArea(
         child: Padding(
@@ -550,6 +755,182 @@ class _ExplainerRow extends StatelessWidget {
   }
 }
 
+(Color, Color, String) _attemptBadgeStyle(
+  BuildContext context,
+  FomoPulseAttemptState? attempt,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final attempted = attempt?.attempted == true;
+  return !attempted
+      ? (
+          scheme.surfaceContainerHighest,
+          scheme.onSurfaceVariant,
+          context.l10n.fpNotDone,
+        )
+      : attempt!.isCorrect
+      ? (
+          isDark ? AppColors.correctBgDark : AppColors.correctBg,
+          isDark ? AppColors.correctTextDark : AppColors.correctText,
+          context.l10n.fpDoneCorrect,
+        )
+      : (
+          isDark ? AppColors.wrongBgDark : AppColors.wrongBg,
+          isDark ? AppColors.wrongTextDark : AppColors.wrongText,
+          context.l10n.fpDoneWrong,
+        );
+}
+
+class _PulseLandscapeCard extends StatelessWidget {
+  const _PulseLandscapeCard({
+    required this.pulse,
+    required this.attempt,
+    required this.preferHindi,
+    required this.onTap,
+    this.showZeroAttempts = false,
+  });
+
+  final FomoPulse pulse;
+  final FomoPulseAttemptState? attempt;
+  final bool preferHindi;
+  final VoidCallback onTap;
+  final bool showZeroAttempts;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final date = pulse.sentAt;
+    final dateLabel = date != null
+        ? DateFormat('EEE, d MMM · h:mm a').format(date.toLocal())
+        : '';
+    final title = pulse.listTitle(preferHindi: preferHindi);
+    final body = pulse.listBody(preferHindi: preferHindi);
+    final url = pulse.imageUrl.trim();
+    final (badgeBg, badgeFg, badgeLabel) = _attemptBadgeStyle(context, attempt);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: borderColor, width: 0.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: ColoredBox(
+                  color: scheme.surfaceContainerHighest,
+                  child: url.isEmpty
+                      ? Icon(
+                          Icons.image_outlined,
+                          size: 36,
+                          color: scheme.onSurfaceVariant,
+                        )
+                      : Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            Icons.broken_image_outlined,
+                            size: 36,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              dateLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption().copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: Text(
+                              badgeLabel,
+                              style: AppTextStyles.caption().copyWith(
+                                color: badgeFg,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMd().copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                      if (body.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          body,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySm().copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                      if (showZeroAttempts || pulse.attemptCount > 0) ...[
+                        const Spacer(),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          pulse.communityCounts.breakdownLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption().copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PulseHistoryTile extends StatelessWidget {
   const _PulseHistoryTile({
     required this.pulse,
@@ -568,32 +949,13 @@ class _PulseHistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final attempted = attempt?.attempted == true;
     final date = pulse.sentAt;
     final dateLabel = date != null
         ? DateFormat('d MMM · h:mm a').format(date.toLocal())
         : '';
     final title = pulse.listTitle(preferHindi: preferHindi);
     final body = pulse.listBody(preferHindi: preferHindi);
-
-    final (badgeBg, badgeFg, badgeLabel) = !attempted
-        ? (
-            scheme.surfaceContainerHighest,
-            scheme.onSurfaceVariant,
-            context.l10n.fpNotDone,
-          )
-        : attempt!.isCorrect
-        ? (
-            isDark ? AppColors.correctBgDark : AppColors.correctBg,
-            isDark ? AppColors.correctTextDark : AppColors.correctText,
-            context.l10n.fpDoneCorrect,
-          )
-        : (
-            isDark ? AppColors.wrongBgDark : AppColors.wrongBg,
-            isDark ? AppColors.wrongTextDark : AppColors.wrongText,
-            context.l10n.fpDoneWrong,
-          );
+    final (badgeBg, badgeFg, badgeLabel) = _attemptBadgeStyle(context, attempt);
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -721,6 +1083,32 @@ class _HistorySection {
 
   final String label;
   final List<FomoPulse> pulses;
+}
+
+List<_HistorySection> _groupByMonth(List<FomoPulse> pulses) {
+  final groups = <String, List<FomoPulse>>{};
+  for (final p in pulses) {
+    final local = p.sentAt?.toLocal();
+    final key = local == null
+        ? 'undated'
+        : DateFormat('yyyy-MM').format(local);
+    groups.putIfAbsent(key, () => []).add(p);
+  }
+  final keys = groups.keys.toList()
+    ..sort((a, b) {
+      if (a == 'undated') return 1;
+      if (b == 'undated') return -1;
+      return b.compareTo(a);
+    });
+  return [
+    for (final key in keys)
+      _HistorySection(
+        label: key == 'undated'
+            ? appL10n.fpUndated
+            : DateFormat('MMMM yyyy').format(DateTime.parse('$key-01')),
+        pulses: groups[key]!,
+      ),
+  ];
 }
 
 List<_HistorySection> _groupByDate(List<FomoPulse> pulses) {

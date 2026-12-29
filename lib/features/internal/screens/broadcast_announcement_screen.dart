@@ -17,36 +17,63 @@ import '../../notifications/broadcast_announcement_defaults.dart';
 import '../../notifications/long_html_document.dart';
 import '../../push_spot_test/push_spot_test_constants.dart';
 import '../../push_spot_test/widgets/push_notification_preview_card.dart';
+import 'notice_board_admin_screen.dart';
 
 enum _SendHtmlChoice { saveThenSend, sendOnly, cancel }
 
+/// Optional launch configuration for [BroadcastAnnouncementScreen].
+final class BroadcastAnnouncementArgs {
+  const BroadcastAnnouncementArgs({
+    this.startBlank = false,
+    this.initialTab = 0,
+  });
+
+  /// When true, opens a blank HTML editor instead of preloading the saved page.
+  final bool startBlank;
+
+  /// Initial tab index: `0` for HTML editor, `1` for rendered preview.
+  final int initialTab;
+}
+
 /// Super-user composer: one HTML page, then an optional push.
 class BroadcastAnnouncementScreen extends HookConsumerWidget {
-  const BroadcastAnnouncementScreen({super.key});
+  const BroadcastAnnouncementScreen({super.key, this.args});
+
+  final BroadcastAnnouncementArgs? args;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     const service = BroadcastAnnouncementCloudService();
+    final startBlank = args?.startBlank ?? false;
+    final initialTab = (args?.initialTab ?? 0).clamp(0, 1);
     final titleCtrl = useTextEditingController(
-      text: BroadcastAnnouncementDefaults.title,
+      text: startBlank ? '' : BroadcastAnnouncementDefaults.title,
     );
     final bodyCtrl = useTextEditingController(
-      text: BroadcastAnnouncementDefaults.body,
+      text: startBlank ? '' : BroadcastAnnouncementDefaults.body,
     );
     final htmlCtrl = useTextEditingController();
-    final pageTab = useTabController(initialLength: 2);
+    final pageTab = useTabController(
+      initialLength: 2,
+      initialIndex: initialTab,
+    );
     final openLongHtml = useState(true);
     final busy = useState(false);
     final lastSavedHtml = useState('');
-    final savedHint = useState('Checking saved page…');
+    final savedHint = useState(
+      startBlank ? 'Composing a new HTML message.' : 'Checking saved page…',
+    );
 
     useListenable(titleCtrl);
     useListenable(bodyCtrl);
     useListenable(htmlCtrl);
     useListenable(pageTab);
 
-    Future<void> refreshSaved({bool intoEditor = true}) async {
+    Future<void> refreshSaved({
+      bool intoEditor = true,
+      bool switchToPreview = true,
+    }) async {
       try {
         final saved = await service.loadSavedHtml();
         if (saved.isEmpty) {
@@ -55,13 +82,18 @@ class BroadcastAnnouncementScreen extends HookConsumerWidget {
           return;
         }
         lastSavedHtml.value = saved.html;
-        savedHint.value = 'This is the live Long_Html_Message page.';
         if (intoEditor) {
+          savedHint.value = 'This is the live Long_Html_Message page.';
           htmlCtrl.text = saved.html;
-          if (saved.title.isNotEmpty && titleCtrl.text.trim().isEmpty) {
+          if (saved.title.isNotEmpty) {
             titleCtrl.text = saved.title;
           }
-          pageTab.animateTo(1);
+          if (switchToPreview) {
+            pageTab.animateTo(1);
+          }
+        } else {
+          savedHint.value =
+              'Composing a new HTML message. Save to replace the live page.';
         }
       } catch (_) {
         savedHint.value = 'Could not load the saved page.';
@@ -69,7 +101,16 @@ class BroadcastAnnouncementScreen extends HookConsumerWidget {
     }
 
     useEffect(() {
-      unawaited(refreshSaved());
+      if (startBlank) {
+        unawaited(refreshSaved(intoEditor: false, switchToPreview: false));
+      } else {
+        unawaited(
+          refreshSaved(
+            intoEditor: true,
+            switchToPreview: args == null,
+          ),
+        );
+      }
       return null;
     }, const []);
 
@@ -199,6 +240,86 @@ class BroadcastAnnouncementScreen extends HookConsumerWidget {
       }
     }
 
+    Future<void> startNewHtml() async {
+      final editor = htmlCtrl.text.trim();
+      final isDirty = editor.isNotEmpty && editor != lastSavedHtml.value.trim();
+      if (isDirty) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Start a new HTML message?'),
+            content: const Text(
+              'This clears the editor so you can paste a new message. '
+              'The currently live page will not change until you save.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Clear editor'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+      htmlCtrl.clear();
+      titleCtrl.clear();
+      savedHint.value = 'Composing a new HTML message. Save to publish it.';
+      pageTab.animateTo(0);
+    }
+
+    Future<void> insertTemplate() async {
+      final editor = htmlCtrl.text.trim();
+      final isDirty = editor.isNotEmpty && editor != lastSavedHtml.value.trim();
+      if (isDirty) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Replace editor with template?'),
+            content: const Text(
+              'This replaces your current draft with a dark-mode-ready starter layout. '
+              'The live page stays unchanged until you save.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Use template'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+      htmlCtrl.text = LongHtmlDocument.starterTemplate;
+      savedHint.value = 'Starter template inserted. Edit and tap Save page.';
+      pageTab.animateTo(0);
+    }
+
+    void pushToNoticeBoard() {
+      final content = htmlCtrl.text.trim().isNotEmpty
+          ? htmlCtrl.text.trim()
+          : lastSavedHtml.value.trim();
+      if (content.isEmpty) {
+        AppToast.showText(context, 'Paste or load an HTML message first.');
+        return;
+      }
+      context.push(
+        '/internal/notice-board',
+        extra: NoticeBoardDraftPrefill(
+          html: content,
+          title: titleCtrl.text.trim(),
+        ),
+      );
+    }
+
     final html = htmlCtrl.text.trim();
 
     return Scaffold(
@@ -313,11 +434,28 @@ class BroadcastAnnouncementScreen extends HookConsumerWidget {
                 icon: const Icon(Icons.save_outlined),
                 label: const Text('Save page'),
               ),
+              OutlinedButton.icon(
+                onPressed: busy.value ? null : () => unawaited(startNewHtml()),
+                icon: const Icon(Icons.add_box_outlined),
+                label: const Text('New'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy.value ? null : () => unawaited(insertTemplate()),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Template'),
+              ),
               OutlinedButton(
                 onPressed: busy.value
                     ? null
-                    : () => unawaited(refreshSaved(intoEditor: true)),
+                    : () => unawaited(
+                        refreshSaved(intoEditor: true, switchToPreview: true),
+                      ),
                 child: const Text('Load saved'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy.value ? null : pushToNoticeBoard,
+                icon: const Icon(Icons.campaign_outlined),
+                label: const Text('Push to Notice Board'),
               ),
               TextButton(
                 onPressed: () => context.push('/notification/long-html'),
