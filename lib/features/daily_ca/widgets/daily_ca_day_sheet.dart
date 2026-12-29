@@ -89,8 +89,16 @@ class _DailyCaDaySheet extends ConsumerWidget {
         : (board.participantCount > 0
               ? board.participantCount
               : board.top.length);
-    final links = DailyCaSourceLinks.forDate(date);
-    final reviseHeading = isTodaysPaper
+    final isRevisionTest =
+        weekly ||
+        (ref.watch(dailyCaDayIsFallbackProvider(isoDate)).asData?.value ??
+            false);
+    final links = isRevisionTest
+        ? const <DailyCaSourceLink>[]
+        : DailyCaSourceLinks.forDate(date);
+    final reviseHeading = isRevisionTest
+        ? context.l10n.dcaRevisionLast7Days
+        : isTodaysPaper
         ? context.l10n.dcaReviseYesterdayRec
         : context.l10n.dcaReviseThisDayRec;
     final ctaLabel = !questionsReady
@@ -220,18 +228,20 @@ class _DailyCaDaySheet extends ConsumerWidget {
                             height: 1.35,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          context.l10n.dcaFavSources,
-                          style: AppTextStyles.caption().copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.35,
+                        if (!isRevisionTest) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            context.l10n.dcaFavSources,
+                            style: AppTextStyles.caption().copyWith(
+                              color: scheme.onSurfaceVariant,
+                              height: 1.35,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        for (var i = 0; i < links.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 4),
-                          DailyCaSourceLinkRow(link: links[i]),
+                          const SizedBox(height: AppSpacing.sm),
+                          for (var i = 0; i < links.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 4),
+                            DailyCaSourceLinkRow(link: links[i]),
+                          ],
                         ],
                       ],
                     ),

@@ -2989,7 +2989,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dcaWeeklyRevisionBody =>
-      'Weekly revision: questions most people missed last week.';
+      'Revision test for current affairs of last 7 days.';
+
+  @override
+  String get dcaRevisionLast7Days =>
+      'Revision test for current affairs of last 7 days.';
 
   @override
   String get dcaWeeklyRevisionTitle => 'This week\'s revision';

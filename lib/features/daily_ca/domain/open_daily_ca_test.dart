@@ -14,6 +14,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../data/daily_ca_firestore.dart';
 import '../data/daily_ca_load_error.dart';
 import '../data/daily_ca_repository.dart';
+import '../domain/daily_ca_schedule.dart';
 import '../providers/daily_ca_providers.dart';
 
 /// Opens one day's paper straight at question 1 in untimed learning mode.
@@ -29,8 +30,17 @@ Future<void> startDailyCaTest({
   required String source,
   VoidCallback? onFinished,
 }) async {
-  final firestorePath = DailyCaFirestore.pathForDate(isoDate);
+  String firestorePath = isoDate;
   try {
+    if (DailyCaSchedule.isWeeklyPaperId(isoDate)) {
+      final monday = DailyCaSchedule.mondayFromWeeklyPaperId(isoDate);
+      final mondayIso = monday == null
+          ? isoDate
+          : DailyCaSchedule.formatIsoDate(monday);
+      firestorePath = '${DailyCaFirestore.weeklyCollection}/$mondayIso';
+    } else {
+      firestorePath = DailyCaFirestore.pathForDate(isoDate);
+    }
     final repo = ref.read(dailyCaRepositoryProvider);
     final uuids = await repo.ensureCachedForDate(isoDate);
     if (uuids.isEmpty) {

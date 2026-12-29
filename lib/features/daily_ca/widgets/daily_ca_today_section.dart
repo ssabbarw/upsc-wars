@@ -27,6 +27,7 @@ class DailyCaTodaySection extends StatefulWidget {
     this.onViewRankings,
     this.paperOpen = true,
     this.questionsReady = true,
+    this.isRevisionTest = false,
     this.compact = false,
   });
 
@@ -42,6 +43,9 @@ class DailyCaTodaySection extends StatefulWidget {
 
   /// False when the scheduled paper has no live questions yet.
   final bool questionsReady;
+
+  /// True for last-7-days revision/fallback tests (no source links).
+  final bool isRevisionTest;
   final VoidCallback? onStartPaper;
 
   /// After the first attempt: reopen the paper to review answers.
@@ -127,9 +131,8 @@ class _DailyCaTodaySectionState extends State<DailyCaTodaySection> {
       headline = context.l10n.dcaNoPaperToday;
     } else if (widget.paperCompleted) {
       headline = context.l10n.dcaQuizDone;
-    } else if (isTodaysPaper &&
-        DailyCaSchedule.usesWeeklyRevision(paperDate)) {
-      headline = context.l10n.dcaWeeklyRevisionBody;
+    } else if (widget.isRevisionTest) {
+      headline = context.l10n.dcaRevisionLast7Days;
     } else if (isTodaysPaper) {
       headline = context.l10n.dcaCaFromYesterday;
     } else {
@@ -138,7 +141,9 @@ class _DailyCaTodaySectionState extends State<DailyCaTodaySection> {
       );
     }
 
-    final reviseCopy = isTodaysPaper
+    final reviseCopy = widget.isRevisionTest
+        ? context.l10n.dcaRevisionLast7Days
+        : isTodaysPaper
         ? context.l10n.dcaReviseYesterday
         : context.l10n.dcaReviseThisDay;
 
@@ -223,7 +228,7 @@ class _DailyCaTodaySectionState extends State<DailyCaTodaySection> {
                         ),
                     ],
                   ),
-                  if (allowed) ...[
+                  if (allowed && !widget.isRevisionTest) ...[
                     SizedBox(height: gap),
                     for (final link in DailyCaSourceLinks.forDate(
                       paperDate,

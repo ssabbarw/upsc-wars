@@ -85,5 +85,33 @@ class PipelineFallbackTest(unittest.TestCase):
         write_draft.assert_not_called()
 
 
+    def test_sunday_writes_fallback_draft_without_fetching_urls(self):
+        pool = [_live_question(i) for i in range(12)]
+        written = {}
+
+        def _write(date_str, document):
+            written["date"] = date_str
+            written["document"] = document
+
+        with patch("pipeline.validate_urls") as validate_urls, \
+             patch(
+                 "pipeline.load_recent_live_questions",
+                 return_value=(pool, ["2026-12-26", "2026-12-25"]),
+             ), \
+             patch("pipeline.write_draft", side_effect=_write), \
+             patch("pipeline.notify_admin_fcm"), \
+             patch("pipeline.PipelineReport.send_summary") as send_summary:
+            result = run(date(2026, 12, 27), local=False)
+
+        validate_urls.assert_not_called()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["reason"], "sunday_fallback")
+        self.assertEqual(written["date"], "2026-12-27")
+        self.assertTrue(written["document"]["metadata"]["fallback"])
+        self.assertEqual(written["document"]["metadata"]["fallback_reason"], "sunday")
+        self.assertIn("Sunday", written["document"]["metadata"]["fallback_note"])
+        send_summary.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,6 +44,23 @@ class DailyCaRepository {
     return _coerceQuestionMaps(data['questions']).isNotEmpty;
   }
 
+  /// True when a published paper is a last-7-days revision/fallback test
+  /// (holiday, leave day, or Sunday). Checks document metadata first and falls
+  /// back to per-question `meta.fallback` for papers published before metadata
+  /// propagation.
+  static bool snapshotIsFallback(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    if (data['fallback'] == true) return true;
+    final meta = data['metadata'];
+    if (meta is Map && meta['fallback'] == true) return true;
+    final questionMaps = _coerceQuestionMaps(data['questions']);
+    if (questionMaps.isEmpty) return false;
+    return questionMaps.every((q) {
+      final qMeta = q['meta'];
+      return qMeta is Map && qMeta['fallback'] == true;
+    });
+  }
+
   /// Firestore may store `questions` as a List or a Map with numeric keys.
   static List<Map<String, dynamic>> _coerceQuestionMaps(Object? raw) {
     if (raw is List) {
