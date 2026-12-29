@@ -2883,7 +2883,11 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get dcaWeeklyRevisionBody =>
-      'साप्ताहिक revision: पिछले हफ़्ते जो सवाल ज़्यादातर लोग गलत कर बैठे।';
+      'पिछले 7 दिनों के current affairs का revision test।';
+
+  @override
+  String get dcaRevisionLast7Days =>
+      'पिछले 7 दिनों के current affairs का revision test।';
 
   @override
   String get dcaWeeklyRevisionTitle => 'इस हफ़्ते का revision';

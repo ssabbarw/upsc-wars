@@ -463,28 +463,54 @@ void main() {
       );
     });
 
-    test('from 28 Dec 2026 Monday serves the weekly revision paper', () {
+    test('from 28 Dec 2026 every morning serves yesterday\'s daily paper', () {
+      // Monday 28 Dec 2026 serves Sunday's fallback paper (2026-12-27).
       expect(
         DailyCaSchedule.paperQuizPaperId(
           referenceIst: DateTime(2026, 12, 28, 9),
         ),
-        'weekly-2026-12-28',
+        '2026-12-27',
       );
       expect(
         DailyCaSchedule.paperQuizContentDate(
           referenceIst: DateTime(2026, 12, 28, 9),
         ),
-        isNull,
+        DateTime(2026, 12, 27),
       );
       expect(
         DailyCaSchedule.paperIdForQuizMorning(DateTime(2026, 12, 28)),
-        'weekly-2026-12-28',
+        '2026-12-27',
       );
       expect(
         DailyCaSchedule.previousPaperQuizContentDate(
           referenceIst: DateTime(2026, 12, 28, 9),
         ),
         DateTime(2026, 12, 26),
+      );
+      // Tuesday 29 Dec 2026 serves Monday's news (2026-12-28).
+      expect(
+        DailyCaSchedule.paperQuizPaperId(
+          referenceIst: DateTime(2026, 12, 29, 9),
+        ),
+        '2026-12-28',
+      );
+      expect(
+        DailyCaSchedule.paperIdForContentDate(DateTime(2026, 12, 28)),
+        '2026-12-28',
+      );
+      expect(
+        DailyCaSchedule.opensAtForDate(DateTime(2026, 12, 28)),
+        DateTime(2026, 12, 29, 6),
+      );
+      expect(
+        DailyCaSchedule.quizMorningDate(DateTime(2026, 12, 28)),
+        DateTime(2026, 12, 29),
+      );
+      expect(
+        DailyCaSchedule.previousPaperQuizContentDate(
+          referenceIst: DateTime(2026, 12, 30, 9),
+        ),
+        DateTime(2026, 12, 28),
       );
     });
 

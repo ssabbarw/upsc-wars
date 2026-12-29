@@ -171,8 +171,15 @@ def fallback_note(
     question_count: int,
     source_dates: list[str],
     lookback_days: int = LOOKBACK_DAYS,
+    reason: str = "urls_unreachable",
 ) -> str:
     dates = ", ".join(source_dates) if source_dates else "none"
+    if reason == "sunday":
+        return (
+            f"Sunday has no news pack. This draft is a revision test of "
+            f"{question_count} random questions from the last {lookback_days} "
+            f"days (source papers: {dates})."
+        )
     return (
         f"All coaching source URLs were unreachable, likely a leave day with "
         f"no news posted. This draft is a fallback test of {question_count} "

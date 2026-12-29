@@ -23,7 +23,7 @@ const { parseJsonFromText } = require("../parse_llm_json");
 const {
   istParts,
   addDaysIso,
-  isSundayIso,
+  isTestDayIso,
   isWeeklyPaperId,
   isLive,
   paperQuizContentIso,
@@ -332,6 +332,21 @@ async function sendAdminEmail(subject, body) {
   });
 }
 
+function fallbackMetaFromDraft(draft) {
+  if (!draft || typeof draft !== "object") return {};
+  const meta =
+    draft.metadata && typeof draft.metadata === "object" ? draft.metadata : {};
+  const isFallback = draft.fallback === true || meta.fallback === true;
+  if (!isFallback) return {};
+  const out = { fallback: true };
+  const reason = draft.fallback_reason || meta.fallback_reason;
+  if (reason) out.fallback_reason = reason;
+  const sourceDates = draft.fallback_source_dates || meta.fallback_source_dates;
+  if (Array.isArray(sourceDates)) out.fallback_source_dates = sourceDates;
+  if (meta.fallback_note) out.fallback_note = meta.fallback_note;
+  return out;
+}
+
 async function publishSelected(iso, selected, { auto }) {
   const publishKind = auto ? "Auto-publish" : "Manual publish";
   try {
@@ -343,13 +358,17 @@ async function publishSelected(iso, selected, { auto }) {
     }
 
     const draftSnap = await draftRef(iso).get();
+    const draftData = draftSnap.exists ? draftSnap.data() || {} : {};
+    const fallbackMeta = fallbackMetaFromDraft(draftData);
     const prevHiByDraftId = new Map();
     if (draftSnap.exists) {
-      for (const q of draftSnap.data().questions || []) {
+      for (const q of draftData.questions || []) {
         if (q && q.hi && Object.keys(q.hi).length) {
+          const isFallbackQ = q.meta && q.meta.fallback === true;
           prevHiByDraftId.set(String(q.draft_id || q.uuid || ""), {
             hi: q.hi,
             fp: q.en_fingerprint || enFingerprint(q),
+            reuseAny: isFallbackQ,
           });
         }
       }
@@ -361,7 +380,7 @@ async function publishSelected(iso, selected, { auto }) {
       const id = String(q.draft_id || q.uuid || "");
       const fp = enFingerprint(q);
       const prev = prevHiByDraftId.get(id);
-      if (prev && prev.fp === fp && prev.hi) {
+      if (prev && prev.hi && (prev.fp === fp || prev.reuseAny)) {
         selected[i] = { ...q, hi: prev.hi, en_fingerprint: fp };
       } else {
         needTranslate.push(q);
@@ -374,6 +393,7 @@ async function publishSelected(iso, selected, { auto }) {
     await writeLive(iso, englishLive, {
       auto: !!auto,
       hindi_pending: needTranslate.length > 0,
+      ...fallbackMeta,
     });
     await draftRef(iso).set(
       {
@@ -405,7 +425,7 @@ async function publishSelected(iso, selected, { auto }) {
           };
         });
         const liveWithHi = selected.map((q, i) => toLiveQuestion(q, iso, i + 1));
-        await writeLive(iso, liveWithHi, { auto: !!auto });
+        await writeLive(iso, liveWithHi, { auto: !!auto, ...fallbackMeta });
         hindiOk = true;
         await emailStep(
           "Hindi translation",
@@ -561,7 +581,7 @@ exports.publishDailyCaDay = onCall(publishOpts, async (request) => {
 });
 
 async function autoPublishForIso(iso) {
-  if (isSundayIso(iso)) {
+  if (!isTestDayIso(iso)) {
     return { skipped: true, reason: "sunday" };
   }
   const snap = await draftRef(iso).get();

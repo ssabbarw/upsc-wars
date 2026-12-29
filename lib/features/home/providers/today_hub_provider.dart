@@ -81,7 +81,7 @@ class TodayHubData {
 
   String? get paperDateIso {
     if (paperDate == null) return null;
-    return DailyCaSchedule.paperIdForContentDate(paperDate!);
+    return DailyCaSchedule.formatIsoDate(paperDate!);
   }
 
   /// Last night's War before 6 AM; tonight's War the rest of the hub day.

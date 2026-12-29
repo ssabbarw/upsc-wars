@@ -4877,8 +4877,14 @@ abstract class AppLocalizations {
   /// No description provided for @dcaWeeklyRevisionBody.
   ///
   /// In en, this message translates to:
-  /// **'Weekly revision: questions most people missed last week.'**
+  /// **'Revision test for current affairs of last 7 days.'**
   String get dcaWeeklyRevisionBody;
+
+  /// No description provided for @dcaRevisionLast7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision test for current affairs of last 7 days.'**
+  String get dcaRevisionLast7Days;
 
   /// No description provided for @dcaWeeklyRevisionTitle.
   ///

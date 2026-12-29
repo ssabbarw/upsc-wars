@@ -80,6 +80,25 @@ final dailyCaScheduledPaperIsLiveProvider = StreamProvider.autoDispose<bool>((
   });
 });
 
+/// True when [paperId] is a revision/fallback test built from the last 7 days
+/// (no source news URLs to show).
+final dailyCaDayIsFallbackProvider = StreamProvider.autoDispose
+    .family<bool, String>((ref, paperId) async* {
+      final id = paperId.trim();
+      if (id.isEmpty) {
+        yield false;
+        return;
+      }
+      if (DailyCaSchedule.isWeeklyPaperId(id)) {
+        yield true;
+        return;
+      }
+      yield* DailyCaFirestore.dayDoc(id).snapshots().map((snap) {
+        if (!snap.exists) return false;
+        return DailyCaRepository.snapshotIsFallback(snap.data());
+      });
+    });
+
 class DailyCaMonthKey {
   const DailyCaMonthKey({required this.year, required this.month});
 

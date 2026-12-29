@@ -83,13 +83,19 @@ abstract final class DailyCaSchedule {
 
   static bool isMonday(DateTime istDate) => istDate.weekday == DateTime.monday;
 
-  /// Sunday has no newspaper pack. Saturday is a normal news day.
-  static bool isTestDay(DateTime istDate) => !isSunday(istDate);
+  /// Sunday before [sundayPapersFrom] has no newspaper pack. From
+  /// [sundayPapersFrom] onward, Sundays publish a last-7-days fallback test
+  /// that opens Monday morning like every other day.
+  static bool isTestDay(DateTime istDate) {
+    final day = dateOnly(istDate);
+    if (!isSunday(day)) return true;
+    return !day.isBefore(sundayPapersFrom);
+  }
 
   /// Quiz mornings that offer a Daily CA paper.
   ///
   /// Sundays before [sundayPapersFrom] stay rest days. From that Sunday on,
-  /// every morning is a quiz morning (Sunday = Saturday news, Monday = weekly).
+  /// every morning serves yesterday's paper (normal news or fallback revision).
   static bool isQuizMorning(DateTime istDate) {
     final day = dateOnly(istDate);
     if (!isSunday(day)) return true;
@@ -99,9 +105,9 @@ abstract final class DailyCaSchedule {
   static bool usesSundayPapers(DateTime quizMorning) =>
       !dateOnly(quizMorning).isBefore(sundayPapersFrom);
 
-  static bool usesWeeklyRevision(DateTime quizMorning) =>
-      isMonday(quizMorning) &&
-      !dateOnly(quizMorning).isBefore(weeklyRevisionFrom);
+  /// Separate Monday `weekly-YYYY-MM-DD` papers are retired in favour of
+  /// normal daily docs (`daily_mcqs/{YYYY}/{MM}/{DD}`) with `metadata.fallback`.
+  static bool usesWeeklyRevision(DateTime quizMorning) => false;
 
   static String formatIsoDate(DateTime istDate) {
     final y = istDate.year.toString().padLeft(4, '0');
@@ -131,23 +137,16 @@ abstract final class DailyCaSchedule {
     return parseIsoDate(match.group(1)!);
   }
 
-  /// Paper id for a news date, or the weekly id when [contentDate] is a
-  /// Monday weekly-revision marker.
-  static String paperIdForContentDate(DateTime contentDate) {
-    final day = dateOnly(contentDate);
-    if (usesWeeklyRevision(day)) return weeklyPaperId(day);
-    return formatIsoDate(day);
-  }
+  /// Paper id for a news content date.
+  static String paperIdForContentDate(DateTime contentDate) =>
+      formatIsoDate(dateOnly(contentDate));
 
   /// When [contentDate]'s questions open, at [openHourIst].
   ///
-  /// The next morning. Before [sundayPapersFrom], Saturday's news skips Sunday
-  /// and opens Monday.
+  /// Always the next morning. Before [sundayPapersFrom], Saturday's news skips
+  /// Sunday and opens Monday.
   static DateTime opensAtForDate(DateTime contentDate) {
     final day = dateOnly(contentDate);
-    if (usesWeeklyRevision(day)) {
-      return DateTime(day.year, day.month, day.day, openHourIst);
-    }
     var next = day.add(const Duration(days: 1));
     if (isSunday(next) && next.isBefore(sundayPapersFrom)) {
       next = next.add(const Duration(days: 1));
@@ -205,8 +204,8 @@ abstract final class DailyCaSchedule {
   /// News date a tap on [tappedDate] should open.
   ///
   /// The 16th opens the 15th. Before [sundayPapersFrom], Monday opens Saturday
-  /// and Sunday has no paper. From [sundayPapersFrom], Sunday opens Saturday.
-  /// From [weeklyRevisionFrom], Monday returns that Monday as the weekly marker.
+  /// and Sunday has no paper. From [sundayPapersFrom] onward, every morning
+  /// opens the previous day's paper (fallback revision if no news was posted).
   static DateTime? calendarTapContentDate(
     DateTime tappedDate, {
     DateTime? referenceIst,
@@ -217,9 +216,10 @@ abstract final class DailyCaSchedule {
       final saturday = day.subtract(const Duration(days: 1));
       return isTestDay(saturday) ? saturday : null;
     }
-    if (usesWeeklyRevision(day)) return day;
     var content = day.subtract(const Duration(days: 1));
-    if (isSunday(content)) content = content.subtract(const Duration(days: 1));
+    if (isSunday(content) && content.isBefore(sundayPapersFrom)) {
+      content = content.subtract(const Duration(days: 1));
+    }
     return isTestDay(content) ? content : null;
   }
 
@@ -245,12 +245,9 @@ abstract final class DailyCaSchedule {
   }
 
   /// Content day the current paper is drawn from, open yet or not.
-  ///
-  /// Daily news papers only. Monday weekly revision is [expectedPaperId].
   static DateTime expectedPaperContentDate({DateTime? referenceIst}) {
     final now = referenceIst ?? nowIst();
     final today = dateOnly(now);
-    if (usesWeeklyRevision(today)) return today;
     final cursor = today.subtract(const Duration(days: 1));
     return isTestDay(cursor)
         ? cursor
@@ -260,8 +257,6 @@ abstract final class DailyCaSchedule {
   /// Paper id expected this morning, whether or not it has opened.
   static String expectedPaperId({DateTime? referenceIst}) {
     final now = referenceIst ?? nowIst();
-    final today = dateOnly(now);
-    if (usesWeeklyRevision(today)) return weeklyPaperId(today);
     return formatIsoDate(expectedPaperContentDate(referenceIst: now));
   }
 
@@ -280,30 +275,20 @@ abstract final class DailyCaSchedule {
     return dates;
   }
 
-  /// [expectedPaperContentDate] once its quiz has opened — the daily paper to
-  /// serve right now. Null on a weekly-revision Monday, between midnight and
-  /// [openHourIst], on a pre-cutover Sunday, and on any day the expected paper
-  /// never opened.
+  /// [expectedPaperContentDate] once its quiz has opened — the paper to serve
+  /// right now. Null between midnight and [openHourIst] and on pre-cutover
+  /// Sundays.
   static DateTime? paperQuizContentDate({DateTime? referenceIst}) {
     final now = referenceIst ?? nowIst();
     final today = dateOnly(now);
-    if (usesWeeklyRevision(today)) return null;
     if (isSunday(today) && today.isBefore(sundayPapersFrom)) return null;
     final expected = expectedPaperContentDate(referenceIst: now);
-    if (usesWeeklyRevision(expected)) return null;
     return isPublishedForDate(expected, referenceIst: now) ? expected : null;
   }
 
-  /// Live paper id for this morning, including the Monday weekly revision.
+  /// Live paper id for this morning.
   static String? paperQuizPaperId({DateTime? referenceIst}) {
-    final now = referenceIst ?? nowIst();
-    final today = dateOnly(now);
-    if (usesWeeklyRevision(today)) {
-      return isWeeklyPaperPublished(today, referenceIst: now)
-          ? weeklyPaperId(today)
-          : null;
-    }
-    final daily = paperQuizContentDate(referenceIst: now);
+    final daily = paperQuizContentDate(referenceIst: referenceIst);
     return daily == null ? null : formatIsoDate(daily);
   }
 
@@ -317,16 +302,8 @@ abstract final class DailyCaSchedule {
         continue;
       }
       final content = calendarTapContentDate(cursor, referenceIst: now);
-      if (content != null &&
-          !usesWeeklyRevision(content) &&
-          isPublishedForDate(content, referenceIst: now)) {
+      if (content != null && isPublishedForDate(content, referenceIst: now)) {
         return content;
-      }
-      if (content != null &&
-          usesWeeklyRevision(content) &&
-          isWeeklyPaperPublished(content, referenceIst: now)) {
-        // Weekly revision is not a ranked daily board; keep walking to the
-        // last daily paper (Saturday, opened Sunday).
       }
       cursor = cursor.subtract(const Duration(days: 1));
     }
@@ -361,10 +338,8 @@ abstract final class DailyCaSchedule {
   }
 
   /// Calendar morning the [contentDate] paper opens.
-  static DateTime quizMorningDate(DateTime contentDate) {
-    if (usesWeeklyRevision(contentDate)) return dateOnly(contentDate);
-    return dateOnly(opensAtForDate(contentDate));
-  }
+  static DateTime quizMorningDate(DateTime contentDate) =>
+      dateOnly(opensAtForDate(contentDate));
 
   /// True when [contentDate] is the paper an aspirant reads on [referenceIst].
   static bool isTodaysPaper(DateTime contentDate, {DateTime? referenceIst}) {

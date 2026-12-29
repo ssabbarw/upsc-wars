@@ -213,6 +213,14 @@ class DailyCaScreen extends HookConsumerWidget {
                     referenceIst: istNow,
                   ));
 
+    final isRevisionTest =
+        contentIso != null &&
+        (DailyCaSchedule.isWeeklyPaperId(contentIso) ||
+            (ref
+                    .watch(dailyCaDayIsFallbackProvider(contentIso))
+                    .asData
+                    ?.value ??
+                false));
     final questionCount = contentIso == null
         ? 0
         : ref
@@ -283,6 +291,7 @@ class DailyCaScreen extends HookConsumerWidget {
                 contentDate: contentDate,
                 selectedIsToday: selectedIsToday,
                 selectedAttempted: selectedAttempted,
+                isRevisionTest: isRevisionTest,
                 attemptLabel: attemptLabel,
                 questionCount: questionCount,
                 marks: marks,
@@ -310,6 +319,7 @@ class DailyCaScreen extends HookConsumerWidget {
                 contentDate: contentDate,
                 selectedIsToday: selectedIsToday,
                 selectedAttempted: selectedAttempted,
+                isRevisionTest: isRevisionTest,
                 attemptLabel: attemptLabel,
                 questionCount: questionCount,
                 marks: marks,
@@ -343,6 +353,7 @@ class _PortraitHub extends StatelessWidget {
     required this.contentDate,
     required this.selectedIsToday,
     required this.selectedAttempted,
+    required this.isRevisionTest,
     required this.attemptLabel,
     required this.questionCount,
     required this.marks,
@@ -362,6 +373,7 @@ class _PortraitHub extends StatelessWidget {
   final DateTime? contentDate;
   final bool selectedIsToday;
   final bool selectedAttempted;
+  final bool isRevisionTest;
   final String attemptLabel;
   final int questionCount;
   final int marks;
@@ -435,6 +447,7 @@ class _PortraitHub extends StatelessWidget {
                 contentDate: contentDate,
                 isToday: selectedIsToday,
                 attempted: selectedAttempted,
+                isRevisionTest: isRevisionTest,
                 onReview: onReview,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -464,6 +477,7 @@ class _LandscapeHub extends StatelessWidget {
     required this.contentDate,
     required this.selectedIsToday,
     required this.selectedAttempted,
+    required this.isRevisionTest,
     required this.attemptLabel,
     required this.questionCount,
     required this.marks,
@@ -486,6 +500,7 @@ class _LandscapeHub extends StatelessWidget {
   final DateTime? contentDate;
   final bool selectedIsToday;
   final bool selectedAttempted;
+  final bool isRevisionTest;
   final String attemptLabel;
   final int questionCount;
   final int marks;
@@ -571,6 +586,7 @@ class _LandscapeHub extends StatelessWidget {
                           contentDate: contentDate,
                           isToday: selectedIsToday,
                           attempted: selectedAttempted,
+                          isRevisionTest: isRevisionTest,
                           onReview: onReview,
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -876,19 +892,21 @@ class _DayReading extends StatelessWidget {
     required this.contentDate,
     required this.isToday,
     required this.attempted,
+    required this.isRevisionTest,
     this.onReview,
   });
 
   final DateTime? contentDate;
   final bool isToday;
   final bool attempted;
+  final bool isRevisionTest;
   final VoidCallback? onReview;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final links = contentDate == null
+    final links = isRevisionTest || contentDate == null
         ? const <DailyCaSourceLink>[]
         : DailyCaSourceLinks.forDate(contentDate!);
     final accent = isDark ? AppColors.infoTextDark : AppColors.infoText;
@@ -905,7 +923,9 @@ class _DayReading extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              isToday
+              isRevisionTest
+                  ? context.l10n.dcaRevisionLast7Days
+                  : isToday
                   ? context.l10n.dcaReviseYesterday
                   : context.l10n.dcaReviseThisDay,
               style: AppTextStyles.label().copyWith(
@@ -914,18 +934,20 @@ class _DayReading extends StatelessWidget {
                 height: 1.35,
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              context.l10n.dcaFavSources,
-              style: AppTextStyles.caption().copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.35,
+            if (!isRevisionTest) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                context.l10n.dcaFavSources,
+                style: AppTextStyles.caption().copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.35,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            for (var i = 0; i < links.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.sm),
-              DailyCaSourceLinkRow(link: links[i]),
+              const SizedBox(height: AppSpacing.md),
+              for (var i = 0; i < links.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.sm),
+                DailyCaSourceLinkRow(link: links[i]),
+              ],
             ],
             if (attempted && onReview != null) ...[
               const SizedBox(height: AppSpacing.lg),

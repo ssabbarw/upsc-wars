@@ -140,32 +140,39 @@ def _run_leave_day_fallback(
     failed_urls: list[dict],
     local: bool,
     is_weekend_pack: bool,
+    fallback_reason: str = "urls_unreachable",
 ) -> dict:
     """
-    Coaching leave day: all source URLs unreachable.
+    No-news day (holiday, leave day, or Sunday):
     Write a draft of random questions from the last 7 published papers.
     """
-    log.warning(
-        "All source URLs unreachable — building a fallback draft from "
-        f"the last {LOOKBACK_DAYS} days"
-    )
-    report.add_warning(
-        "All source URLs unreachable. Using last-7-days fallback questions."
-    )
+    if fallback_reason == "sunday":
+        log.info(
+            "Sunday — building a fallback revision draft from "
+            f"the last {LOOKBACK_DAYS} days"
+        )
+    else:
+        log.warning(
+            "All source URLs unreachable — building a fallback draft from "
+            f"the last {LOOKBACK_DAYS} days"
+        )
+        report.add_warning(
+            "All source URLs unreachable. Using last-7-days fallback questions."
+        )
 
     try:
         pool, source_dates = load_recent_live_questions(today, days=LOOKBACK_DAYS)
     except Exception as e:
         report.add_error(
-            f"All source URLs unreachable, and last-7-days fallback failed: {e}"
+            f"Fallback failed ({fallback_reason}): {e}"
         )
         if not local:
             _notify_admin(date_str, 0, failed=True)
         return _pipeline_result(
             date_str,
             ok=False,
-            error="All source URLs unreachable.",
-            reason="urls_unreachable",
+            error=f"Fallback failed ({fallback_reason}).",
+            reason=fallback_reason,
         )
 
     picked = pick_random_questions(pool, count=FALLBACK_QUESTION_COUNT)
@@ -178,7 +185,7 @@ def _run_leave_day_fallback(
 
     if question_count < MIN_QUESTIONS_TO_WRITE:
         report.add_error(
-            "All source URLs unreachable. Last-7-days fallback found only "
+            f"Fallback ({fallback_reason}) found only "
             f"{question_count} questions — below minimum {MIN_QUESTIONS_TO_WRITE}."
         )
         if not local:
@@ -187,8 +194,8 @@ def _run_leave_day_fallback(
             date_str,
             ok=False,
             question_count=question_count,
-            error="All source URLs unreachable.",
-            reason="urls_unreachable",
+            error=f"Fallback found only {question_count} questions.",
+            reason=fallback_reason,
         )
 
     if question_count < FALLBACK_QUESTION_COUNT:
@@ -203,13 +210,14 @@ def _run_leave_day_fallback(
     note = fallback_note(
         question_count=question_count,
         source_dates=source_dates,
+        reason=fallback_reason,
     )
     raw_data = {
         "news_items_found": [],
         "topics_covered": [],
         "generated_at": datetime.now().isoformat(),
         "fallback": True,
-        "fallback_reason": "urls_unreachable",
+        "fallback_reason": fallback_reason,
         "fallback_source_dates": source_dates,
     }
     document = build_draft_document(
@@ -224,13 +232,13 @@ def _run_leave_day_fallback(
     )
     document["selected_topics"] = []
     document["fallback"] = True
-    document["fallback_reason"] = "urls_unreachable"
+    document["fallback_reason"] = fallback_reason
     document["fallback_source_dates"] = source_dates
     document["hindi_available"] = all(
         isinstance(q.get("hi"), dict) and q.get("hi") for q in transformed
     )
     document["metadata"]["fallback"] = True
-    document["metadata"]["fallback_reason"] = "urls_unreachable"
+    document["metadata"]["fallback_reason"] = fallback_reason
     document["metadata"]["fallback_source_dates"] = source_dates
     document["metadata"]["fallback_note"] = note
 
@@ -276,7 +284,7 @@ def _run_leave_day_fallback(
         date_str,
         ok=True,
         question_count=question_count,
-        reason="leave_day_fallback",
+        reason="sunday_fallback" if fallback_reason == "sunday" else "leave_day_fallback",
     )
 
 
@@ -287,17 +295,29 @@ def run(today: date = None, questions_target: int = None, local: bool = False):
     date_str = today.strftime("%Y-%m-%d")
     outcome = _pipeline_result(date_str, ok=False)
 
-    # Sunday: no generation. Saturday is a normal weekday pack.
-    if today.weekday() == 6:
-        log.info(f"Sunday {today.isoformat()} — skip generation")
-        return _pipeline_result(date_str, ok=True, skipped=True, reason="sunday")
-
     is_weekend_pack = False
     if questions_target is None:
         questions_target = QUESTIONS_TARGET
 
     start     = datetime.now()
     report    = PipelineReport(date_str)
+
+    # Sunday: no news published — build a free revision draft from last 7 days.
+    if today.weekday() == 6:
+        try:
+            outcome = _run_leave_day_fallback(
+                today=today,
+                date_str=date_str,
+                report=report,
+                failed_urls=[],
+                local=local,
+                is_weekend_pack=is_weekend_pack,
+                fallback_reason="sunday",
+            )
+        finally:
+            if not local:
+                report.send_summary(start=start, end=datetime.now())
+        return outcome
 
     log.info(
         f"═══ UPSC MCQ Pipeline starting — {date_str} "

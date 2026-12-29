@@ -167,11 +167,14 @@ class DailyCaHomeCard extends HookConsumerWidget {
     final String body;
     final String cta;
     final VoidCallback? onCta;
-    final isWeekly =
-        paperIso != null && DailyCaSchedule.isWeeklyPaperId(paperIso);
+    final isRevisionTest =
+        paperIso != null &&
+        (DailyCaSchedule.isWeeklyPaperId(paperIso) ||
+            (ref.watch(dailyCaDayIsFallbackProvider(paperIso)).asData?.value ??
+                false));
     final String eyebrow;
-    if (isWeekly) {
-      eyebrow = l10n.dcaHomeBasedOnLastWeek;
+    if (isRevisionTest) {
+      eyebrow = l10n.dcaHomeEyebrow;
     } else if (paperIso != null) {
       final newsDay = DateFormat(
         'd MMM',
@@ -184,8 +187,8 @@ class DailyCaHomeCard extends HookConsumerWidget {
 
     switch (state) {
       case _CardState.live:
-        title = isWeekly ? l10n.dcaHomeWeeklyLiveTitle : l10n.dcaHomeLiveTitle;
-        body = isWeekly ? l10n.dcaWeeklyRevisionBody : l10n.dcaHomeMeta;
+        title = l10n.dcaHomeLiveTitle;
+        body = isRevisionTest ? l10n.dcaRevisionLast7Days : l10n.dcaHomeMeta;
         cta = l10n.dcaHomeStart;
         onCta = () => unawaited(start(paperIso!, isRevise: false));
       case _CardState.done:
@@ -193,9 +196,7 @@ class DailyCaHomeCard extends HookConsumerWidget {
             ? latest
             : null;
         title = score == null
-            ? (isWeekly
-                  ? l10n.dcaHomeWeeklyLiveTitle
-                  : l10n.dcaHomeDoneTitleNoScore)
+            ? l10n.dcaHomeDoneTitleNoScore
             : l10n.dcaHomeDoneTitle(score.correct, score.questionCount);
         body = l10n.dcaHomeNextIn(untilNextLabel);
         cta = l10n.dcaHomeSeeRank;

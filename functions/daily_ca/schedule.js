@@ -50,12 +50,17 @@ function isMondayIso(iso) {
   return weekdayIso(iso) === 1;
 }
 
+function isTestDayIso(iso) {
+  if (!isSundayIso(iso)) return true;
+  return iso >= SUNDAY_PAPERS_FROM;
+}
+
 function usesSundayPapers(iso) {
   return iso >= SUNDAY_PAPERS_FROM;
 }
 
-function usesWeeklyRevision(iso) {
-  return isMondayIso(iso) && iso >= WEEKLY_REVISION_FROM;
+function usesWeeklyRevision() {
+  return false;
 }
 
 function weeklyPaperId(mondayIso) {
@@ -77,37 +82,29 @@ function opensOnIso(iso) {
 
 /** True once the paper quiz is open (6:00 AM IST on [opensOnIso]). */
 function isLive(iso, parts = istParts()) {
-  if (isSundayIso(iso)) return false;
+  if (!isTestDayIso(iso)) return false;
   const opensIso = opensOnIso(iso);
   return parts.iso > opensIso || (parts.iso === opensIso && parts.hour >= OPEN_HOUR_IST);
 }
 
-function isWeeklyPaperLive(mondayIso, parts = istParts()) {
-  if (!usesWeeklyRevision(mondayIso)) return false;
-  return (
-    parts.iso > mondayIso ||
-    (parts.iso === mondayIso && parts.hour >= OPEN_HOUR_IST)
-  );
+function isWeeklyPaperLive() {
+  return false;
 }
 
 /**
- * Daily news paper currently live. Null on weekly-revision Mondays, before
- * 6 AM, and on pre-cutover Sundays.
+ * Daily paper currently live (regular news or last-7-days fallback revision).
+ * Null before 6 AM and on pre-cutover Sundays.
  */
 function paperQuizContentIso(parts = istParts()) {
-  if (usesWeeklyRevision(parts.iso)) return null;
   if (isSundayIso(parts.iso) && parts.iso < SUNDAY_PAPERS_FROM) return null;
   let cursor = addDaysIso(parts.iso, -1);
-  if (isSundayIso(cursor)) cursor = addDaysIso(cursor, -1);
-  if (isSundayIso(cursor) || !isLive(cursor, parts)) return null;
+  if (!isTestDayIso(cursor)) cursor = addDaysIso(cursor, -1);
+  if (!isTestDayIso(cursor) || !isLive(cursor, parts)) return null;
   return cursor;
 }
 
-/** Live paper id, including `weekly-YYYY-MM-DD` on revision Mondays. */
+/** Live paper id for this morning. */
 function paperQuizPaperId(parts = istParts()) {
-  if (usesWeeklyRevision(parts.iso)) {
-    return isWeeklyPaperLive(parts.iso, parts) ? weeklyPaperId(parts.iso) : null;
-  }
   return paperQuizContentIso(parts);
 }
 
@@ -132,6 +129,7 @@ module.exports = {
   addDaysIso,
   isSundayIso,
   isMondayIso,
+  isTestDayIso,
   usesSundayPapers,
   usesWeeklyRevision,
   weeklyPaperId,

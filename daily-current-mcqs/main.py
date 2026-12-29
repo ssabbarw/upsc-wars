@@ -254,16 +254,6 @@ def adminGenerateDailyCa(req: https_fn.CallableRequest) -> dict:
             "error": "Generation is already running. Wait for the review notification.",
         }
 
-    if target.weekday() == 6:
-        return {
-            "ok": True,
-            "skipped": True,
-            "date": date_str,
-            "question_count": 0,
-            "reason": "sunday",
-            "error": None,
-        }
-
     if not force and draft_exists(date_str):
         return {
             "ok": True,
