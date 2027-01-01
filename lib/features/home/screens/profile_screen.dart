@@ -48,45 +48,61 @@ class ProfileScreen extends HookConsumerWidget {
         size.width >= AppBreakpoints.largeTablet;
     final portraitTablet = AppBreakpoints.isPortraitTablet(size);
 
-    return Scaffold(
-      backgroundColor: scheme.surfaceContainerLowest,
-      appBar: AppBar(
-        title: Text(context.l10n.profileTitle),
+    final canPop = context.canPop();
+    void goBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/');
+      }
+    }
+
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go('/');
+      },
+      child: Scaffold(
         backgroundColor: scheme.surfaceContainerLowest,
-        surfaceTintColor: AppColors.transparent,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: context.l10n.settingsTitle,
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: authState.when(
-          data: (user) {
-            if (!AuthSession.isAccountSignedIn(user)) {
-              return _ProfileScaffoldBody(
+        appBar: AppBar(
+          leading: BackButton(onPressed: goBack),
+          title: Text(context.l10n.profileTitle),
+          backgroundColor: scheme.surfaceContainerLowest,
+          surfaceTintColor: AppColors.transparent,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: context.l10n.settingsTitle,
+              onPressed: () => context.push('/settings'),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: authState.when(
+            data: (user) {
+              if (!AuthSession.isAccountSignedIn(user)) {
+                return _ProfileScaffoldBody(
+                  landscape: landscape,
+                  portraitTablet: portraitTablet,
+                  identity: _SignedOutIdentity(isBusy: isBusy),
+                  details: const [
+                    _QuickSettingsCard(),
+                    SizedBox(height: AppSpacing.xl),
+                    _ProfileFooter(),
+                  ],
+                );
+              }
+              return _SignedInProfileBody(
+                user: user!,
+                isBusy: isBusy,
                 landscape: landscape,
                 portraitTablet: portraitTablet,
-                identity: _SignedOutIdentity(isBusy: isBusy),
-                details: const [
-                  _QuickSettingsCard(),
-                  SizedBox(height: AppSpacing.xl),
-                  _ProfileFooter(),
-                ],
               );
-            }
-            return _SignedInProfileBody(
-              user: user!,
-              isBusy: isBusy,
-              landscape: landscape,
-              portraitTablet: portraitTablet,
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(child: Text(error.toString())),
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(child: Text(error.toString())),
+          ),
         ),
       ),
     );

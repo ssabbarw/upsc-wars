@@ -127,4 +127,183 @@ void main() {
       'Which of the above can be used to control inflation?',
     );
   });
+
+  test('repairs sentence-ending year split before next statement', () {
+    final blocks = QuestionStemFormatter.format(
+      'Consider the following statements regarding parliamentary devices used '
+      'in Indian legislatures:\n'
+      '1. Zero Hour finds explicit mention in the Rules of Procedure.\n'
+      '2. Zero Hour is an Indian parliamentary innovation that emerged in the year \n'
+      '1962. 3. Unlike Zero Hour, Question Hour is governed by provisions laid '
+      'down in the Rules of Procedure of Parliament.\n'
+      '\n'
+      'Which of the above statements is/are correct?',
+    )!;
+    expect(blocks, hasLength(3));
+    expect((blocks[0] as StemParagraph).emphasized, isTrue);
+    expect(_labels(blocks[1]), ['1.', '2.', '3.']);
+    expect(_texts(blocks[1]), [
+      'Zero Hour finds explicit mention in the Rules of Procedure.',
+      'Zero Hour is an Indian parliamentary innovation that emerged in the year 1962.',
+      'Unlike Zero Hour, Question Hour is governed by provisions laid down in '
+          'the Rules of Procedure of Parliament.',
+    ]);
+    final closing = blocks[2] as StemParagraph;
+    expect(closing.emphasized, isTrue);
+    expect(closing.text, 'Which of the above statements is/are correct?');
+  });
+
+  test('repairs 1-2 digit sentence-ending number split before next statement', () {
+    final blocks = QuestionStemFormatter.format(
+      'Consider the following:\n'
+      '1. First statement.\n'
+      '2. Amended by Amendment No.\n'
+      '42. 3. Third statement.\n'
+      '\n'
+      'Which is correct?',
+    )!;
+    expect(blocks, hasLength(3));
+    expect(_labels(blocks[1]), ['1.', '2.', '3.']);
+    expect(_texts(blocks[1]), [
+      'First statement.',
+      'Amended by Amendment No. 42.',
+      'Third statement.',
+    ]);
+  });
+
+  test('repairs solo year line split after statement', () {
+    final blocks = QuestionStemFormatter.format(
+      'Consider the following:\n'
+      '1. First statement.\n'
+      '2. Emerged in the year\n'
+      '1962.\n'
+      '3. Third statement.\n'
+      '\n'
+      'Which is correct?',
+    )!;
+    expect(blocks, hasLength(3));
+    expect(_labels(blocks[1]), ['1.', '2.', '3.']);
+    expect(_texts(blocks[1]), [
+      'First statement.',
+      'Emerged in the year 1962.',
+      'Third statement.',
+    ]);
+  });
+
+  test('repairs solo year line at end of final statement', () {
+    final blocks = QuestionStemFormatter.format(
+      'Consider the following:\n'
+      '1. First statement.\n'
+      '2. Emerged in the year\n'
+      '1962.\n'
+      '\n'
+      'Which is correct?',
+    )!;
+    expect(blocks, hasLength(3));
+    expect(_labels(blocks[1]), ['1.', '2.']);
+    expect(_texts(blocks[1]), [
+      'First statement.',
+      'Emerged in the year 1962.',
+    ]);
+  });
+
+  test('repairs prose year split after comma (DPCO 2013 case)', () {
+    const raw =
+        'The National Pharmaceutical Pricing Authority (NPPA) recently capped '
+        'trade margins on 137 non-scheduled anti-cancer drugs under Paragraph '
+        '19 of the Drugs (Prices Control) Order (DPCO),\n'
+        '2013. Which of the following best describes the price-control regime '
+        "applicable to 'non-scheduled' drugs under the DPCO?";
+    final blocks = QuestionStemFormatter.format(raw)!;
+    expect(blocks, hasLength(2));
+    final context = blocks[0] as StemParagraph;
+    final question = blocks[1] as StemParagraph;
+    expect(context.emphasized, isFalse);
+    expect(
+      context.text,
+      'The National Pharmaceutical Pricing Authority (NPPA) recently capped '
+      'trade margins on 137 non-scheduled anti-cancer drugs under Paragraph '
+      '19 of the Drugs (Prices Control) Order (DPCO), 2013.',
+    );
+    expect(question.emphasized, isTrue);
+    expect(
+      question.text,
+      'Which of the following best describes the price-control regime '
+      "applicable to 'non-scheduled' drugs under the DPCO?",
+    );
+  });
+
+  test('bolds only the final question in multi-sentence prose', () {
+    final blocks = QuestionStemFormatter.format(
+      'Sentence one mentions Art. 368 and Dr. B. R. Ambedkar. '
+      'Sentence two gives more context. '
+      'Which of the following statements is correct?',
+    )!;
+    expect(blocks, hasLength(2));
+    expect((blocks[0] as StemParagraph).emphasized, isFalse);
+    expect(
+      (blocks[0] as StemParagraph).text,
+      'Sentence one mentions Art. 368 and Dr. B. R. Ambedkar. '
+      'Sentence two gives more context.',
+    );
+    expect((blocks[1] as StemParagraph).emphasized, isTrue);
+    expect(
+      (blocks[1] as StemParagraph).text,
+      'Which of the following statements is correct?',
+    );
+  });
+
+  test('does not split single question containing abbreviations', () {
+    expect(
+      QuestionStemFormatter.format(
+        'What did Dr. B. R. Ambedkar say about Article 32?',
+      ),
+      isNull,
+    );
+  });
+
+  test('bolds only the final Hindi question after danda', () {
+    final blocks = QuestionStemFormatter.format(
+      'राष्ट्रीय औषधि मूल्य निर्धारण प्राधिकरण ने 2013 में आदेश लागू किया। '
+      'निम्नलिखित में से कौन सा कथन सही है?',
+    )!;
+    expect(blocks, hasLength(2));
+    expect((blocks[0] as StemParagraph).emphasized, isFalse);
+    expect(
+      (blocks[0] as StemParagraph).text,
+      'राष्ट्रीय औषधि मूल्य निर्धारण प्राधिकरण ने 2013 में आदेश लागू किया।',
+    );
+    expect((blocks[1] as StemParagraph).emphasized, isTrue);
+    expect(
+      (blocks[1] as StemParagraph).text,
+      'निम्नलिखित में से कौन सा कथन सही है?',
+    );
+  });
+
+  test('repairs prose year split in lead-in followed by statement list', () {
+    final blocks = QuestionStemFormatter.format(
+      'With reference to the Customs Act,\n'
+      '1962. Consider the following statements:\n'
+      '1. First statement.\n'
+      '2. Second statement.\n'
+      'Which is correct?',
+    )!;
+    expect(
+      (blocks[0] as StemParagraph).text,
+      'With reference to the Customs Act, 1962. Consider the following statements:',
+    );
+    expect(_labels(blocks[1]), ['1.', '2.']);
+  });
+
+  test('does not merge list starting without colon after lead-in', () {
+    final blocks = QuestionStemFormatter.format(
+      'Consider the following statements\n'
+      '1. First statement.\n'
+      '2. Second statement.\n'
+      'Which is correct?',
+    )!;
+    expect(blocks, hasLength(3));
+    expect((blocks[0] as StemParagraph).text, 'Consider the following statements');
+    expect(_labels(blocks[1]), ['1.', '2.']);
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,7 @@ import '../../../core/debug/upsc_wars_trace.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/layout/system_insets.dart';
 import '../../../core/presentation/user_display_name.dart';
+import '../../../core/providers/super_user_provider.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -438,6 +440,58 @@ Future<void> showCommunityUserProfileSheet(
                       ),
                     ],
                   ),
+                ),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final email = user.email.trim();
+                    if (!ref.watch(isSuperUserProvider) || email.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                          AppSpacing.xs,
+                          AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.email_outlined, size: 18),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: SelectableText(
+                                email,
+                                style: AppTextStyles.bodySm(),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Copy email',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              onPressed: () async {
+                                await Clipboard.setData(
+                                  ClipboardData(text: email),
+                                );
+                                if (sheetContext.mounted) {
+                                  AppToast.showText(
+                                    sheetContext,
+                                    'Copied $email',
+                                  );
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(

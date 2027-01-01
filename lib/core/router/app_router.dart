@@ -163,15 +163,10 @@ String? _hideQotdPosting(BuildContext context, GoRouterState state) {
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   ref.watch(appBootstrapProvider).requireValue;
-  // Watch a stable identity only. Full [authStateChangesProvider] also fires on
-  // ID-token refresh (e.g. battle Firestore priming), which would recreate this
-  // GoRouter and dump the user back on `/`. Account sign-in is intentionally
-  // excluded from [AuthRouterIdentity] for the same reason.
-  final authIdentity = ref.watch(authRouterIdentityProvider);
-  final authReady = authIdentity.authReady;
-  final isSuperUser = authIdentity.isSuperUser;
-  final questionEditorAllowed = () =>
-      canAccessQuestionEditor(isSuperUser: isSuperUser);
+  // Do not watch auth state here: recreating GoRouter on sign-in / sign-out
+  // (including super-user flips) wipes the navigation stack so pushed screens
+  // like /profile lose their back button to Home. Internal route guards check
+  // auth dynamically via [_AuthRouteGate].
   final shellHasCommunity = FeatureFlags.communityTab;
   final redirectRefresh = _CommunityTabRedirectRefresh();
   ref.onDispose(redirectRefresh.dispose);
@@ -583,62 +578,51 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/daily-war-admin',
         name: 'daily_war_admin',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const DailyWarAdminScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) => const DailyWarAdminScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/bot-battles',
         name: 'bot_battles_admin',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const BotBattlesAdminScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) => const BotBattlesAdminScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/broadcast',
         name: 'broadcast_announcement',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          final args = state.extra is BroadcastAnnouncementArgs
-              ? state.extra as BroadcastAnnouncementArgs
-              : null;
-          return BroadcastAnnouncementScreen(args: args);
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) {
+            final args = state.extra is BroadcastAnnouncementArgs
+                ? state.extra as BroadcastAnnouncementArgs
+                : null;
+            return BroadcastAnnouncementScreen(args: args);
+          },
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/notice-board',
         name: 'notice_board_admin',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          final prefill = state.extra is NoticeBoardDraftPrefill
-              ? state.extra as NoticeBoardDraftPrefill
-              : null;
-          return NoticeBoardAdminScreen(prefill: prefill);
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) {
+            final prefill = state.extra is NoticeBoardDraftPrefill
+                ? state.extra as NoticeBoardDraftPrefill
+                : null;
+            return NoticeBoardAdminScreen(prefill: prefill);
+          },
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/test-series-promos',
         name: 'test_series_promos_admin',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const TestSeriesPromosAdminScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) => const TestSeriesPromosAdminScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -650,23 +634,19 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/practice-seed',
         name: 'practice_seed',
-        builder: (context, state) {
-          if (!kDebugMode && !isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const PracticeSeedAdminScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          allowInDebug: true,
+          builder: (_) => const PracticeSeedAdminScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/push-debug',
         name: 'push_debug',
-        builder: (context, state) {
-          if (!kDebugMode && !isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const PushDebugScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          allowInDebug: true,
+          builder: (_) => const PushDebugScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -683,36 +663,26 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/fomo-pulse-composer',
         name: 'fomo_pulse_composer',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const FomoPulseComposerScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) => const FomoPulseComposerScreen(),
+        ),
         routes: [
           GoRoute(
             parentNavigatorKey: rootNavigatorKey,
             path: 'article',
             name: 'fomo_pulse_article',
-            builder: (context, state) {
-              if (!authReady) {
+            builder: (context, state) => _AuthRouteGate(
+              waitForAuth: true,
+              builder: (_) {
+                final args = pulseArticleArgsFromRoute(state);
+                if (args != null) {
+                  return FomoPulseArticleScreen(args: args);
+                }
                 return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
+                  body: Center(child: Text('Pick an article first')),
                 );
-              }
-              if (!isSuperUser) {
-                return const Scaffold(
-                  body: Center(child: Text('Not available')),
-                );
-              }
-              final args = pulseArticleArgsFromRoute(state);
-              if (args != null) {
-                return FomoPulseArticleScreen(args: args);
-              }
-              return const Scaffold(
-                body: Center(child: Text('Pick an article first')),
-              );
-            },
+              },
+            ),
           ),
         ],
       ),
@@ -720,12 +690,9 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/llm-settings',
         name: 'llm_admin_settings',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const LlmAdminSettingsScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) => const LlmAdminSettingsScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -742,45 +709,39 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/question-editor',
         name: 'question_editor',
-        builder: (context, state) {
-          if (!questionEditorAllowed()) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          return const QuestionEditorSearchScreen();
-        },
+        builder: (context, state) => _AuthRouteGate(
+          allowQuestionEditor: true,
+          builder: (_) => const QuestionEditorSearchScreen(),
+        ),
         routes: [
           GoRoute(
             parentNavigatorKey: rootNavigatorKey,
             path: 'edit',
             name: 'question_editor_edit',
-            builder: (context, state) {
-              if (!questionEditorAllowed()) {
-                return const Scaffold(
-                  body: Center(child: Text('Not available')),
-                );
-              }
-              final uuid = state.extra as String? ?? '';
-              return QuestionEditorFormScreen(uuid: uuid);
-            },
+            builder: (context, state) => _AuthRouteGate(
+              allowQuestionEditor: true,
+              builder: (_) {
+                final uuid = state.extra as String? ?? '';
+                return QuestionEditorFormScreen(uuid: uuid);
+              },
+            ),
           ),
           GoRoute(
             parentNavigatorKey: rootNavigatorKey,
             path: 'preview',
             name: 'question_editor_preview',
-            builder: (context, state) {
-              if (!questionEditorAllowed()) {
-                return const Scaffold(
-                  body: Center(child: Text('Not available')),
-                );
-              }
-              final args = state.extra as QuestionEditorPreviewArgs?;
-              if (args == null) {
-                return const Scaffold(
-                  body: Center(child: Text('Missing preview data')),
-                );
-              }
-              return QuestionEditorPreviewScreen(args: args);
-            },
+            builder: (context, state) => _AuthRouteGate(
+              allowQuestionEditor: true,
+              builder: (_) {
+                final args = state.extra as QuestionEditorPreviewArgs?;
+                if (args == null) {
+                  return const Scaffold(
+                    body: Center(child: Text('Missing preview data')),
+                  );
+                }
+                return QuestionEditorPreviewScreen(args: args);
+              },
+            ),
           ),
         ],
       ),
@@ -788,29 +749,25 @@ GoRouter appRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/internal/daily-ca-review/:date',
         name: 'daily_ca_review',
-        builder: (context, state) {
-          if (!isSuperUser) {
-            return const Scaffold(body: Center(child: Text('Not available')));
-          }
-          final date = state.pathParameters['date'] ?? '';
-          return DailyCaReviewScreen(isoDate: date);
-        },
+        builder: (context, state) => _AuthRouteGate(
+          builder: (_) {
+            final date = state.pathParameters['date'] ?? '';
+            return DailyCaReviewScreen(isoDate: date);
+          },
+        ),
         routes: [
           GoRoute(
             parentNavigatorKey: rootNavigatorKey,
             path: 'edit',
             name: 'daily_ca_review_edit',
-            builder: (context, state) {
-              if (!isSuperUser) {
-                return const Scaffold(
-                  body: Center(child: Text('Not available')),
-                );
-              }
-              final raw = state.extra is Map
-                  ? Map<String, dynamic>.from(state.extra as Map)
-                  : <String, dynamic>{};
-              return DailyCaReviewEditScreen(raw: raw);
-            },
+            builder: (context, state) => _AuthRouteGate(
+              builder: (_) {
+                final raw = state.extra is Map
+                    ? Map<String, dynamic>.from(state.extra as Map)
+                    : <String, dynamic>{};
+                return DailyCaReviewEditScreen(raw: raw);
+              },
+            ),
           ),
         ],
       ),
@@ -1424,6 +1381,37 @@ GoRouter appRouter(Ref ref) {
     }
   });
   return router;
+}
+
+/// Dynamically gates internal routes against [authRouterIdentityProvider] so
+/// [appRouterProvider] never recreates [GoRouter] when auth state changes.
+class _AuthRouteGate extends ConsumerWidget {
+  const _AuthRouteGate({
+    required this.builder,
+    this.waitForAuth = false,
+    this.allowInDebug = false,
+    this.allowQuestionEditor = false,
+  });
+
+  final WidgetBuilder builder;
+  final bool waitForAuth;
+  final bool allowInDebug;
+  final bool allowQuestionEditor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final identity = ref.watch(authRouterIdentityProvider);
+    if (waitForAuth && !identity.authReady) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final allowed = allowQuestionEditor
+        ? canAccessQuestionEditor(isSuperUser: identity.isSuperUser)
+        : (allowInDebug && kDebugMode) || identity.isSuperUser;
+    if (!allowed) {
+      return const Scaffold(body: Center(child: Text('Not available')));
+    }
+    return builder(context);
+  }
 }
 
 /// Triggers [GoRouter] redirect re-evaluation when Remote Config toggles Community.

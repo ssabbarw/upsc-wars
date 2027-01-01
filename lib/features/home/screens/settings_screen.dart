@@ -72,21 +72,37 @@ class SettingsScreen extends ConsumerWidget {
       generateConfig: generateConfig,
     );
 
-    return Scaffold(
-      backgroundColor: scheme.surfaceContainerLowest,
-      appBar: AppBar(
-        title: Text(context.l10n.settingsTitle),
+    final canPop = context.canPop();
+    void goBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/');
+      }
+    }
+
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go('/');
+      },
+      child: Scaffold(
         backgroundColor: scheme.surfaceContainerLowest,
-        surfaceTintColor: AppColors.transparent,
-      ),
-      body: SafeArea(
-        top: false,
-        child: landscape
-            ? _LandscapeSettings(sections: sections)
-            : _StackedSettings(
-                sections: sections,
-                portraitTablet: portraitTablet,
-              ),
+        appBar: AppBar(
+          leading: BackButton(onPressed: goBack),
+          title: Text(context.l10n.settingsTitle),
+          backgroundColor: scheme.surfaceContainerLowest,
+          surfaceTintColor: AppColors.transparent,
+        ),
+        body: SafeArea(
+          top: false,
+          child: landscape
+              ? _LandscapeSettings(sections: sections)
+              : _StackedSettings(
+                  sections: sections,
+                  portraitTablet: portraitTablet,
+                ),
+        ),
       ),
     );
   }
