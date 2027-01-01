@@ -21,7 +21,16 @@ OPTION_MARKER = re.compile(r"\([a-d]\)", re.IGNORECASE)
 OPTION_SPLIT = re.compile(r"(?=\([a-d]\)\s*)", re.IGNORECASE)
 FIRST_OPTION = re.compile(r"\([a-d]\)\s*", re.IGNORECASE)
 WHICH_LINE = re.compile(r"Which of the above", re.IGNORECASE)
-NUMBERED_STMT = re.compile(r"(?<!\n)(\d+)\.\s+")
+NUMBERED_MARKER = re.compile(r"(?<!\d)(\d{1,2})\.[ \t]+")
+_LINE_START_NUMBERED = re.compile(r"^(\d{1,2})\.[ \t]+")
+_LINE_START_ANY_NUMBERED = re.compile(r"^(\d+)\.[ \t]+")
+_BROKEN_END_INLINE = re.compile(r"^(\d+\.)[ \t]+(\d{1,2})\.[ \t]+(.+)$")
+_BROKEN_END_SOLO = re.compile(r"^(\d+\.)[ \t]*$")
+_SENTENCE_END_BEFORE = re.compile(r'[:.?!।;]["\'”’)\]]*$')
+_TRAILING_ABBR = re.compile(
+    r'\b(?:no|art|sec|cl|para|fig|vol|pt|ch|pp?|vs|approx|ca|c|st)\.$',
+    re.IGNORECASE,
+)
 BULLET = re.compile(r"(?<!\n)(•\s+)")
 
 LIST_I_ALIASES = frozenset({
@@ -62,6 +71,160 @@ def _join_stem_and_options(stem: str, options: list[str]) -> str:
     return stem + "\n\n" + "\n".join(cleaned)
 
 
+def _ends_with_sentence_punct(text: str) -> bool:
+    trimmed = text.rstrip(" \t")
+    return bool(_SENTENCE_END_BEFORE.search(trimmed)) and not bool(
+        _TRAILING_ABBR.search(trimmed)
+    )
+
+
+def _rejoin_split_sentence_numbers(text: str) -> str:
+    """Repair lines previously broken before a sentence-ending number, both in
+    numbered lists (`emerged in the year \\n1962. 3. Unlike...`) and in prose
+    (`Order (DPCO),\\n2013. Which of the following...`)."""
+    lines = text.split("\n")
+    out: list[str] = []
+    expected: Optional[int] = None
+
+    for i, raw in enumerate(lines):
+        stripped = raw.strip()
+        if not stripped:
+            out.append("")
+            continue
+
+        if out:
+            prev_idx = len(out) - 1
+            while prev_idx >= 0 and not out[prev_idx].strip():
+                prev_idx -= 1
+            if prev_idx >= 0 and not _ends_with_sentence_punct(out[prev_idx]):
+                if expected is not None:
+                    m_inline = _BROKEN_END_INLINE.match(stripped)
+                    if m_inline and int(m_inline.group(2)) == expected:
+                        prev = out[prev_idx].rstrip(" \t")
+                        out[prev_idx] = f"{prev} {m_inline.group(1)}"
+                        del out[prev_idx + 1 :]
+                        out.append(f"{m_inline.group(2)}. {m_inline.group(3)}")
+                        expected += 1
+                        continue
+                m_solo = _BROKEN_END_SOLO.match(stripped)
+                if m_solo:
+                    next_non_empty = next(
+                        (
+                            lines[j].strip()
+                            for j in range(i + 1, len(lines))
+                            if lines[j].strip()
+                        ),
+                        "",
+                    )
+                    m_next = _LINE_START_NUMBERED.match(next_non_empty)
+                    if expected is None or not m_next or int(m_next.group(1)) == expected:
+                        prev = out[prev_idx].rstrip(" \t")
+                        out[prev_idx] = f"{prev} {m_solo.group(1)}"
+                        del out[prev_idx + 1 :]
+                        continue
+                m_prose = _LINE_START_ANY_NUMBERED.match(stripped)
+                if m_prose:
+                    digits = m_prose.group(1)
+                    n = int(digits)
+                    next_non_empty = next(
+                        (
+                            lines[j].strip()
+                            for j in range(i + 1, len(lines))
+                            if lines[j].strip()
+                        ),
+                        "",
+                    )
+                    m_next = _LINE_START_NUMBERED.match(next_non_empty)
+                    starts_seq = m_next is not None and int(m_next.group(1)) == n + 1
+                    is_prose_break = (
+                        len(digits) >= 3
+                        if expected is not None
+                        else not starts_seq
+                    )
+                    if is_prose_break:
+                        prev = out[prev_idx].rstrip(" \t")
+                        out[prev_idx] = f"{prev} {stripped}"
+                        del out[prev_idx + 1 :]
+                        continue
+
+        out.append(raw)
+        m_start = _LINE_START_NUMBERED.match(stripped)
+        if m_start:
+            n = int(m_start.group(1))
+            if expected is not None and n == expected:
+                expected = n + 1
+            elif n == 1:
+                expected = 2
+            else:
+                expected = None
+        else:
+            expected = None
+
+    return "\n".join(out)
+
+
+def _format_numbered_statements(text: str) -> str:
+    """Break inline sequential numbered statements (`1. ... 2. ...`) onto their
+    own lines without splitting on sentence-ending numbers like `1962.`."""
+    text = _rejoin_split_sentence_numbers(text)
+    lines = text.split("\n")
+    out: list[str] = []
+    expected: Optional[int] = None
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            out.append("")
+            continue
+
+        m_start = _LINE_START_NUMBERED.match(stripped)
+        if m_start:
+            n = int(m_start.group(1))
+            if expected is not None and n == expected:
+                expected = n + 1
+            elif n == 1:
+                expected = 2
+            else:
+                expected = None
+
+        pieces: list[str] = []
+        cursor = 0
+        for m in NUMBERED_MARKER.finditer(stripped):
+            if m.start() == 0:
+                continue
+            prefix = stripped[: m.start()].rstrip(" \t")
+            if not _ends_with_sentence_punct(prefix):
+                continue
+            n = int(m.group(1))
+            should_break = False
+            if expected is not None and n == expected:
+                should_break = True
+                expected = n + 1
+            elif expected is None and n == 1:
+                rest = stripped[m.end() :]
+                has_two = any(
+                    int(m2.group(1)) == 2
+                    and _ends_with_sentence_punct(rest[: m2.start()].rstrip(" \t"))
+                    for m2 in NUMBERED_MARKER.finditer(rest)
+                )
+                if has_two:
+                    should_break = True
+                    expected = 2
+            if should_break:
+                pieces.append(stripped[cursor : m.start()].rstrip(" \t"))
+                cursor = m.start()
+
+        pieces.append(stripped[cursor:])
+        if len(pieces) > 1:
+            out.append("\n".join(pieces))
+        else:
+            out.append(line)
+            if not m_start:
+                expected = None
+
+    return "\n".join(out)
+
+
 def format_display_text(text: Optional[str], question_type: str) -> Optional[str]:
     """
     Format question display text with line breaks before options.
@@ -73,7 +236,7 @@ def format_display_text(text: Optional[str], question_type: str) -> Optional[str
         return text
 
     text = _collapse_blank_lines(_literal_newlines(text))
-    text = NUMBERED_STMT.sub(r"\n\1. ", text).strip()
+    text = _format_numbered_statements(text).strip()
 
     stem, options = _split_options(text)
     if options:

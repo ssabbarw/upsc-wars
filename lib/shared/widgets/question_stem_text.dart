@@ -21,7 +21,7 @@ class QuestionStemText extends StatelessWidget {
     final blocks = QuestionStemFormatter.format(data);
     if (blocks == null) {
       return SelectableCopySearchText(
-        data,
+        QuestionStemFormatter.repairSplitNumbers(data),
         style: base.copyWith(fontWeight: FontWeight.w700),
       );
     }
