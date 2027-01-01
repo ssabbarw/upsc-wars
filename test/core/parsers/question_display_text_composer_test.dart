@@ -146,4 +146,36 @@ void main() {
     expect(parsed.optionC, 'Only three');
     expect(parsed.optionD, 'All the four');
   });
+
+  test('parse recovers inline pairs with Option B / Option D placeholders', () {
+    const raw =
+        'How many of the above are treated as Alternative Investment Funds?\n\n'
+        '(a) Only one (b) Only two\n'
+        '(b) Option B\n'
+        '(c) Only three (d) All the four\n'
+        '(d) Option D';
+    final parsed = QuestionDisplayTextParser.parse(raw);
+    expect(
+      parsed.stem,
+      'How many of the above are treated as Alternative Investment Funds?',
+    );
+    expect(parsed.optionA, 'Only one');
+    expect(parsed.optionB, 'Only two');
+    expect(parsed.optionC, 'Only three');
+    expect(parsed.optionD, 'All the four');
+  });
+
+  test('parse keeps literal Option B when not paired with inline marker', () {
+    const raw =
+        'Which choice is best?\n'
+        '(a) Option A\n'
+        '(b) Option B\n'
+        '(c) Option C\n'
+        '(d) Option D';
+    final parsed = QuestionDisplayTextParser.parse(raw);
+    expect(parsed.optionA, 'Option A');
+    expect(parsed.optionB, 'Option B');
+    expect(parsed.optionC, 'Option C');
+    expect(parsed.optionD, 'Option D');
+  });
 }

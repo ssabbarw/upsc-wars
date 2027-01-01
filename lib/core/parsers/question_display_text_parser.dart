@@ -28,12 +28,23 @@ abstract final class QuestionDisplayTextParser {
     r'^[ \t]*[\(\[]([a-dA-D])[\)\]][ \t]*$',
     multiLine: true,
   );
+  static final RegExp _placeholderMarkerLine = RegExp(
+    r'^[ \t]*[\(\[]([a-dA-D])[\)\]][ \t]+Option[ \t]+[A-D][ \t]*$',
+    caseSensitive: false,
+    multiLine: true,
+  );
+  static final RegExp _placeholderValue = RegExp(
+    r'^Option[ \t]+[A-D]$',
+    caseSensitive: false,
+  );
+  static final RegExp _inlineB = RegExp(r'[\s*][\(\[]b[\)\]]\s+', caseSensitive: false);
+  static final RegExp _inlineD = RegExp(r'[\s*][\(\[]d[\)\]]\s+', caseSensitive: false);
 
   static ParsedQuestionDisplayText parse(String raw) {
     final primary = _parseMatches(raw, _marker.allMatches(raw).toList());
     if (primary != null) return primary;
 
-    final fallback = _parseOrderedFallback(raw);
+    final fallback = _parseOrderedFallback(raw, stripPlaceholders: true);
     if (fallback != null) return fallback;
 
     return ParsedQuestionDisplayText(
@@ -74,6 +85,14 @@ abstract final class QuestionDisplayTextParser {
     if (a.isEmpty || b.isEmpty || c.isEmpty || d.isEmpty) {
       return null;
     }
+    // Reject corrupted rows where inline `(b)`/`(d)` leaked into (a)/(c) and
+    // dummy `Option B` / `Option D` placeholder text fills (b)/(d).
+    final hasPlaceholderWithInline =
+        (_placeholderValue.hasMatch(b) && _inlineB.hasMatch(a)) ||
+        (_placeholderValue.hasMatch(d) && _inlineD.hasMatch(c));
+    if (hasPlaceholderWithInline) {
+      return null;
+    }
 
     return ParsedQuestionDisplayText(
       stem: stem.isEmpty ? raw.trim() : stem,
@@ -85,11 +104,19 @@ abstract final class QuestionDisplayTextParser {
   }
 
   /// Fallback when options are inline on one line, in 2-column pairs, preceded
-  /// by `**` (e.g. `**(a) ...`), or followed by stray empty `(b)`/`(d)` lines.
-  /// Scans from the last `(a)` where ordered `(b)(c)(d)` follow with non-empty
-  /// values, so inline `(a)` mentions in the stem aren't split.
-  static ParsedQuestionDisplayText? _parseOrderedFallback(String raw) {
-    final cleaned = raw.replaceAll(_emptyMarkerLine, '');
+  /// by `**` (e.g. `**(a) ...`), or followed by stray empty / `Option X`
+  /// placeholder lines. Scans from the last `(a)` where ordered `(b)(c)(d)`
+  /// follow with non-empty values, so inline `(a)` mentions in the stem aren't
+  /// split.
+  static ParsedQuestionDisplayText? _parseOrderedFallback(
+    String raw, {
+    bool stripPlaceholders = false,
+  }) {
+    var cleaned = raw.replaceAll(_emptyMarkerLine, '');
+    if (stripPlaceholders &&
+        (_inlineB.hasMatch(cleaned) || _inlineD.hasMatch(cleaned))) {
+      cleaned = cleaned.replaceAll(_placeholderMarkerLine, '');
+    }
     final matches = _fallbackMarker.allMatches(cleaned).toList();
     if (matches.length < 4) return null;
 
