@@ -4292,7 +4292,7 @@
       "display_text": "Consider the following pairs:\nRiver — Flows into\n1. Mekong — Andaman Sea\n2. Thames — Irish Sea\n3. Volga — Caspian Sea\n4. Zambezi — Indian Ocean\nWhich of the pairs given above is/are correctly matched?\n(a) 1 and 2 only\n(b) 3 only\n(c) 3 and 4 only\n(d) 1, 2 and 4 only",
       "table_data": {
         "header_text": "Consider the following pairs:",
-        "footer_text": "**Which of the pairs given above is/are correctly matched?\n**(a) 1 and 2 only\n(b) 3 only\n(c) 3 and 4 only\n(d) 1, 2 and 4 only",
+        "footer_text": "**Which of the pairs given above is/are correctly matched?**\n\n(a) 1 and 2 only\n(b) 3 only\n(c) 3 and 4 only\n(d) 1, 2 and 4 only",
         "columns": [
           "Sr. No",
           "River",
@@ -4355,7 +4355,7 @@
       "display_text": "निम्नलिखित युग्मों पर विचार करें:\nनदी — इसमें बहती है\n1. मेकोंग — अंडमान सागर\n2. थेम्स — आयरिश सागर\n3. वोल्गा — कैस्पियन सागर\n4. ज़ाम्बेज़ी — हिंद महासागर\nउपरोक्त में से कौन-से युग्म सही रूप से मेल खाते हैं?\n(a) केवल 1 और 2\n(b) केवल 3\n(c) केवल 3 और 4\n(d) 1, 2 और 4",
       "table_data": {
         "header_text": "निम्नलिखित युग्मों पर विचार करें:",
-        "footer_text": "**उपरोक्त में से कौन-से युग्म सही रूप से मेल खाते हैं?\n**(a) केवल 1 और 2\n(b) केवल 3\n(c) केवल 3 और 4\n(d) 1, 2 और 4",
+        "footer_text": "**उपरोक्त में से कौन-से युग्म सही रूप से मेल खाते हैं?**\n\n(a) केवल 1 और 2\n(b) केवल 3\n(c) केवल 3 और 4\n(d) 1, 2 और 4",
         "columns": [
           "क्रम संख्या",
           "नदी",
@@ -6158,7 +6158,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "**With reference to Ocean Mean Temperature (OMT), which of the following statements is/are correct ?**\n\n1. OMT is measured up to a depth of 26°C isotherm which is 129 meters in the south-western Indian Ocean during January – March.\n2. OMT collected during January – March can be used in assessing whether the amount of rainfall in monsoon will be less or more than a certain long-term mean.\n\n**Select the correct answer using the code given below :\n**(a) 1 only\n(b) 2 only\n(c) Both 1 and 2\n(d) Neither 1 nor 2",
+      "display_text": "**With reference to Ocean Mean Temperature (OMT), which of the following statements is/are correct ?**\n\n1. OMT is measured up to a depth of 26°C isotherm which is 129 meters in the south-western Indian Ocean during January – March.\n2. OMT collected during January – March can be used in assessing whether the amount of rainfall in monsoon will be less or more than a certain long-term mean.\n\n**Select the correct answer using the code given below :**\n\n(a) 1 only\n(b) 2 only\n(c) Both 1 and 2\n(d) Neither 1 nor 2",
       "table_data": null,
       "statement_analysis": [
         {
@@ -6181,7 +6181,7 @@
       "final_explanation": "Ocean Mean Temperature (OMT) is a key oceanographic parameter representing the average temperature of the upper ocean up to the depth of the 26°C isotherm. This measure is crucial for understanding ocean-atmosphere interactions, especially in the context of monsoon prediction.\n\n**Statement 1 is incorrect** because the depth of the 26°C isotherm is not a constant 129 meters; it varies with location and season. Assigning a fixed value is a factual error.\n\n**Statement 2 is correct** as OMT measured during January–March is a proven predictor for the Indian summer monsoon rainfall, aiding in seasonal forecasting.\n\n- OMT is more stable than Sea Surface Temperature (SST) for monsoon prediction.\n- Used by IMD and research institutions for operational forecasts.\n- The 26°C isotherm depth fluctuates with oceanic and atmospheric conditions.\n- OMT has gained prominence in recent climate studies and current affairs."
     },
     "hi": {
-      "display_text": "**महासागरीय माध्य तापमान (Ocean Mean Temperature - OMT) के संदर्भ में, निम्नलिखित में से कौन-सा/से कथन सही है/हैं?**\n\n1. OMT का मापन 26°C आइसोथर्म की गहराई तक किया जाता है, जो जनवरी से मार्च के दौरान दक्षिण-पश्चिमी भारतीय महासागर में 129 मीटर है।\n2. जनवरी से मार्च के दौरान एकत्रित OMT का उपयोग यह आकलन करने में किया जा सकता है कि मानसून में वर्षा की मात्रा दीर्घकालिक औसत से कम होगी या अधिक।\n\n**नीचे दिए गए कोड का उपयोग कर सही उत्तर चुनिए :\n**(a) केवल 1\n(b) केवल 2\n(c) 1 और 2 दोनों\n(d) न तो 1, न ही 2",
+      "display_text": "**महासागरीय माध्य तापमान (Ocean Mean Temperature - OMT) के संदर्भ में, निम्नलिखित में से कौन-सा/से कथन सही है/हैं?**\n\n1. OMT का मापन 26°C आइसोथर्म की गहराई तक किया जाता है, जो जनवरी से मार्च के दौरान दक्षिण-पश्चिमी भारतीय महासागर में 129 मीटर है।\n2. जनवरी से मार्च के दौरान एकत्रित OMT का उपयोग यह आकलन करने में किया जा सकता है कि मानसून में वर्षा की मात्रा दीर्घकालिक औसत से कम होगी या अधिक।\n\n**नीचे दिए गए कोड का उपयोग कर सही उत्तर चुनिए :**\n\n(a) केवल 1\n(b) केवल 2\n(c) 1 और 2 दोनों\n(d) न तो 1, न ही 2",
       "table_data": null,
       "statement_analysis": [
         {

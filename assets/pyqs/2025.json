@@ -100,10 +100,10 @@
       "has_table": true
     },
     "en": {
-      "display_text": "3. With reference to the Government of India, consider the following information:\n\n| Organization           | Some of its functions           | It works under                  |\n--------------------------------------------------------------------------------\nI.  | Directorate of Enforcement | Enforcement of the Fugitive Economic Offenders Act, 2018 | Internal Security Division-I, Ministry of Home Affairs |\n--------------------------------------------------------------------------------\nII. | Directorate of Revenue Intelligence | Enforces the provisions of the Customs Act, 1962 | Department of Revenue, Ministry of Finance |\n--------------------------------------------------------------------------------\nIII.| Directorate General of System and Data Management | Enforcement of the Fugitive Economic Offenders Act, 2018 | Department of Revenue, Ministry of Finance |\n--------------------------------------------------------------------------------\nIn how many of the above rows is the information correctly matched?\n(a) Only one (b) Only two (c) All the three (d) None",
+      "display_text": "3. With reference to the Government of India, consider the following information:\n\n| Organization           | Some of its functions           | It works under                  |\n--------------------------------------------------------------------------------\nI.  | Directorate of Enforcement | Enforcement of the Fugitive Economic Offenders Act, 2018 | Internal Security Division-I, Ministry of Home Affairs |\n--------------------------------------------------------------------------------\nII. | Directorate of Revenue Intelligence | Enforces the provisions of the Customs Act, 1962 | Department of Revenue, Ministry of Finance |\n--------------------------------------------------------------------------------\nIII.| Directorate General of System and Data Management | Enforcement of the Fugitive Economic Offenders Act, 2018 | Department of Revenue, Ministry of Finance |\n--------------------------------------------------------------------------------\nIn how many of the above rows is the information correctly matched?\n\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
       "table_data": {
         "header_text": "3. With reference to the Government of India, consider the following information:",
-        "footer_text": "In how many of the above rows is the information correctly matched? (a) Only one (b) Only two (c) All the three (d) None",
+        "footer_text": "In how many of the above rows is the information correctly matched?\n\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
         "columns": [
           "Organization",
           "Some of its functions",
@@ -141,10 +141,10 @@
       "final_explanation": "Only the second row is correctly matched. The Directorate of Enforcement does not work under the Ministry of Home Affairs, and the Directorate General of System and Data Management does not enforce the Fugitive Economic Offenders Act. Thus, only one row is correct."
     },
     "hi": {
-      "display_text": "3. भारत सरकार के संदर्भ में, निम्नलिखित जानकारी पर विचार करें:\n\n| संगठन                 | इसके कुछ कार्य                  | यह किसके अंतर्गत कार्य करता है |\n--------------------------------------------------------------------------------\nI.  | प्रवर्तन निदेशालय          | भगोड़े आर्थिक अपराधी अधिनियम, 2018 का प्रवर्तन | आंतरिक सुरक्षा विभाग-I, गृह मंत्रालय |\n--------------------------------------------------------------------------------\nII. | राजस्व खुफिया निदेशालय      | सीमा शुल्क अधिनियम, 1962 के प्रावधानों का प्रवर्तन | राजस्व विभाग, वित्त मंत्रालय |\n--------------------------------------------------------------------------------\nIII.| प्रणाली एवं डेटा प्रबंधन महानिदेशालय | भगोड़े आर्थिक अपराधी अधिनियम, 2018 का प्रवर्तन | राजस्व विभाग, वित्त मंत्रालय |\n--------------------------------------------------------------------------------\nउपरोक्त कितनी पंक्तियों में जानकारी सही रूप से मेल खाती है?\n(a) केवल एक (b) केवल दो (c) सभी तीन (d) कोई नहीं",
+      "display_text": "3. भारत सरकार के संदर्भ में, निम्नलिखित जानकारी पर विचार करें:\n\n| संगठन                 | इसके कुछ कार्य                  | यह किसके अंतर्गत कार्य करता है |\n--------------------------------------------------------------------------------\nI.  | प्रवर्तन निदेशालय          | भगोड़े आर्थिक अपराधी अधिनियम, 2018 का प्रवर्तन | आंतरिक सुरक्षा विभाग-I, गृह मंत्रालय |\n--------------------------------------------------------------------------------\nII. | राजस्व खुफिया निदेशालय      | सीमा शुल्क अधिनियम, 1962 के प्रावधानों का प्रवर्तन | राजस्व विभाग, वित्त मंत्रालय |\n--------------------------------------------------------------------------------\nIII.| प्रणाली एवं डेटा प्रबंधन महानिदेशालय | भगोड़े आर्थिक अपराधी अधिनियम, 2018 का प्रवर्तन | राजस्व विभाग, वित्त मंत्रालय |\n--------------------------------------------------------------------------------\nउपरोक्त कितनी पंक्तियों में जानकारी सही रूप से मेल खाती है?\n\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
       "table_data": {
         "header_text": "3. भारत सरकार के संदर्भ में, निम्नलिखित जानकारी पर विचार करें:",
-        "footer_text": "उपरोक्त कितनी पंक्तियों में जानकारी सही रूप से मेल खाती है? (a) केवल एक (b) केवल दो (c) सभी तीन (d) कोई नहीं",
+        "footer_text": "उपरोक्त कितनी पंक्तियों में जानकारी सही रूप से मेल खाती है?\n\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
         "columns": [
           "संगठन",
           "इसके कुछ कार्य",
@@ -199,7 +199,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "4. Consider the following statements:\n\nI. The Reserve Bank of India mandates all the listed companies in India to submit a Business Responsibility and Sustainability Report (BRSR).\n\nII. In India, a company submitting a BRSR makes disclosures in the report that are largely non-financial in nature.\n\nWhich of the statements given above is/are correct?\n\n(a) I only  (b) II only\n\n(c) Both I and II  (d) Neither I nor II",
+      "display_text": "4. Consider the following statements:\n\nI. The Reserve Bank of India mandates all the listed companies in India to submit a Business Responsibility and Sustainability Report (BRSR).\n\nII. In India, a company submitting a BRSR makes disclosures in the report that are largely non-financial in nature.\n\nWhich of the statements given above is/are correct?\n\n(a) I only\n(b) II only\n(c) Both I and II\n(d) Neither I nor II",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -212,7 +212,7 @@
       "final_explanation": "Statement I is incorrect because the mandate for BRSR comes from SEBI, not RBI. Statement II is correct as BRSR primarily involves non-financial disclosures related to environmental, social, and governance (ESG) aspects. Thus, only statement II is correct."
     },
     "hi": {
-      "display_text": "4. निम्नलिखित कथनों पर विचार करें:\n\nI. भारतीय रिज़र्व बैंक भारत की सभी सूचीबद्ध कंपनियों को व्यवसायिक जिम्मेदारी और स्थिरता रिपोर्ट (BRSR) प्रस्तुत करने का निर्देश देता है।\n\nII. भारत में, BRSR प्रस्तुत करने वाली कंपनी रिपोर्ट में मुख्यतः गैर-वित्तीय प्रकृति के प्रकटीकरण करती है।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) केवल I  (b) केवल II\n\n(c) दोनों I और II  (d) न तो I और न ही II",
+      "display_text": "4. निम्नलिखित कथनों पर विचार करें:\n\nI. भारतीय रिज़र्व बैंक भारत की सभी सूचीबद्ध कंपनियों को व्यवसायिक जिम्मेदारी और स्थिरता रिपोर्ट (BRSR) प्रस्तुत करने का निर्देश देता है।\n\nII. भारत में, BRSR प्रस्तुत करने वाली कंपनी रिपोर्ट में मुख्यतः गैर-वित्तीय प्रकृति के प्रकटीकरण करती है।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) केवल I\n(b) केवल II\n(c) दोनों I और II\n(d) न तो I और न ही II",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -985,7 +985,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "22. Consider the following countries:\n\nI. Bolivia II. Brazil\n\nIII. Colombia IV. Ecuador\n\nV. Paraguay VI. Venezuela\n\nThe Andes mountains pass through how many of the above countries?\n\n(a) Only two (b) Only three\n\n(c) Only four (d) Only five",
+      "display_text": "22. Consider the following countries:\n\nI. Bolivia II. Brazil\n\nIII. Colombia IV. Ecuador\n\nV. Paraguay VI. Venezuela\n\nThe Andes mountains pass through how many of the above countries?\n\n(a) Only two\n(b) Only three\n(c) Only four\n(d) Only five",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -999,7 +999,7 @@
       "final_explanation": "The Andes mountains pass through Bolivia, Colombia, Ecuador, and Venezuela. Brazil and Paraguay are not traversed by the Andes. Therefore, the correct count is four countries."
     },
     "hi": {
-      "display_text": "22. निम्नलिखित देशों पर विचार करें:\n\nI. बोलीविया II. ब्राज़ील\n\nIII. कोलम्बिया IV. इक्वाडोर\n\nV. पैराग्वे VI. वेनेजुएला\n\nएंडीज़ पर्वत श्रृंखला उपरोक्त देशों में से कितने देशों से होकर गुजरती है?\n\n(a) केवल दो (b) केवल तीन\n\n(c) केवल चार (d) केवल पाँच",
+      "display_text": "22. निम्नलिखित देशों पर विचार करें:\n\nI. बोलीविया II. ब्राज़ील\n\nIII. कोलम्बिया IV. इक्वाडोर\n\nV. पैराग्वे VI. वेनेजुएला\n\nएंडीज़ पर्वत श्रृंखला उपरोक्त देशों में से कितने देशों से होकर गुजरती है?\n\n(a) केवल दो\n(b) केवल तीन\n(c) केवल चार\n(d) केवल पाँच",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -2482,10 +2482,10 @@
       "has_table": true
     },
     "en": {
-      "display_text": "55. Consider the following pairs:\nProvision in the Constitution of India\tStated under\nI. Separation of Judiciary from the Executive in the public services of the State\tThe Directive Principles of the State Policy\nII. Valuing and preserving the rich heritage of our composite culture\tThe Fundamental Duties\nIII. Prohibition of employment of children below the age of 14 years in factories\tThe Fundamental Rights\nHow many of the above pairs are correctly matched?\n(a) Only one (b) Only two (c) All the three (d) None",
+      "display_text": "55. Consider the following pairs:\nProvision in the Constitution of India\tStated under\nI. Separation of Judiciary from the Executive in the public services of the State\tThe Directive Principles of the State Policy\nII. Valuing and preserving the rich heritage of our composite culture\tThe Fundamental Duties\nIII. Prohibition of employment of children below the age of 14 years in factories\tThe Fundamental Rights\nHow many of the above pairs are correctly matched?\n\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
       "table_data": {
         "header_text": "55. Consider the following pairs:",
-        "footer_text": "How many of the above pairs are correctly matched? (a) Only one (b) Only two (c) All the three (d) None",
+        "footer_text": "How many of the above pairs are correctly matched?\n\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
         "columns": [
           "Provision in the Constitution of India",
           "Stated under"
@@ -2520,10 +2520,10 @@
       "final_explanation": "All three pairs are correctly matched: Separation of Judiciary from the Executive is a Directive Principle, valuing and preserving the rich heritage of our composite culture is a Fundamental Duty, and prohibition of employment of children below 14 years in factories is a Fundamental Right. Therefore, the correct answer is 'All the three'."
     },
     "hi": {
-      "display_text": "55. निम्नलिखित युग्मों पर विचार करें:\nभारत के संविधान में प्रावधान\tकिसके अंतर्गत उल्लिखित\nI. राज्य की सार्वजनिक सेवाओं में न्यायपालिका का कार्यपालिका से पृथक्करण\tराज्य नीति के निर्देशक सिद्धांत\nII. हमारे समग्र सांस्कृतिक विरासत का मूल्यांकन और संरक्षण\tमूलभूत कर्तव्य\nIII. कारखानों में 14 वर्ष से कम आयु के बच्चों के रोजगार पर प्रतिबंध\tमूलभूत अधिकार\nउपरोक्त में से कितने युग्म सही रूप से मेल खाते हैं?\n(a) केवल एक (b) केवल दो (c) सभी तीन (d) कोई नहीं",
+      "display_text": "55. निम्नलिखित युग्मों पर विचार करें:\nभारत के संविधान में प्रावधान\tकिसके अंतर्गत उल्लिखित\nI. राज्य की सार्वजनिक सेवाओं में न्यायपालिका का कार्यपालिका से पृथक्करण\tराज्य नीति के निर्देशक सिद्धांत\nII. हमारे समग्र सांस्कृतिक विरासत का मूल्यांकन और संरक्षण\tमूलभूत कर्तव्य\nIII. कारखानों में 14 वर्ष से कम आयु के बच्चों के रोजगार पर प्रतिबंध\tमूलभूत अधिकार\nउपरोक्त में से कितने युग्म सही रूप से मेल खाते हैं?\n\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
       "table_data": {
         "header_text": "55. निम्नलिखित युग्मों पर विचार करें:",
-        "footer_text": "उपरोक्त में से कितने युग्म सही रूप से मेल खाते हैं? (a) केवल एक (b) केवल दो (c) सभी तीन (d) कोई नहीं",
+        "footer_text": "उपरोक्त में से कितने युग्म सही रूप से मेल खाते हैं?\n\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
         "columns": [
           "भारत के संविधान में प्रावधान",
           "किसके अंतर्गत उल्लिखित"
@@ -3119,7 +3119,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "68. Consider the following statements in respect of RTGS and NEFT:\n\nI. In RTGS, the settlement time is instantaneous while in case of NEFT, it takes some time to settle payments.\n\nII. In RTGS, the customer is charged for inward transactions while that is not the case for NEFT.\n\nIII. Operating hours for RTGS are restricted on certain days while this is not true for NEFT.\n\nWhich of the statements given above is/are correct?\n\n(a) I only  (b) I and II  (c) I and III  (d) III only",
+      "display_text": "68. Consider the following statements in respect of RTGS and NEFT:\n\nI. In RTGS, the settlement time is instantaneous while in case of NEFT, it takes some time to settle payments.\n\nII. In RTGS, the customer is charged for inward transactions while that is not the case for NEFT.\n\nIII. Operating hours for RTGS are restricted on certain days while this is not true for NEFT.\n\nWhich of the statements given above is/are correct?\n\n(a) I only\n(b) I and II\n(c) I and III\n(d) III only",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -3131,7 +3131,7 @@
       "final_explanation": "Statement I is correct as RTGS settlements are instantaneous while NEFT operates in batches, causing some delay. Statement II is incorrect because inward transactions are not typically charged in RTGS, and Statement III is not accurate as both systems have operating hour restrictions. Thus, only statement I is correct."
     },
     "hi": {
-      "display_text": "68. RTGS और NEFT के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. RTGS में निपटान समय तात्कालिक होता है जबकि NEFT में भुगतान निपटाने में कुछ समय लगता है।\n\nII. RTGS में ग्राहक से इनवर्ड लेनदेन के लिए शुल्क लिया जाता है जबकि NEFT में ऐसा नहीं होता।\n\nIII. RTGS के संचालन के घंटे कुछ दिनों में प्रतिबंधित होते हैं जबकि NEFT के लिए ऐसा सत्य नहीं है।\n\nउपरोक्त में से कौन-से कथन सही हैं?\n\n(a) केवल I  (b) I और II  (c) I और III  (d) केवल III",
+      "display_text": "68. RTGS और NEFT के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. RTGS में निपटान समय तात्कालिक होता है जबकि NEFT में भुगतान निपटाने में कुछ समय लगता है।\n\nII. RTGS में ग्राहक से इनवर्ड लेनदेन के लिए शुल्क लिया जाता है जबकि NEFT में ऐसा नहीं होता।\n\nIII. RTGS के संचालन के घंटे कुछ दिनों में प्रतिबंधित होते हैं जबकि NEFT के लिए ऐसा सत्य नहीं है।\n\nउपरोक्त में से कौन-से कथन सही हैं?\n\n(a) केवल I\n(b) I और II\n(c) I और III\n(d) केवल III",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -3203,7 +3203,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "70. Consider the following statements about ‘PM Surya Ghar Muft Bijli Yojana’:  I. It targets installation of one crore solar rooftop panels in the residential sector.  II. The Ministry of New and Renewable Energy aims to impart training on installation, operation, maintenance and repairs of solar rooftop systems at grassroots levels.  III. It aims to create more than three lakhs skilled manpower through fresh skilling and upskilling, under the scheme component of capacity building.  Which of the statements given above are correct?  (a) I and II only  (b) I and III only  (c) II and III only  (d) I, II and III",
+      "display_text": "70. Consider the following statements about ‘PM Surya Ghar Muft Bijli Yojana’:  I. It targets installation of one crore solar rooftop panels in the residential sector.  II. The Ministry of New and Renewable Energy aims to impart training on installation, operation, maintenance and repairs of solar rooftop systems at grassroots levels.  III. It aims to create more than three lakhs skilled manpower through fresh skilling and upskilling, under the scheme component of capacity building.  Which of the statements given above are correct?\n\n(a) I and II only\n(b) I and III only\n(c) II and III only\n(d) I, II and III",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -3216,7 +3216,7 @@
       "final_explanation": "All three statements align with the known objectives of the PM Surya Ghar Muft Bijli Yojana: targeting one crore residential rooftop installations, Ministry-led grassroots training, and a capacity building component to create over three lakh skilled workers. No statement is factually incorrect based on available knowledge."
     },
     "hi": {
-      "display_text": "70. 'प्रधानमंत्री सूर्य घर मुफ्त बिजली योजना' के संबंध में निम्नलिखित कथनों पर विचार करें:  I. इसका लक्ष्य आवासीय क्षेत्र में एक करोड़ सौर रूफटॉप पैनलों की स्थापना है।  II. नवीन और नवीकरणीय ऊर्जा मंत्रालय का उद्देश्य जमीनी स्तर पर सौर रूफटॉप सिस्टम की स्थापना, संचालन, रखरखाव और मरम्मत पर प्रशिक्षण प्रदान करना है।  III. यह योजना के क्षमता निर्माण घटक के तहत ताजा कौशल विकास और कौशल उन्नयन के माध्यम से तीन लाख से अधिक कुशल मानवशक्ति तैयार करने का लक्ष्य रखती है।  उपरोक्त में से कौन से कथन सही हैं?  (a) केवल I और II  (b) केवल I और III  (c) केवल II और III  (d) I, II और III",
+      "display_text": "70. 'प्रधानमंत्री सूर्य घर मुफ्त बिजली योजना' के संबंध में निम्नलिखित कथनों पर विचार करें:  I. इसका लक्ष्य आवासीय क्षेत्र में एक करोड़ सौर रूफटॉप पैनलों की स्थापना है।  II. नवीन और नवीकरणीय ऊर्जा मंत्रालय का उद्देश्य जमीनी स्तर पर सौर रूफटॉप सिस्टम की स्थापना, संचालन, रखरखाव और मरम्मत पर प्रशिक्षण प्रदान करना है।  III. यह योजना के क्षमता निर्माण घटक के तहत ताजा कौशल विकास और कौशल उन्नयन के माध्यम से तीन लाख से अधिक कुशल मानवशक्ति तैयार करने का लक्ष्य रखती है।  उपरोक्त में से कौन से कथन सही हैं?\n\n(a) केवल I और II\n(b) केवल I और III\n(c) केवल II और III\n(d) I, II और III",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -3420,7 +3420,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "75. Consider the following fruits:\nI. Papaya\nII. Pineapple\nIII. Guava\nHow many of the above were introduced in India by the Portuguese in the sixteenth and seventeenth centuries?\n(a) Only one (b) Only two\n(c) All the three (d) None",
+      "display_text": "75. Consider the following fruits:\nI. Papaya\nII. Pineapple\nIII. Guava\nHow many of the above were introduced in India by the Portuguese in the sixteenth and seventeenth centuries?\n\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -3432,7 +3432,7 @@
       "final_explanation": "Papaya and pineapple were introduced to India by the Portuguese in the sixteenth and seventeenth centuries. Guava, although native to the Americas, is believed to have arrived in India earlier or through other routes. Therefore, only two of the listed fruits were introduced by the Portuguese."
     },
     "hi": {
-      "display_text": "75. निम्नलिखित फलों पर विचार करें:\nI. पपीता\nII. अनानास\nIII. अमरुद\nउपरोक्त में से कितने फल सोलहवीं और सत्रहवीं शताब्दी में पुर्तगालियों द्वारा भारत में लाए गए थे?\n(a) केवल एक (b) केवल दो\n(c) सभी तीन (d) कोई नहीं",
+      "display_text": "75. निम्नलिखित फलों पर विचार करें:\nI. पपीता\nII. अनानास\nIII. अमरुद\nउपरोक्त में से कितने फल सोलहवीं और सत्रहवीं शताब्दी में पुर्तगालियों द्वारा भारत में लाए गए थे?\n\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -3684,7 +3684,7 @@
       "display_text": "80. Consider the following pairs:\nRegion Country\nI. Mallorca : Italy\nII. Normandy : Spain\nIII. Sardinia : France\n\nIn how many of the above rows is the given information correctly matched?\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
       "table_data": {
         "header_text": "80. Consider the following pairs:",
-        "footer_text": "In how many of the above rows is the given information correctly matched? (a) Only one (b) Only two (c) All the three (d) None",
+        "footer_text": "In how many of the above rows is the given information correctly matched?\n\n(a) Only one\n(b) Only two\n(c) All the three\n(d) None",
         "columns": [
           "Region",
           "Country"
@@ -3721,7 +3721,7 @@
       "display_text": "80. निम्नलिखित युग्मों पर विचार करें:\nक्षेत्र देश\nI. मल्लोर्का : इटली\nII. नॉर्मंडी : स्पेन\nIII. सार्डिनिया : फ्रांस\n\nउपरोक्त कितनी पंक्तियों में दी गई जानकारी सही ढंग से मेल खाती है?\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
       "table_data": {
         "header_text": "80. निम्नलिखित युग्मों पर विचार करें:",
-        "footer_text": "उपरोक्त कितनी पंक्तियों में दी गई जानकारी सही ढंग से मेल खाती है? (a) केवल एक (b) केवल दो (c) सभी तीन (d) कोई नहीं",
+        "footer_text": "उपरोक्त कितनी पंक्तियों में दी गई जानकारी सही ढंग से मेल खाती है?\n\n(a) केवल एक\n(b) केवल दो\n(c) सभी तीन\n(d) कोई नहीं",
         "columns": [
           "क्षेत्र",
           "देश"
@@ -4297,7 +4297,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "92. Consider the following statements in respect of BIMSTEC:\n\nI. It is a regional organization consisting of seven member States till January 2025.\n\nII. It came into existence with the signing of the Dhaka Declaration, 1999.\n\nIII. Bangladesh, India, Sri Lanka, Thailand and Nepal are founding member States of BIMSTEC.\n\nIV. In BIMSTEC, the subsector of 'tourism' is being led by India.\n\nWhich of the statements given above is/are correct?\n(a) I and II  (b) I and III  (c) I and IV  (d) I only",
+      "display_text": "92. Consider the following statements in respect of BIMSTEC:\n\nI. It is a regional organization consisting of seven member States till January 2025.\n\nII. It came into existence with the signing of the Dhaka Declaration, 1999.\n\nIII. Bangladesh, India, Sri Lanka, Thailand and Nepal are founding member States of BIMSTEC.\n\nIV. In BIMSTEC, the subsector of 'tourism' is being led by India.\n\nWhich of the statements given above is/are correct?\n\n(a) I and II\n(b) I and III\n(c) I and IV\n(d) I only",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -4310,7 +4310,7 @@
       "final_explanation": "Only statement I is correct: BIMSTEC is a regional organization with seven member states as of January 2025. The other statements are factually incorrect regarding the founding declaration, founding members, and sectoral leadership."
     },
     "hi": {
-      "display_text": "92. BIMSTEC के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. यह एक क्षेत्रीय संगठन है जिसमें जनवरी 2025 तक सात सदस्य राज्य शामिल हैं।\n\nII. यह 1999 के ढाका घोषणा पत्र के हस्ताक्षर के साथ अस्तित्व में आया।\n\nIII. बांग्लादेश, भारत, श्रीलंका, थाईलैंड और नेपाल BIMSTEC के संस्थापक सदस्य राज्य हैं।\n\nIV. BIMSTEC में 'पर्यटन' उपक्षेत्र का नेतृत्व भारत कर रहा है।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n(a) I और II  (b) I और III  (c) I और IV  (d) केवल I",
+      "display_text": "92. BIMSTEC के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. यह एक क्षेत्रीय संगठन है जिसमें जनवरी 2025 तक सात सदस्य राज्य शामिल हैं।\n\nII. यह 1999 के ढाका घोषणा पत्र के हस्ताक्षर के साथ अस्तित्व में आया।\n\nIII. बांग्लादेश, भारत, श्रीलंका, थाईलैंड और नेपाल BIMSTEC के संस्थापक सदस्य राज्य हैं।\n\nIV. BIMSTEC में 'पर्यटन' उपक्षेत्र का नेतृत्व भारत कर रहा है।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) I और II\n(b) I और III\n(c) I और IV\n(d) केवल I",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -4428,7 +4428,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "95. Consider the following statements regarding AI Action Summit held in Grand Palais, Paris in February 2025:\n\nI. Co-chaired with India, the event builds on the advances made at the Bletchley Park Summit held in 2023 and the Seoul Summit held in 2024.\n\nII. Along with other countries, US and UK also signed the declaration on inclusive and sustainable AI.\n\nWhich of the statements given above is/are correct?\n\n(a) I only (b) II only (c) Both I and II (d) Neither I nor II",
+      "display_text": "95. Consider the following statements regarding AI Action Summit held in Grand Palais, Paris in February 2025:\n\nI. Co-chaired with India, the event builds on the advances made at the Bletchley Park Summit held in 2023 and the Seoul Summit held in 2024.\n\nII. Along with other countries, US and UK also signed the declaration on inclusive and sustainable AI.\n\nWhich of the statements given above is/are correct?\n\n(a) I only\n(b) II only\n(c) Both I and II\n(d) Neither I nor II",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -4442,7 +4442,7 @@
       "final_explanation": "Both statements are highly fact-dependent and relate to a recent (2025) international event for which internal knowledge does not provide strong confirmation or denial of the details. As neither statement can be confidently verified or eliminated, a null answer is appropriate."
     },
     "hi": {
-      "display_text": "95. फरवरी 2025 में ग्रांड पाले, पेरिस में आयोजित AI एक्शन समिट के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. भारत के सह-अध्यक्षता में आयोजित यह कार्यक्रम 2023 में हुए ब्लेचली पार्क समिट और 2024 में हुए सियोल समिट में हुई प्रगति पर आधारित है।\n\nII. अन्य देशों के साथ-साथ, अमेरिका और यूके ने भी समावेशी और सतत AI पर घोषणा पत्र पर हस्ताक्षर किए।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) केवल I (b) केवल II (c) दोनों I और II (d) न तो I और न ही II",
+      "display_text": "95. फरवरी 2025 में ग्रांड पाले, पेरिस में आयोजित AI एक्शन समिट के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. भारत के सह-अध्यक्षता में आयोजित यह कार्यक्रम 2023 में हुए ब्लेचली पार्क समिट और 2024 में हुए सियोल समिट में हुई प्रगति पर आधारित है।\n\nII. अन्य देशों के साथ-साथ, अमेरिका और यूके ने भी समावेशी और सतत AI पर घोषणा पत्र पर हस्ताक्षर किए।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) केवल I\n(b) केवल II\n(c) दोनों I और II\n(d) न तो I और न ही II",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -4518,7 +4518,7 @@
       "has_table": false
     },
     "en": {
-      "display_text": "97. Consider the following statements with regard to BRICS:\n\nI. 16th BRICS Summit was held under the Chairship of Russia in Kazan.\n\nII. Indonesia has become a full member of BRICS.\n\nIII. The theme of the 16th BRICS Summit was Strengthening Multiculturalism for Just Global Development and Security.\n\nWhich of the statements given above is/are correct?\n\n(a) I and II  (b) II and III  (c) I and III  (d) I only",
+      "display_text": "97. Consider the following statements with regard to BRICS:\n\nI. 16th BRICS Summit was held under the Chairship of Russia in Kazan.\n\nII. Indonesia has become a full member of BRICS.\n\nIII. The theme of the 16th BRICS Summit was Strengthening Multiculturalism for Just Global Development and Security.\n\nWhich of the statements given above is/are correct?\n\n(a) I and II\n(b) II and III\n(c) I and III\n(d) I only",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
@@ -4531,7 +4531,7 @@
       "final_explanation": "Statement I, regarding the 16th BRICS Summit being held under Russia's chairship in Kazan, is consistent with recent BRICS summit plans. Statement II is incorrect as Indonesia is not a full member of BRICS. Statement III's theme cannot be confirmed with high certainty. Thus, only statement I can be confidently marked correct."
     },
     "hi": {
-      "display_text": "97. BRICS के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. 16वां BRICS शिखर सम्मेलन रूस की अध्यक्षता में काज़ान में आयोजित किया गया था।\n\nII. इंडोनेशिया BRICS का पूर्ण सदस्य बन गया है।\n\nIII. 16वें BRICS शिखर सम्मेलन का विषय \"न्यायसंगत वैश्विक विकास और सुरक्षा के लिए बहुसांस्कृतिकता को सशक्त बनाना\" था।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) I और II  (b) II और III  (c) I और III  (d) केवल I",
+      "display_text": "97. BRICS के संबंध में निम्नलिखित कथनों पर विचार करें:\n\nI. 16वां BRICS शिखर सम्मेलन रूस की अध्यक्षता में काज़ान में आयोजित किया गया था।\n\nII. इंडोनेशिया BRICS का पूर्ण सदस्य बन गया है।\n\nIII. 16वें BRICS शिखर सम्मेलन का विषय \"न्यायसंगत वैश्विक विकास और सुरक्षा के लिए बहुसांस्कृतिकता को सशक्त बनाना\" था।\n\nउपरोक्त में से कौन-सा/से कथन सही है/हैं?\n\n(a) I और II\n(b) II और III\n(c) I और III\n(d) केवल I",
       "table_data": null,
       "statement_analysis": null,
       "strong_distractor": null,
